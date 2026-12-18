@@ -1,0 +1,28 @@
+name: Check Orbit OJ
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - run: |
+          node --version
+          node build.mjs
+          git diff --exit-code -- index.html
+          node --test tests/*.test.mjs
+      - run: |
+          npm install --ignore-scripts --no-save --no-audit playwright-core@1.56.1
+          CHROME="$(command -v google-chrome)" node tests/browser.cjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: Orbit-OJ-preview
+          path: |
+            orbit-*.png
+            index.html
+          retention-days: 7

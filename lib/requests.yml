@@ -1,0 +1,19 @@
+name: Orbit | private writes
+on:
+  issues:
+    types: [opened]
+permissions:
+  contents: write
+  issues: write
+jobs:
+  accept:
+    if: github.event.repository.private && github.event.issue.title == '[Orbit] request v1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          ref: main
+      - run: node lib/worker.mjs
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

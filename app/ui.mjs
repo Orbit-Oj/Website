@@ -1,0 +1,459 @@
+// Static, dependency-free workbench. Plain content is escaped before HTML rendering.
+const VERSION='0.1.0', $=s=>document.querySelector(s), root=$('#root'),modal=$('#modal')
+const h=s=>String(s??'').replace(/[<>"'&]/g,c=>({'<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','&':'&amp;'}[c]))
+const paths={
+ book:'M4 5a2 2 0 012-2h14v18H6a2 2 0 010-4h14M4 5v14M9 3v7l2-1.6L13 10V3',
+ star:'m12 2 3.1 6.4 7 1-5.1 5 1.2 7-6.2-3.3-6.2 3.3 1.2-7-5.1-5 7-1Z',
+ logs:'M4 12a8 8 0 118 8 8 8 0 01-6.6-3.5M4 5v7h6M12 7v5l3 2',
+ mail:'M3 5h18v14H3z M3 6l9 7 9-7',
+ user:'M15.8 7a3.8 3.8 0 11-7.6 0 3.8 3.8 0 017.6 0M4 21a8 7 0 0116 0',
+ search:'M18 10.5A7.5 7.5 0 113 10.5a7.5 7.5 0 0115 0ZM16 16l5 5',
+ next:'M5 12h14m-6-6 6 6-6 6',back:'M19 12H5m6-6-6 6 6 6',close:'M5 5l14 14m0-14L5 19',
+ sync:'M21 5v6h-6M3 19v-6h6M5 8a8 8 0 0115 2M4 14a8 8 0 0015 2',
+ dl:'M12 3v12m-5-5 5 5 5-5M4 15v6h16v-6',sent:'M3 11 21 3l-7 18-3-7-8-3Zm8 3L21 3',
+ ok:'M21 12a9 9 0 11-18 0 9 9 0 0118 0ZM8 12l3 3 5-6',circle:'M20 12a8 8 0 11-16 0 8 8 0 0116 0Z',
+ lock:'M5 10h14v11H5zM8 10V7a4 4 0 018 0v3M12 14v3',plus:'M4 12h16M12 4v16',
+ edit:'M4 17 17 4l3 3L7 20H4zM14 7l3 3',out:'M11 5H4v15h15v-7M14 4h6v6M20 4l-9 9',
+ eye:'M2 12Q12 -3 22 12 12 27 2 12ZM15 12a3 3 0 11-6 0 3 3 0 016 0',
+ code:'m7 6-6 6 6 6M17 6l6 6-6 6m-4-15-2 18',arc:'M12 2v3M3 12H1M23 12h-2M5 5l2 2M19 5l-2 2M4 18h16M8 21h8M6 15a6 6 0 1112 0'}
+const ico=(k,n=18)=>`<svg width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[k]}"/></svg>`
+const logo=`<div class="brand"><svg width="35" height="35" viewBox="0 0 40 40"><circle cx="20" cy="20" r="13" fill="#435beb"/><ellipse cx="20" cy="20" rx="20" ry="7" stroke="#435beb" stroke-width="2.6" transform="rotate(-38 20 20)" fill="none"/><path d="M8 27Q19 27 31 12" stroke="white" fill="none" stroke-width="2"/><circle cx="30" cy="7" r="4" fill="#ffb331" stroke="white" stroke-width="1.5"/></svg><span>Orbit <em>OJ</em></span></div>`
+const art=`<svg class="art" viewBox="0 0 470 250" aria-hidden="true">
+<defs><radialGradient id="orb" cx="30%" cy="24%" r="80%"><stop stop-color="#bffbff"/><stop offset=".35" stop-color="#8bbbff"/><stop offset=".7" stop-color="#5270ee"/><stop offset="1" stop-color="#293b99"/></radialGradient><linearGradient id="ring"><stop stop-color="#72d8fd"/><stop offset=".55" stop-color="#d5faff"/><stop offset="1" stop-color="#acbbff"/></linearGradient><clipPath id="ball"><circle cx="287" cy="121" r="62"/></clipPath></defs>
+<g fill="#eaf3ff">${Array.from({length:51},(_,i)=>'<circle cx="'+(22+(i*137)%439)+'" cy="'+(22+(i*39)%209)+'" r="'+(i%7===0?1.65:.8)+'" opacity="'+(.25+i%5*.12)+'"/>').join('')}</g>
+<g transform="rotate(-21 287 121)" fill="none" stroke="#a2bcff"><ellipse cx="287" cy="121" rx="224" ry="104" opacity=".23"/><ellipse cx="287" cy="121" rx="173" ry="78" opacity=".4" stroke-dasharray="3 5"/><ellipse cx="287" cy="121" rx="128" ry="33" stroke-width="7" stroke="url(#ring)"/><circle cx="127" cy="92" r="9" fill="#ffba48" stroke="none"/><circle cx="438" cy="160" r="6" fill="#77efd9"/></g>
+<circle cx="287" cy="121" r="62" fill="url(#orb)"/><g clip-path="url(#ball)" transform="rotate(-24 287 121)" opacity=".32" stroke="#d9eaff" fill="none">${[18,38,53,61].map(n=>'<ellipse cx="287" cy="121" rx="'+n+'" ry="62"/>').join('')}${[-48,-30,-8,15,37,52].map(n=>'<path d="M218 '+(121+n)+'q69 26 138 0"/>').join('')}</g>
+<path d="M159 121a128 33 0 0 0 256 0" transform="rotate(-21 287 121)" fill="none" stroke="url(#ring)" stroke-width="7"/>
+<path fill="white" d="M193 52l2 8 8 2-8 2-2 8-2-8-8-2 8-2zM369 156l2 7 7 2-7 2-2 7-2-7-7-2 7-2z"/></svg>`
+let token='',me=null,roster={members:[]},records=empty('Submissions'),mail=empty('Mail'),bank=[...seeds],secret=null,allReleases=[],update=null
+let page='bank',filter={q:'',oj:'',tag:'',difficulty:'',hide:false},active='',part='',thread='',epoch=0,localPage=1,noticeTimer,hot=false
+const pages={bank:['book','题库'],saved:['star','收藏'],logs:['logs','提交记录'],mail:['mail','站内信'],user:['user','我的']}
+const roleName={owner:'站长',admin:'管理员',member:'成员'}
+const storeKey=k=>'orbit.1.'+(me?.id||'guest')+'.'+k
+function local(k,fallback=null){try{return JSON.parse(localStorage.getItem(storeKey(k)))??fallback}catch{return fallback}}
+function save(k,v){try{localStorage.setItem(storeKey(k),JSON.stringify(v));return true}catch{toast('浏览器本地空间不足，请先导出备份');return false}}
+function toast(s){const t=$('#toast');t.textContent=s;t.hidden=false;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>t.hidden=true,4500)}
+const btn=(a,t,i='',cls='')=>`<button type="button" class="btn ${cls}" data-a="${h(a)}">${i?ico(i,16):''}${h(t)}</button>`
+const icon=(a,t,i,cls='')=>`<button type="button" class="icon ${cls}" data-a="${h(a)}" aria-label="${h(t)}" title="${h(t)}">${ico(i)}</button>`
+const ext=(url,t)=>`<a class="btn" target="_blank" rel="noopener noreferrer" href="${h(url)}">${h(t)} ${ico('out',15)}</a>`
+const pill=(s,c='')=>`<span class="pill ${c}">${h(s)}</span>`
+const label=id=>roster.members.find(m=>m.id===id)?.login||'已移除成员'
+const blank=(i,t,d,buttons='')=>`<div class="blank">${ico(i,34)}<h3>${h(t)}</h3><p>${h(d)}</p>${buttons}</div>`
+const time=s=>new Date(s).toLocaleString('zh-CN',{hour12:false})
+const download=(file,data)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.download=file;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+function dialog(title,html,submit,go='确认'){
+  modal.innerHTML=`<div class="bar"><h2>${h(title)}</h2>${icon('close','关闭','close')}</div><form>${html}<div class="warn" role="alert"></div>${submit?'<button class="btn primary" type="submit">'+h(go)+'</button>':''}</form>`
+  if(!modal.open)modal.showModal()
+  modal.querySelector('form').onsubmit=async ev=>{
+    ev.preventDefault();if(!submit)return
+    const f=ev.currentTarget,button=f.querySelector('[type=submit]')
+    button.disabled=true;const before=button.textContent;button.textContent='处理中…'
+    try{const keep=await submit(new FormData(f));if(keep!==false&&modal.contains(f))modal.close()}
+    catch(e){f.querySelector('.warn').textContent=friendly(e)}
+    finally{button.disabled=false;button.textContent=before}
+  }
+}
+function friendly(e){return e?.message==='Failed to fetch'?'网络不可用，请检查 GitHub 连接。':e.message||'操作失败'}
+function countUnread(){return me?Object.values(mail.threads).filter(t=>t.ids.includes(me.id)).reduce((n,t)=>n+inboxEntry(t,me.id),0):0}
+function render(){
+  const unread=countUnread(),nav=k=>`<button class="nav ${page===k||page==='task'&&k==='bank'?'active':''}" data-a="nav:${k}">${ico(pages[k][0],20)}${pages[k][1]}${k==='mail'&&unread?'<b class="badge">'+unread+'</b>':''}</button>`
+  root.innerHTML=`<aside>${logo}<div class="sidecap">训练空间</div>${['bank','saved','logs'].map(nav).join('')}<div class="sidecap">小组</div>${nav('mail')}${nav('user')}<div class="userbox"><button class="user flex" data-a="${me?'nav:user':'login'}"><span class="avatar">${h(me?.login[0].toUpperCase()||'O')}</span><span class="grow"><b>${h(me?.login||'访客')}</b><br><small>${me?roleName[me.role]:'本地练习'}</small></span>${ico('next',16)}</button></div></aside>
+  <div class="shell"><div class="inside"><header class="top bar"><div class="mobile">${logo}</div><div class="crumb desktop flex">训练空间　/　${pages[page]?.[1]||'做题'}</div>
+  <div class="flex signin"><div class="flex sub"><span class="signal ${me?'':'off'}"></span>${me?'小组已连接':'本地模式'}</div>${update?btn('nav:user','新版本','dl'):''}${me?btn('refresh','同步','sync'):btn('login','成员登录','lock','primary')}</div></header>
+  <div id="view"></div></div></div><div class="bottom">${Object.keys(pages).map(nav).join('')}</div>`
+  if(page==='bank'||page==='saved')catalog()
+  if(page==='task')taskPage()
+  if(page==='logs')logPage()
+  if(page==='mail')mailPage()
+  if(page==='user')userPage()
+}
+function go(next){page=next;thread='';localPage=1;window.scrollTo(0,0);render()}
+function options(items,selected){return items.map(([id,text])=>`<option value="${h(id)}" ${id===selected?'selected':''}>${h(text)}</option>`).join('')}
+function catalog(){
+  const fav=page==='saved',items=fav?bank.filter(x=>local('fav.'+x.id)):bank
+  const draft=bank.find(x=>local('recent')===x.id)
+  const focus=draft||seeds[Math.floor(Date.now()/86400000)%seeds.length]
+  const opts=(key,title,values)=>`<select aria-label="${title}" id="${key}">${options([['',title],...values],filter[key])}</select>`
+  $('#view').innerHTML=`${fav?'':`<section class="hero">${art}<div class="kicker flex">${ico('arc',17)} ${draft?'继续上次练习':'今日一题'}</div><div><h1 class="head">${h(focus.title)}</h1><div class="desc">${h(focus.id)}　·　${h(focus.level)}　·　${filter.hide?'隐藏标签':h(focus.tags.join(' / '))}</div></div>${btn('task:'+focus.id,draft?'继续练习':'开始练习','next')}</section>`}
+  <div class="bar title"><div class="flex"><h2>${fav?'我的收藏':'全部题目'}</h2><span class="sub" id="total"></span></div><div class="actions">${icon('hide',filter.hide?'显示标签':'隐藏标签','eye',filter.hide?'selected':'')}${btn('pack','导入题包','plus')}</div></div>
+  <section class="filters"><label class="search">${ico('search')}<input id="q" aria-label="搜索题目" placeholder="搜索题号、标题或标签" value="${h(filter.q)}"></label>${opts('oj','全部平台',Object.entries(platName))}${opts('tag','算法标签',[...new Set(bank.flatMap(x=>x.tags))].map(t=>[t,t]))}${opts('difficulty','全部难度',[...new Set(bank.map(x=>x.level))].map(t=>[t,t]))}</section><section id="rows"></section>${!me?'<div class="sub space">本地练习提供 5 道自编题。登录后可载入小组题库、提交记录和信箱。</div>':''}`
+  for(const key of ['q','oj','tag','difficulty'])$('#'+key).oninput=e=>{filter[key]=e.target.value;localPage=1;rows()}
+  rows()
+}
+function rows(){
+  const list=bank.filter(x=>(page!=='saved'||local('fav.'+x.id))&&(!filter.oj||filter.oj===x.oj)&&(!filter.tag||x.tags.includes(filter.tag))&&(!filter.difficulty||filter.difficulty===x.level)&&[x.id,x.title,...x.tags].join(' ').toLowerCase().includes(filter.q.trim().toLowerCase()))
+  $('#total').textContent=list.length+' 道'
+  if(!list.length){$('#rows').innerHTML=blank('search','没有找到题目','试试更换关键词或调整筛选条件。',btn('clear','重置筛选'));return}
+  const size=25
+  localPage=Math.min(localPage,Math.ceil(list.length/size))
+  $('#rows').innerHTML=`<div class="table"><div class="row thead"><span></span><span>题目</span><span>难度</span><span class="provider">来源</span><span class="tagset">算法标签</span><span>收藏</span></div>${list.slice((localPage-1)*size,localPage*size).map(x=>{
+    const fav=local('fav.'+x.id),done=local('done.'+x.id)||Object.values(records.records).some(r=>r.task===x.id&&r.result==='AC'&&me&&(r.by===me.id||me.links?.[r.oj]===r.handle)),work=local('draft.'+x.id)
+    return `<div class="row"><span class="status ${done?'done':work?'work':''}" title="${done?'已完成':work?'有草稿':'未练习'}">${ico(done?'ok':work?'edit':'circle',16)}</span><button class="name" data-a="task:${h(x.id)}">${h(x.title)}<span class="idx mono">${h(x.id)}</span></button><span>${pill(x.level,['入门','普及−','800','A'].includes(x.level)?'green':['提高','2300','F'].includes(x.level)?'amber':'blue')}</span><span class="provider">${platName[x.oj]}</span><div class="tagset">${filter.hide?'—':x.tags.slice(0,3).map(t=>pill(t)).join('')}</div>${icon('fav:'+x.id,fav?'取消收藏':'收藏','star','star '+(fav?'on':''))}</div>`
+  }).join('')}</div>${list.length>size?`<div class="bar space">${btn('prev','上一页')}${localPage} / ${Math.ceil(list.length/size)}${btn('next','下一页')}</div>`:''}`
+}
+
+let statusLine='',pending=new Map(),session=0
+function assemble(items=[]){
+  const map=new Map(seeds.map(x=>[x.id,x]))
+  for(const entry of [...items,...local('pack',[])]){
+    const row=normalizeProblem(entry)
+    if(!map.has(row.id))map.set(row.id,row)
+  }
+  bank=[...map.values()]
+}
+function login(){
+  dialog('登录小组',`<p>使用本人 GitHub 账号的细粒度访问令牌。仅保留在当前页面的内存中，刷新或退出后需重新登录。</p><div class="note">仅选择 Orbit-Oj 的 Users、Database、Submissions 和 Mail。授权 Contents 只读、Issues 读写。只在可信版本中输入，不要把令牌发给别人。</div>${ext('https://github.com/settings/personal-access-tokens/new','GitHub 创建个人令牌')}<label>本次会话的 GitHub Token<input type="password" name="token" autocomplete="off" placeholder="github_pat_…" required></label>`,
+  async data=>{
+    const temp=data.get('token').trim()
+    check(/^github_pat_[A-Za-z0-9_]+$/.test(temp),'请使用仅授权指定仓库的细粒度令牌')
+    const view=await signIn(temp)
+    if(!modal.open)return
+    loadSession(view,temp)
+    toast('已连接小组 · '+me.login)
+    startSync()
+  },'验证成员身份')
+}
+function loadSession(v,cred){
+  token=cred;me=v.me;roster=v.roster;mail=v.mail;records=v.records
+  assemble(v.bank.items);render()
+}
+function logout(){
+  session++;secret=null;token='';me=null;mail=empty('Mail');records=empty('Submissions');roster={members:[]}
+  pending.clear();modal.close();modal.innerHTML='';assemble();active='';part='';thread='';statusLine=''
+  filter={q:'',oj:'',tag:'',difficulty:'',hide:false};go('bank')
+}
+async function refresh(){
+  if(!me)return login()
+  const checkSession=session
+  try{
+    const v=await signIn(token)
+    if(checkSession!==session)return
+    loadSession(v,token);toast('小组记录和信箱已刷新')
+  }catch(e){if([401,403,404].includes(e.status)||e.message.includes('撤销'))logout();throw e}
+}
+async function sendRequest(scope,req){
+  check(me&&token,'请先登录')
+  const s=session, ticket=await enqueue(token,scope,req)
+  if(s!==session)return
+  pending.set(req.id,{scope,ticket})
+  toast('请求 #'+ticket+' 已排队，可继续练习')
+  async function poll(i){
+    if(session!==s||!pending.has(req.id))return
+    try{
+      const latest=await content(token,scope,'data/state.json')
+      if(session!==s)return
+      const ok=latest.done[req.id]
+      if(ok){
+        pending.delete(req.id)
+        if(scope==='Mail')mail=latest;else records=latest
+        statusLine=ok.summary
+        if(!modal.open&&['logs','user','mail'].includes(page)&&!$('#letterText')?.value)render()
+        if(req.op!=='read')toast(ok.summary)
+        return
+      }
+      if(i>=2){
+        const issue=await api(token,'/repos/Orbit-Oj/'+scope+'/issues/'+ticket)
+        if(s!==session)return
+        if(issue.state==='closed'&&i>=3){pending.delete(req.id);statusLine='请求未入库，请检查权限或刷新后核对';toast(statusLine);return}
+      }
+    }catch(e){if([401,403,404].includes(e.status)){if(session===s)logout();return}}
+    if(i<11)setTimeout(()=>poll(i+1),Math.min(15000,4000+2000*i))
+    else if(session===s){statusLine='请求仍未确认，可稍后手动刷新';toast(statusLine)}
+  }
+  setTimeout(()=>poll(0),4500)
+}
+async function startSync(){
+  for(const oj of ['cf','at']){
+    if(!me?.links?.[oj])continue
+    const slot=oj+':'+me.links[oj].toLowerCase()
+    const prev=records.sync[slot]
+    if(prev&&Date.now()-Date.parse(prev.at)<300000)continue
+    try{await sendRequest('Submissions',request('sync',{oj,cursor:oj==='at'&&prev&&!prev.next?Math.max(0,Math.floor(Date.parse(prev.at)/1000)-86400):0}))}
+    catch(e){toast(friendly(e))}
+  }
+}
+function importPack(){
+  dialog('导入本地题包',`<p>选择含 items 数组的 JSON。按题号合并，不修改共享题库。文件内只支持纯文本资料和原站链接。</p><label>题包文件<input type="file" name="json" accept=".json" required></label>`,async data=>{
+    const f=data.get('json');check(f.size<8e6,'请分包导入')
+    const payload=JSON.parse(await f.text())
+    check(Array.isArray(payload.items)&&payload.items.length<20001)
+    const next=new Map(local('pack',[]).map(x=>[x.id,x]))
+    for(const entry of payload.items){const x=normalizeProblem(entry);next.set(x.id,x)}
+    check(save('pack',[...next.values()]),'保存失败，请检查本机空间')
+    assemble(bank.filter(x=>!next.has(x.id)));go('bank');toast('题包已导入')
+  },'检查并导入')
+}
+const template='#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n    \n    return 0;\n}\n'
+function taskPage(){
+  const x=bank.find(x=>x.id===active)
+  if(!x){go('bank');return}
+  const draft=local('draft.'+active,template)
+  const fav=local('fav.'+active)
+  $('#view').innerHTML=`<div class="bar"><button class="link" data-a="nav:bank">${ico('back')} 返回题库</button><div class="actions">${icon('fav:'+active,'收藏','star','star '+(fav?'on':''))}${btn('mark',local('done.'+active)?'已完成 · 自记':'标记完成','ok')}</div></div>
+  <div class="split space"><section class="panel story"><div class="actions">${pill(x.id,'blue')} ${pill(x.level,'green')} ${filter.hide?'':x.tags.map(t=>pill(t)).join('')}</div>
+  <h1 class="space">${h(x.title)}</h1><div class="tabs">${['题面','题解'].map((t,i)=>`<button data-a="part:${i}" class="${part===String(i)?'chosen':''}">${t}</button>`).join('')}</div>
+  <div id="body"></div></section>
+  <section class="panel stack"><div class="bar"><h3>${ico('code')}　C++17</h3><span class="sub" id="autosave">本机草稿</span></div>
+  <textarea class="code" aria-label="C++17 代码" spellcheck="false" autocorrect="off" autocapitalize="off" id="code">${h(draft)}</textarea>
+  <div class="actions">${btn('copy','复制代码')}${x.url?ext(x.url,'原站提交'):''}${btn('archive','归档代码','dl','primary')}</div>
+  <div class="note">归档后代码对登录且获邀的小组成员可见，普通成员无法修改。归档不会触发评测。${x.oj==='orbit'?'本题用于离线练习。':'请在原站完成提交。'}</div></section></div>`
+  const area=$('#code')
+  area.oninput=()=>{save('recent',active);$('#autosave').textContent=save('draft.'+active,area.value)?'草稿已保存':'未能保存'}
+  area.onkeydown=e=>{if(e.key==='Tab'){e.preventDefault();area.setRangeText('    ',area.selectionStart,area.selectionEnd,'end');area.oninput()}}
+  problemContent(x,part)
+}
+async function problemContent(x,part){
+  const el=$('#body'),isSol=part==='1',key=isSol?'solution':'detail'
+  let value=x[key], tip=''
+  if(!value&&me&&x[key+'File']){
+    el.textContent='正在读取私库…'
+    try{value=await content(token,'Database',x[key+'File'],isSol);x[key]=value}
+    catch{tip='私库内容暂时不可用。'}
+  }
+  const link=isSol?x.solutionUrl||x.url:x.url
+  if(!value){
+    el.innerHTML=blank('out',isSol?'题解尚未归档':'当前仅收录题目索引',tip+(link?'使用原站页面查看完整内容，编辑器会保留草稿。':'暂无原站地址。'),link?ext(link,isSol&&x.solutionUrl?'在原站看题解':'打开原题'):'')
+  } else if(isSol)el.innerHTML='<p>'+h(value)+'</p>'
+  else el.innerHTML=['body','input','output','limit','sample','answer'].map((key,i)=>{
+    const tag=i>=4?'pre':'p'
+    return value[key]!=null?`<h3>${['题目描述','输入格式','输出格式','数据范围','样例输入','样例输出'][i]}</h3><${tag}>${h(value[key])}</${tag}>`:''
+  }).join('')
+}
+function logPage(){
+  const entries=Object.values(records.records).sort((a,b)=>Date.parse(b.time)-Date.parse(a.time))
+  $('#view').innerHTML=`<div class="bar wrap"><h1>提交记录</h1><div class="actions">${me&&elevated(me)?btn('import','导入用户记录','plus','primary'):''}${me?btn('refresh','刷新','sync'):''}</div></div>
+  <p class="sub space">${me?'代码仅向受邀成员开放。外站成绩与本地归档分开标注。':'登录后可查看组内代码和已同步的原站记录。'}</p>
+  ${statusLine||pending.size?'<div class="note space">'+h(statusLine)+' 待确认 '+pending.size+' 项</div>':''}
+  ${entries.length?'<div class="filters space"><input id="findRecord" placeholder="按用户名、题号、语言或判定筛选"></div>':''}
+  <section class="table space" id="recordList"></section><div id="more" class="space"></div>`
+  function list(){
+    const part=($('#findRecord')?.value||'').trim().toLowerCase()
+    const filtered=entries.filter(x=>[x.task,x.language,x.handle,x.result,platName[x.oj]].join(' ').toLowerCase().includes(part))
+    $('#recordList').innerHTML=filtered.slice(0,40*localPage).map(x=>`<div class="item bar wrap"><div class="grow"><div class="actions">${pill(x.result,x.result==='AC'?'green':x.result==='已归档'?'blue':'amber')}<b>${h(x.task)}</b><small>${h(x.handle)}　·　${h(x.language)}</small></div>
+    <div class="sub tiny">${time(x.time)}　·　${platName[x.oj]}　·　${x.correctedBy?'管理修订':x.origin==='file'?'文件导入':x.origin==='query'?'数据源查询':'组内归档'} ${x.score!=null?('· '+h(x.score)+' 分'):''}</div>${x.note?'<p>'+h(x.note)+'</p>':''}</div>
+    <div class="actions">${x.source?btn('code:'+x.key,'源码','code'):pill(({hidden:'源码未公开',origin:'仅原站查看',unknown:'源码暂不可查'})[x.visibility])}${x.url?ext(x.url,'原站'):''}${elevated(me)?icon('edit:'+x.key,'修订','edit'):''}</div></div>`).join('')||blank('logs',me?'暂无匹配记录':'登录后查看',me?'可以从题库归档代码，或同步已验证的 OJ 账号。':'这里会显示小组提交记录。',me?btn('nav:bank','回到题库'):btn('login','成员登录','lock','primary'))
+    $('#more').innerHTML=filtered.length>localPage*40?btn('more','更多记录'):''
+  }
+  list();if($('#findRecord'))$('#findRecord').oninput=list
+}
+function importDialog(){
+  check(elevated(me))
+  dialog('导入指定用户的历史成绩',`<label>原站<select name="oj">${options([['cf','Codeforces'],['at','AtCoder Problems'],['lg','洛谷 · 文件导入']])}</select></label>
+  <label>原站用户名或洛谷 UID<input name="handle" required maxlength="32"></label><label>可选的成绩 JSON 文件<input type="file" name="file" accept=".json"></label><small>CF 和 AtCoder 可按用户名分批查询。洛谷请提供获准使用的成绩数组。文件不得包含源码、令牌或 Cookie。</small>
+  <details><summary>JSON 示例</summary><pre>[{"rid":"123","task":"P1001","result":"AC","language":"C++17","time":"2026-01-02T03:04:05Z","visibility":"hidden"}]</pre></details>`,
+  async data=>{
+    const oj=data.get('oj'),handle=validHandle(oj,data.get('handle').trim())
+    const file=data.get('file'),p={oj,handle}
+    if(file?.size){
+      check(file.size<42000,'文件过大，请分批导入')
+      p.rows=JSON.parse(await file.text());check(Array.isArray(p.rows)&&p.rows.length<=500)
+      p.rows.forEach(x=>normalize(oj,handle,x))
+    }else check(oj!=='lg','请添加洛谷历史记录 JSON')
+    await sendRequest('Submissions',request('import',p));logPage()
+  },'加入同步队列')
+}
+
+function mailboxSetup(){
+  const pub=mail.keys[me.id],copy=local('mailkey')
+  dialog(pub?'解锁信箱':'开通信箱',`<p>${pub?'用本机加密备份或从其他设备导入的备份解锁。':'密钥在本机生成。请保存加密备份，忘记口令或丢失备份将无法恢复历史正文。'}</p>
+    <div class="note">只上传公钥与加密正文。参与人、时间和已读进度等元数据对可读私信库的成员可见。</div>
+    <label>本机信箱口令（请勿使用 GitHub 密码）<input type="password" minlength="12" required autocomplete="off" name="pass" placeholder="至少 12 个字符"></label>
+    ${pub||copy?'<label>导入本人的加密备份<input name="backup" type="file" accept=".json" '+(copy?'':'required')+'></label>':''}`,
+    async d=>{
+      const who=me.id,s=session,pw=d.get('pass'),f=d.get('backup')
+      let bundle=copy
+      if(f?.size){check(f.size<16000);bundle=JSON.parse(await f.text())}
+      if(!bundle&&!pub)bundle=await makeMailbox(who,pw)
+      const k=await unlock(bundle,who,pw,pub)
+      check(session===s&&modal.open)
+      if(!pub||f?.size)check(save('mailkey',bundle),'无法保存加密备份')
+      if(!pub){download('Orbit-Mail-'+who+'.json',bundle);await sendRequest('Mail',request('key',{pub:bundle.pub}))}
+      if(session!==s)return
+      secret=k;mailPage()
+    },pub?'在此设备解锁':'生成备份并登记公钥')
+}
+function compose(group){
+  const people=roster.members.filter(x=>x.id!==me.id)
+  dialog(group?'建立群聊':'新私信',`<input id="findMember" type="search" placeholder="搜索成员昵称" autocomplete="off"><div class="choice-list stack">
+    ${people.map(m=>`<label class="flex check" data-person="${h(m.login.toLowerCase())}"><input type="${group?'checkbox':'radio'}" name="who" value="${h(m.id)}" ${mail.keys[m.id]?'':'disabled'}>${h(m.login)} ${mail.keys[m.id]?'':'（未开通）'}</label>`).join('')||'<small>暂时没有其他受邀成员</small>'}</div>
+    ${group?'<label>群名<input name="topic" maxlength="40" required></label>':''}
+    <label>消息<textarea name="text" maxlength="3500" required placeholder="仅会话成员能够解密"></textarea></label>`,async data=>{
+      const ids=data.getAll('who');check(group?ids.length>=2:ids.length===1,group?'至少另选两名成员':'请选择一名收件人')
+      const msg=await seal(mail.keys,me.id,ids,data.get('text'),null,data.get('topic')||'')
+      await sendRequest('Mail',msg);thread=msg.p.thread;mailPage()
+    },group?'建群并发送':'加密发送')
+  $('#findMember').oninput=e=>document.querySelectorAll('[data-person]').forEach(n=>n.hidden=!n.dataset.person.includes(e.target.value.toLowerCase()))
+}
+function mailPage(){
+  const my=me?.id
+  $('#view').innerHTML=`<div class="bar wrap"><h1>站内信</h1><div class="actions">${my?btn('refresh','刷新','sync'):''}${secret&&mail.keys[my]?btn('group','建群','plus')+btn('compose','写私信','edit','primary'):''}</div></div><div class="space" id="box"></div>`
+  if(!my){$('#box').innerHTML=blank('lock','登录后打开信箱','与小组成员交换消息，或创建加密群聊。',btn('login','成员登录','lock','primary'));return}
+  if(!secret||!mail.keys[my]){
+    const awaiting=secret&&!mail.keys[my]
+    $('#box').innerHTML=blank('mail',awaiting?'正在等待公钥入库':mail.keys[my]?'解锁你的信箱':'开通加密信箱','消息正文仅由收件成员的设备解密。请妥善保存个人密钥备份。',awaiting?btn('refresh','刷新进度'):btn('unlock',mail.keys[my]?'解锁信箱':'生成个人密钥','lock','primary'))
+    return
+  }
+  const conversations=Object.entries(mail.threads).filter(([,t])=>t.ids.includes(my)).sort((a,b)=>b[1].messages.at(-1).at.localeCompare(a[1].messages.at(-1).at))
+  if(!conversations.length){
+    $('#box').innerHTML=blank('mail',pending.size?'信件正在投递':'还没有会话','在写私信里搜索已开通信箱的成员。',btn('compose','写私信','edit'))
+    return
+  }
+  const title=t=>t.ids.length===2?label(t.ids.find(uid=>uid!==my)):'群聊 · '+t.ids.map(label).join('、')
+  $('#box').innerHTML=`<div class="split"><div class="panel"><div class="bar"><h3>会话</h3>${icon('lock','锁定','lock')}</div>
+     ${conversations.map(([id,t])=>`<button class="choice ${id===thread?'selected':''}" data-a="thread:${h(id)}"><div class="bar"><b>${h(title(t))}</b>${inboxEntry(t,my)?'<span class="badge">'+inboxEntry(t,my)+'</span>':''}</div><small>${time(t.messages.at(-1).at)}</small></button>`).join('')}</div>
+     <div id="letters" class="panel">${blank('mail','选择会话','打开会话后可以解密正文。')}</div></div>`
+  if(mail.threads[thread]?.ids.includes(my))readLetters($('#letters'),thread,my).catch(e=>toast(friendly(e)))
+}
+async function readLetters(el,id,uid){
+  const t=mail.threads[id],s=session
+  el.innerHTML='<small>正在解密…</small>'
+  const pageSize=20,shown=t.messages.slice(-pageSize*localPage)
+  let transcript='',title='',complete=true
+  async function decrypt(m){
+    check(session===s&&el.isConnected&&secret)
+    const box=await content(token,'Mail','mail/letters/'+m.id+'.json')
+    check(session===s&&secret)
+    return openLetter(secret,uid,id,t.ids,m,box)
+  }
+  if(t.ids.length>2&&shown[0].seq!==1){try{title=(await decrypt(t.messages[0])).topic}catch{}}
+  for(const m of shown){
+    if(session!==s||!el.isConnected)return
+    let body
+    try{const item=await decrypt(m);body=item.text;if(item.topic)title=item.topic}
+    catch{body='无法解密或尚未同步';complete=false}
+    const seen=t.ids.filter(x=>x!==uid&&(t.read[x]||0)>=m.seq).length
+    transcript+=`<div class="letter ${m.by===uid?'mine':''}"><small>${h(label(m.by))} · ${time(m.at)}</small><p>${h(body)}</p>${m.by===uid?'<small>'+(seen?'已读 '+seen+'/'+(t.ids.length-1):'未读')+'</small>':''}</div>`
+  }
+  if(!el.isConnected||s!==session)return
+  el.innerHTML=`<h3 class="wrapany">${h(title||t.ids.filter(x=>x!==uid).map(label).join('、'))}</h3>
+   <div class="thread space">${t.messages.length>shown.length?btn('older','更早消息'):''}${transcript}</div>
+   <textarea class="space" id="letterText" maxlength="3500" placeholder="写一条加密消息"></textarea><div class="bar space wrap">${complete&&inboxEntry(t,uid)?btn('read','全部标为已读','ok'):'<small>已加密</small>'}${btn('reply','发送','sent','primary')}</div>`
+  const area=el.querySelector('.thread');if(localPage===1)area.scrollTop=area.scrollHeight
+}
+async function versions(){
+  const data=await content('','Releases','versions.json')
+  update=stableUpdate(data,VERSION);allReleases=data.versions
+  if(page==='user'&&!modal.open)userPage()
+}
+function userPage(){
+  const imports=Object.entries(records.sync)
+  const myLinks=Object.entries(me?.links||{}).filter(([,v])=>v)
+  $('#view').innerHTML=`<h1>我的空间</h1><div class="split space">
+   <div class="stack"><section class="panel stack"><div class="flex"><span class="avatar">${h(me?.login?.[0]||'O')}</span><h2>${h(me?.login||'本地访客')}</h2>${pill(me?roleName[me.role]:'未登录','blue')}</div>
+   <p class="sub">${me?'已核对 GitHub 账号与小组成员目录。退出将清除本次会话。草稿和加密备份仍保留在此浏览器。':'登录可访问小组私有题库、训练记录和加密信箱。本地模式可以离线练习。'}</p>
+   <div class="actions">${me?btn('logout','退出登录')+btn('refresh','同步数据','sync'):btn('login','成员登录','lock','primary')}${me&&local('mailkey')?btn('backup','下载信箱备份','dl'):''}</div>
+   </section><section class="panel stack"><h3>原站账号</h3>
+   ${myLinks.map(([oj,id])=>`<div class="bar"><b>${h(platName[oj])} · ${h(id)}</b>${oj!=='lg'?btn('sync:'+oj,'同步记录','sync'):pill('手动导入')}</div>`).join('')||'<p class="sub">暂未绑定。由站长核对本人身份后登记 CF、AtCoder 或洛谷账号。无需提供原站密码。</p>'}
+   ${imports.filter(([,x])=>x.next!=null&&(elevated(me)||me.links[x.oj]===x.handle)).map(([slot,x])=>`<div class="bar">${h(x.handle)} · ${h(platName[x.oj])}${btn('batch:'+slot,'导入下一批')}</div>`).join('')}
+   </section></div>
+   <div class="stack"><div class="panel stack"><h3>本机数据</h3><div class="actions">${btn('progress','导出进度','dl')}${btn('restore','恢复进度')}${btn('pack','导入题包','plus')}</div><small>导出包含当前档案的代码草稿、收藏和自记状态，不含登录凭证与信箱。</small></div>
+   <div class="panel stack"><div class="bar"><h3>版本与更新</h3>${pill('v'+VERSION)}</div>
+   <small>${update?'可更新至 v'+h(update.version):allReleases.length?'当前已是最新版本':'还没有可用的公开版本信息'}</small>
+   <div class="actions">${btn('versions','检查更新','sync')}${ext('https://github.com/Orbit-Oj/Releases/releases','所有版本')}</div>
+   ${allReleases.slice(0,5).map((v,n)=>`<details><summary>v${h(v.version)}</summary><p>${h(v.notes)}</p>${v.files.map((f,i)=>`<div class="actions space">${ext(f.url,f.name)}${btn('verify:'+n+':'+i,'校验文件')}</div>`).join('')}</details>`).join('')}</div>
+   <section class="panel"><h3>待确认请求</h3><p class="sub">${h(statusLine||'通过私有仓库队列处理，请勿重复提交。')}</p>${[...pending.values()].map(({scope,ticket})=>ext('https://github.com/Orbit-Oj/'+scope+'/issues/'+ticket,scope+' #'+ticket)).join('')}</section></div></div>`
+}
+
+async function act(action,button){
+  const [a,...tail]=action.split(':'),k=tail.join(':')
+  if(a==='close')modal.close()
+  if(a==='nav')go(k)
+  if(a==='login')login()
+  if(a==='logout')logout()
+  if(a==='refresh')await refresh()
+  if(a==='hide'){filter.hide=!filter.hide;catalog()}
+  if(a==='clear'){filter.q=filter.oj=filter.tag=filter.difficulty='';catalog()}
+  if(a==='task'){active=k;part='0';go('task')}
+  if(a==='part'){part=k;taskPage()}
+  if(a==='fav'){save('fav.'+k,!local('fav.'+k));page==='task'?taskPage():catalog()}
+  if(a==='mark'){save('done.'+active,!local('done.'+active));taskPage()}
+  if(a==='prev'||a==='next'){localPage=Math.max(1,localPage+(a==='next'?1:-1));rows();$('#total').scrollIntoView()}
+  if(a==='more'){localPage++;logPage()}
+  if(a==='pack')importPack()
+  if(a==='copy'){
+    try{await navigator.clipboard.writeText($('#code').value);toast('代码已复制')}
+    catch{$('#code').select();toast('代码已选中，请手动复制')}
+  }
+  if(a==='archive'){
+    if(!me)return login()
+    const code=validateSource($('#code').value)
+    const req=request('record',{task:active,code,language:'C++17'})
+    dialog('归档到小组',`<p>${h(active)} · C++17 · ${enc.encode(code).length} 字节</p><p class="note">本次代码会向所有获邀成员公开。归档后普通成员不能修改。此操作不发往原站评测。</p>`,async()=>sendRequest('Submissions',req),'确认归档')
+  }
+  if(a==='code'||a==='edit'){
+    const original=records.records[k],s=session
+    const code=original.source?await content(token,'Submissions',original.source,true):null
+    if(session!==s)return
+    if(a==='code')dialog('代码 · '+original.task,'<pre>'+h(code)+'</pre>')
+    else {
+      check(elevated(me))
+      dialog('管理修订 · '+original.task,`<label>判定<input name="verdict" maxlength="48" value="${h(original.result)}" required></label>
+       <label>分数<input type="number" step="any" name="score" value="${h(original.score)}"></label>${code!==null?'<label>代码快照<textarea class="mono" name="code">'+h(code)+'</textarea></label>':''}
+       <label>修订原因<input required name="note" maxlength="200"></label><small>原版本和修订者保留在版本历史中。</small>`,
+       async d=>{
+         const p={key:k,rev:original.rev,result:d.get('verdict'),note:d.get('note'),score:d.get('score')===''?null:Number(d.get('score'))}
+         if(code!==null)p.code=validateSource(d.get('code'))
+         await sendRequest('Submissions',request('edit',p))
+       },'提交修订')
+    }
+  }
+  if(a==='import')importDialog()
+  if(a==='sync')await sendRequest('Submissions',request('sync',{oj:k}))
+  if(a==='batch'){
+    const {oj,handle,next}=records.sync[k]
+    await sendRequest('Submissions',elevated(me)?request('import',{oj,handle,cursor:next}):request('sync',{oj,cursor:next}))
+  }
+  if(a==='unlock')mailboxSetup()
+  if(a==='backup')download('Orbit-Mail-'+me.id+'.json',local('mailkey'))
+  if(a==='lock'){secret=null;mailPage()}
+  if(a==='thread'){thread=k;localPage=1;mailPage()}
+  if(a==='older'){localPage++;mailPage()}
+  if(a==='compose'||a==='group')compose(a==='group')
+  if(a==='read')await sendRequest('Mail',request('read',{thread,seq:mail.threads[thread].messages.length}))
+  if(a==='reply'){
+    const area=$('#letterText'),txt=area.value
+    const msg=await seal(mail.keys,me.id,mail.threads[thread].ids,txt,thread)
+    await sendRequest('Mail',msg)
+    if(area.value===txt)area.value=''
+  }
+  if(a==='progress'){
+    const data={}
+    for(const x of bank)for(const key of ['fav.','draft.','done.']){
+      const v=local(key+x.id);if(v!==null)data[key+x.id]=v
+    }
+    download('Orbit-Progress.json',{version:1,data})
+  }
+  if(a==='restore')dialog('恢复个人进度','<p>备份中的同名草稿会覆盖本机版本。</p><input type="file" name="json" accept=".json" required>',async d=>{
+    const f=d.get('json');check(f.size<8e6)
+    const data=JSON.parse(await f.text());check(data.version===1)
+    const entries=Object.entries(data.data)
+    for(const [key,val] of entries)check(/^(fav|done|draft)\.[\w.-]{1,60}$/.test(key)&&(key.startsWith('draft.')?typeof val==='string':typeof val==='boolean'))
+    for(const [key,val] of entries)check(save(key,val),'空间不足')
+    toast('已导入 '+entries.length+' 项')
+  },'恢复并覆盖')
+  if(a==='versions'){await versions();toast(update?'有新版本可用':allReleases.length?'当前已是最新版本':'尚无正式安装包')}
+  if(a==='verify'){
+    const file=allReleases[Number(tail[0])].files[Number(tail[1])]
+    dialog('核对安装包',`<p>${h(file.name)}</p><pre>${h(file.sha256)}</pre><input type="file" name="package" required>`,async d=>{
+      const f=d.get('package')
+      check(f.size===file.size&&await hash(await f.arrayBuffer())===file.sha256,'校验失败，请勿使用该文件')
+      toast('SHA-256 与发布清单一致')
+    },'在本机校验')
+  }
+}
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('button[data-a]')
+  if(!b||b.disabled)return
+  b.disabled=true
+  try{await act(b.dataset.a,b)}catch(err){if(modal.open)modal.querySelector('.warn').textContent=friendly(err);else toast(friendly(err))}
+  finally{b.disabled=false}
+})
+modal.addEventListener('close',()=>{if(!modal.open)modal.innerHTML=''})
+window.addEventListener('pagehide',()=>{if(me)logout()})
+try{assemble()}catch{bank=[...seeds]}
+render()
+if(location.protocol==='https:'&&location.hostname==='orbit-oj.github.io'&&'serviceWorker' in navigator){
+  navigator.serviceWorker.register('./sw.js').then(reg=>reg.update()).catch(()=>{})
+}
+if(navigator.onLine)versions().catch(()=>{})
+
