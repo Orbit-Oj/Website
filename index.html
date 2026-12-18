@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#172449">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-0kIMFCZEndWv7K8o/bulc/exwjayu6hYEWgYgcvQuYU='; style-src 'unsafe-inline'; img-src data:; connect-src https://api.github.com 'self'; worker-src 'self'; manifest-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-7vseufT5l5Fn3b+4gdkriYpKzDGIBlsMeur/n1VPGUw='; style-src 'unsafe-inline'; img-src data:; connect-src https://api.github.com 'self'; worker-src 'self'; manifest-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none'">
 <title>Orbit OJ · 算法训练</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Ccircle cx='20' cy='20' r='17' fill='%235062ff'/%3E%3Cellipse cx='20' cy='20' rx='19' ry='7' transform='rotate(-25 20 20)' stroke='white' stroke-width='2' fill='none'/%3E%3C/svg%3E">
 <style>*{box-sizing:border-box} :root{font:14px/1.6 Inter,"Segoe UI","PingFang SC","Microsoft Yahei",system-ui,sans-serif;color:#142340;background:#f6f8fc;--blue:#354fe1;--line:#e4e9f1;--sub:#687994;--mint:#11a888}body,h1,h2,h3,p{margin:0}body:has(dialog[open]){overflow:hidden}button,input,textarea,select{font:inherit;color:inherit}button,a,input,select{touch-action:manipulation}button,a{cursor:pointer;transition:background .15s,color .15s}button{border:none;background:none;padding:0}a{text-decoration:none;color:var(--blue)}[hidden]{display:none!important}svg{vertical-align:middle;flex-shrink:0}a:focus-visible,button:focus-visible{outline:3px solid #97a6ff;outline-offset:3px;border-radius:6px}button:disabled{opacity:.55;cursor:progress}h1{font-size:25px;line-height:1.35;letter-spacing:-.7px}h2{font-size:19px;line-height:1.45}h3{font-size:15px}p{line-height:1.85}small,.sub{color:var(--sub);font-size:13px}.tiny{font-size:12px}.mono,code,pre,textarea.code{font-family:ui-monospace,Consolas,monospace}pre{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.8;background:#f3f6fb;padding:14px;border-radius:10px;font-size:13px}summary{cursor:pointer}details{margin:12px 0}.flex,.bar,.actions,.btn,.nav,.brand,.icon,.pill{display:flex;align-items:center;gap:10px}.bar{justify-content:space-between}.actions{flex-wrap:wrap;gap:8px}.wrap{flex-wrap:wrap}.grow{flex:1;min-width:0}.stack{display:grid;gap:16px;align-content:start;min-width:0}.space{margin-top:16px}.panel{background:#fff;border:1px solid var(--line);border-radius:16px;padding:22px;min-width:0}.btn{display:inline-flex;justify-content:center;min-height:39px;background:white;border-radius:9px;border:1px solid #dfe4ed;padding:8px 14px;gap:7px;line-height:1.5;white-space:nowrap;font-weight:550;font-size:13px;color:#304062}.btn:hover,.icon:hover{background:#edf1fe;color:var(--blue)}.primary{background:var(--blue);color:white;border-color:transparent}.primary:hover{color:white;background:#243dc5}.icon{width:34px;height:34px;border-radius:8px;justify-content:center;color:#8391a9}.selected{color:var(--blue);background:#eff2ff}.star.on{color:#ea9a0a}.star.on svg{fill:#ffd677}.link{color:var(--blue);font-weight:550}.pill{display:inline-flex;font-weight:550;border-radius:6px;padding:3px 9px;font-size:12px;line-height:1.5;background:#f0f3f9;color:#586b8c;gap:5px}.green{color:#087b62;background:#e2f7f1}.blue{color:#3f54cc;background:#edf0ff}.amber{color:#a96007;background:#fff2d6}.badge{background:var(--blue);color:white;min-width:18px;border-radius:99px;font-size:11px;padding:0 6px;text-align:center}.iconlabel{color:var(--sub);font-size:12px;letter-spacing:.6px}
@@ -19,6 +19,146 @@ dialog{padding:24px;width:min(510px,94vw);max-height:88dvh;overflow:auto;border:
 
 input[type=radio]{accent-color:var(--blue)}
 @media(max-width:640px){.hero .desc{max-width:175px}.hero h1{max-width:182px}.choice-list label{gap:10px}.panel button{max-width:100%}.wrapany,pre,.note{overflow-wrap:anywhere}}
+
+/* Main navigation and workspace */
+:root{--surface:#fff;--ink:#17243d;--rail:#272b32;--active:#eceef1;--soft:#f5f7fb;--hover:#eff3ff;--edge:clamp(22px,3.3vw,54px);--gap:20px;--sub:#62728a;--blue:#3659df;--line:#e3e8f1;background:#f5f7fb;color:var(--ink)}
+body{min-width:300px}body.drawer-open{overflow:hidden}#shade{display:none}
+#side{z-index:11;background:var(--surface);padding:0 0 max(20px,env(safe-area-inset-bottom));overscroll-behavior:contain}
+.sidebrand{min-height:84px;padding:0 26px}.brand{padding:0;gap:8px;font-size:23px}
+#side nav{margin:10px 0 25px}#side hr{border:0;border-top:1px solid var(--line);margin:16px 21px}
+#side .nav{border-radius:0;height:54px;margin:1px 0;padding:0 28px;gap:19px;color:var(--rail);font-weight:500;font-size:16px;letter-spacing:.3px}
+#side .nav svg{stroke-width:1.9}#side .nav:hover,.user:hover{background:var(--soft)}#side .nav.active{background:var(--active);font-weight:650}
+#side .badge{position:static}.userbox{padding:0 16px}.user{padding:16px 4px 0}.userbox small,.listline small,.taskline small,.providerline small{display:block;font-size:12px}
+.cut{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.mainbar{background:var(--surface);border-bottom:1px solid var(--line)}
+.top,.inside{max-width:1300px;margin:auto;padding-inline:var(--edge)}
+.top{min-height:68px}.inside{padding-block:26px 56px}
+.breadcrumb{font-size:14px;color:var(--sub);gap:8px}.breadcrumb b{color:var(--ink);font-weight:600}
+.global{display:flex;align-items:center;gap:8px;background:var(--soft);border:1px solid var(--line);height:36px;border-radius:9px;padding:0 10px;color:var(--sub);font-size:13px;width:210px}
+.global:hover{border-color:var(--blue)}.global kbd{font:11px system-ui;border:1px solid var(--line);background:var(--surface);padding:0 6px;border-radius:5px;margin-left:auto}
+.quick{gap:15px}.quick .btn{min-height:36px}.top .icon,.topmail{color:var(--rail)}.topmail{position:relative}.topmail b{position:absolute;background:#cf484a;color:white;font-size:11px;top:-7px;right:-8px;border-radius:10px;padding:0 4px}
+.page-head,.welcome{margin:0 0 20px;overflow-wrap:anywhere}.welcome small{white-space:nowrap}
+.page-head p{margin-top:5px}.back{margin-bottom:18px}.page-head>div{min-width:0}
+.btn.tint,.btn.quiet{min-height:34px;padding:6px 12px;border-color:transparent}.btn.tint{background:var(--hover);color:var(--blue)}.btn.quiet{background:transparent;color:var(--sub)}
+.btn.tint:hover,.btn.quiet:hover{background:var(--active);color:var(--ink)}
+.progress-filters{margin-bottom:16px}.filters .search input,.search>input:not([type=checkbox]):not([type=radio]){margin-top:0}
+.filters select{width:auto}.wide,.fullwidth{width:100%}.align-left{text-align:left}
+#searchEvery{padding-left:12px}
+.dash{display:grid;grid-template-columns:minmax(0,1fr) clamp(294px,25vw,335px);gap:var(--gap);align-items:start}
+.dash>.stack{gap:var(--gap);grid-template-columns:minmax(0,1fr)}.panel{border-radius:15px;background:var(--surface);box-shadow:0 2px 6px #19345203}
+.sec-title{margin-bottom:14px;min-height:28px}.sec-title h2{font-size:18px}.sec-title>svg{color:var(--sub)}
+.more{font-size:13px;color:var(--sub);display:flex;align-items:center;gap:3px;white-space:nowrap}.more:hover,.listline:hover b,.taskline:hover .name,.quicklist button:hover,.line-stats:hover{color:var(--blue)}
+.daily{border-radius:16px;padding:20px 29px;min-height:212px;background:radial-gradient(ellipse at 87% 95%,#485bcb 0,transparent 58%),linear-gradient(112deg,#142650,#253e89);grid-template-columns:minmax(0,1fr)}
+.daily>div{max-width:63%}.daily .desc{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.daily .desc span{padding:0 5px}
+.daily .btn{flex-direction:row-reverse;gap:14px;background:white}.daily .art{right:-24px;height:121%}.daily .kicker{gap:7px;letter-spacing:1px;font-size:13px}
+.stats{min-height:212px}.counts{gap:clamp(14px,1.8vw,28px);margin-top:21px}
+.counts .grow{display:grid;gap:10px}.counts .bar{gap:4px}.counts .bar b{font-variant-numeric:tabular-nums;font-weight:650}
+.ring{display:grid;place-items:center;flex:none;width:100px;height:100px;border-radius:50%;background:conic-gradient(var(--blue) var(--pct),var(--hover) 0)}
+.ring>div{width:84px;height:84px;border-radius:50%;background:var(--surface);display:grid;place-content:center;text-align:center}
+.ring b{font-size:26px;line-height:1.25}.ring b small{font-size:15px;color:inherit;margin-left:1px}.ring div>small{font-size:12px}
+.zone-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.zone{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:4px;min-height:108px;padding:9px 3px;border:1px solid var(--line);border-radius:12px;font-weight:600}
+.zone:hover{background:color-mix(in srgb,var(--zone) 6%,var(--surface));border-color:color-mix(in srgb,var(--zone) 30%,var(--surface))}
+.zoneicon{display:grid;place-items:center;width:37px;height:37px;border-radius:11px;flex-shrink:0;background:color-mix(in srgb,var(--zone) 10%,var(--surface));color:var(--zone)}
+.zone small{font-size:12px;font-weight:400;line-height:1.2}
+.providerline{gap:11px;padding:13px 0;border-bottom:1px solid var(--line)}
+.binds .sec-title{margin-bottom:4px}.providerline:last-of-type{border:0}.footnote{display:block;background:var(--soft);font-size:12px;border-radius:8px;padding:8px 10px;text-align:center}
+.ojlogo{width:37px;height:37px;display:inline-flex;align-items:center;justify-content:center;border-radius:10px;font-weight:750;flex-shrink:0;letter-spacing:-.4px}
+.ojlogo.cf{align-items:flex-end;gap:3px;padding-bottom:9px;border:1px solid var(--line);background:white}.cf i{display:block;border-radius:1px;background:#ffbc14;width:5px;height:12px}.cf i:nth-child(2){height:19px;background:#2389cf}.cf i:last-child{height:15px;background:#d64145}
+.ojlogo.at{background:#242f46;color:#fff}.ojlogo.lg{background:#e5f6ff;color:#1689c8;font-size:18px}
+.listline,.taskline{padding:14px 0;border-top:1px solid var(--line);gap:14px;width:100%;text-align:left}
+.sec-title+.listline,.sec-title+.taskline,.taskline:first-child{border-top:none;padding-top:4px}
+.listline:last-child,.taskline:last-child{padding-bottom:4px}
+.listline>svg,.taskline>svg,.quicklist button>svg{color:var(--sub)}
+.listline b,.taskline b{font-weight:600}.taskline .name{display:block;text-align:left;font-size:15px;font-weight:600;overflow-wrap:anywhere}
+.meter{display:block;width:25%;background:var(--active);height:6px;border-radius:4px;overflow:hidden}.meter i{height:100%;display:block;border-radius:4px;background:var(--blue)}
+.number{color:var(--sub);font-family:monospace}.quicklist{gap:9px}.quicklist button{padding:4px 0}
+.timebar{width:100%;border-radius:12px;margin-bottom:18px;color:var(--blue);background:var(--hover);padding:11px 16px;overflow-wrap:anywhere}.timebar b{font-size:16px}
+.timebar span{min-width:0;text-align:left}.pick{padding:8px 4px;cursor:pointer;overflow-wrap:anywhere}.pick:hover{background:var(--soft)}.pick b{color:var(--blue)}.pick input{flex-shrink:0}
+.choice-list{overscroll-behavior:contain}.post{margin-top:16px;padding:16px 0 4px;border-top:1px solid var(--line)}.post:first-child{margin:0;border:none;padding-top:0}.post p{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:12px}
+.post .flex{flex-wrap:wrap;overflow-wrap:anywhere}.post small{margin-left:auto}
+.profile-tabs{gap:28px;margin-bottom:22px}.profile-tabs button{font-weight:550;font-size:15px}.big-avatar{width:55px;height:55px;font-size:22px}
+.line-stats{padding:8px 0;gap:7px;font-size:13px;width:100%}.line-stats>span:first-child{text-align:left;min-width:68px}.line-stats .meter{flex:1}.line-stats small{min-width:44px;text-align:right}
+.narrow{max-width:700px}.panel.stack,.split,.stack,dialog form{grid-auto-columns:minmax(0,1fr)}.split{align-items:start}
+label,form,.actions,.actions>*,.bar>div:not(.ring),.flex>div,.stack>*,#view,.wrapany{min-width:0}
+.panel .bar,.item,.post,.panel .actions{overflow-wrap:anywhere}.btn{max-width:100%}
+.actions>a.btn{white-space:normal;overflow-wrap:anywhere}.note{line-height:1.7}.status{color:#8e9db5}
+#toast{pointer-events:none}
+@media(min-width:1450px){#side .nav{padding-left:34px}.sidebrand{padding-left:31px}.zone{min-height:112px}.daily .art{right:0}}
+@media(max-width:1140px){
+  :root{--edge:23px;--gap:15px}.dash{grid-template-columns:minmax(0,1fr) 276px}
+  .daily .art{height:106%;right:-40px}.daily>div{max-width:57%}.daily{padding:20px 22px}
+  .panel{padding:17px}.stats .counts{margin-top:27px}.zone-grid{gap:8px}.providerline{gap:8px}
+  .zone{font-size:13px;min-height:106px}.counts{gap:14px}.counts .bar b{font-size:13px}
+}
+@media(max-width:1050px){
+  #side .nav{padding-left:21px;gap:14px}.sidebrand{padding:0 16px}.brand{font-size:20px}
+  .dash{grid-template-columns:minmax(0,1fr) 263px}.ring{width:88px;height:88px}.ring>div{width:74px;height:74px}
+  .daily .art{height:95%;right:-50px}.daily .head{font-size:25px}.zone-grid{gap:6px}.zone{font-size:13px}.listline,.taskline{gap:10px}
+}
+@media(min-width:821px) and (max-width:940px){
+  .daily .art{height:82%;right:-58px}.zone-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.zone{min-height:85px}.zoneicon{width:30px;height:30px}
+  .row .tagset{display:none}.row{grid-template-columns:24px 1.4fr .5fr .7fr 30px}
+}
+@media(max-width:820px){
+  :root{--edge:18px;--gap:15px}
+  #side{display:flex!important;transform:translateX(-104%);visibility:hidden;transition:transform .19s ease,visibility .19s;width:min(78vw,292px);border-right:0}
+  .drawer-open #side{transform:none;visibility:visible;box-shadow:8px 2px 40px #10172a30}
+  .drawer-open #shade{display:block;position:fixed;inset:0;background:#111c3880;z-index:10}
+  #side .nav{padding:0 26px;height:54px;font-size:17px;gap:20px}
+  #side .nav svg{width:25px;height:25px}#side hr{margin:16px 20px}#side nav{margin-top:4px}
+  .sidebrand{min-height:72px;padding:0 21px}.brand{gap:5px}.top .brand svg{width:29px;height:29px}
+  .top{min-height:61px}.top>.mobile{gap:8px}.top .icon{width:30px}.top>.mobile>.icon{margin-left:-3px}
+  .inside{padding-block:18px calc(38px + env(safe-area-inset-bottom))}.quick{gap:9px}
+  .page-head,.welcome{margin-bottom:16px}.daily .art{right:-49px;height:88%}
+  #toast{bottom:22px}.profile-tabs{margin-top:2px}.choice-list{max-height:34dvh}
+}
+@media(max-width:740px){
+  .dash{display:flex;flex-direction:column;align-items:stretch}
+  .dash>.maincol,.dash>.rightcol{display:contents}
+  .daily{order:-5}.binds{order:-4}.sectors{order:-3}.stats{order:-2}
+  .daily{min-height:186px}.daily .art{height:115%;right:-21px}.stats{min-height:auto}
+  .stats .counts{margin-top:12px;gap:24px}.zone{min-height:100px}.zone-grid{gap:8px}
+  .binds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.binds .sec-title,.binds .footnote{grid-column:1/-1;margin:0}
+  .providerline{padding:0 4px;flex-direction:column;gap:6px;text-align:center;border:0}
+  .providerline .grow{max-width:100%;font-size:13px}.providerline .btn{width:100%;min-height:34px;padding:5px 8px;max-width:95px}
+  .providerline .ojlogo{width:33px;height:33px}.providerline .cf{padding-bottom:7px}
+  .providerline small{font-size:11px}.footnote{padding:0;background:transparent}.sectors .sec-title{margin-bottom:11px}
+}
+@media(max-width:540px){
+  :root{--edge:13px;--gap:13px}.panel{padding:15px;border-radius:13px}
+  .sec-title h2{font-size:17px}.welcome{margin-bottom:12px}.welcome h1{font-size:21px}
+  .daily{min-height:175px;padding:18px;gap:10px}.daily .art{height:94%;right:-40px}.daily .head{font-size:23px;max-width:100%}
+  .daily .desc{font-size:12px}.daily .desc span{padding:0 2px}.daily .kicker{font-size:12px}
+  .daily .btn{padding:8px 13px}.daily>div{max-width:65%}
+  .zone-grid{gap:6px}.zone{border:none;gap:5px;font-size:12px;min-height:85px;white-space:nowrap}.zone small{font-size:11px}
+  .zoneicon{height:33px;width:33px;border-radius:10px}.zoneicon svg{width:20px;height:20px}
+  .progress-filters{gap:6px}.progress-filters .actions{gap:1px}.progress-filters .btn{padding:5px 8px;font-size:12px}.progress-filters>.btn{padding:3px 2px}
+  .taskline,.listline{gap:7px}.listline .meter{max-width:15%}.taskline .icon{width:27px}.item{padding:12px}
+  .profile-tabs{gap:21px}.profile-tabs button{font-size:14px}.page-head p{font-size:13px}
+  .btn{font-size:12px}.actions{gap:6px}.actions .btn{padding-inline:9px;min-height:36px}
+  .post small{margin-left:0}.bar>.grow:has(.taskline){flex-basis:60%}.taskline .name{font-size:14px}
+  .global,.desktop{display:none!important}.top .btn{gap:5px}.filters select{max-width:100%}
+}
+@media(max-width:390px){
+  :root{--edge:11px}.quick{gap:6px}.top .brand{font-size:18px}.top .btn{padding-inline:9px}
+  .daily .art{height:86%;right:-47px}.welcome small{font-size:12px}
+  .binds{gap:8px}.providerline{padding-inline:0}.zone-grid{gap:4px}.sectors{padding-inline:9px}
+  .taskline>.pill{padding-inline:5px}.listline .meter{display:none}
+}
+@media(max-width:340px){.top .btn svg,.top .brand svg{display:none}.progress-filters>.btn svg{display:none}.progress-filters .btn{padding-inline:5px}.daily .art{right:-62px}.zone{font-size:11px}.profile-tabs{gap:15px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+:root[data-theme=dark]{color-scheme:dark;--surface:#172236;--ink:#e7edf9;--line:#2c3951;--sub:#a4b4cd;--rail:#e2e8f5;--active:#2b3a54;--soft:#1c2a42;--hover:#263958;--blue:#99b2ff;color:var(--ink);background:#101928}
+[data-theme=dark] :is(.field,input:not([type=checkbox]):not([type=radio]),select,textarea:not(.code),dialog,.table,.blank,.btn:not(.tint,.quiet,.primary,.hero .btn)){background:var(--surface);border-color:var(--line);color:var(--ink)}
+[data-theme=dark] :is(label,.blank h3,.story p,.provider,.thead,.row .idx){color:var(--sub)}
+[data-theme=dark] .row{border-color:var(--line)}[data-theme=dark] :is(.row.thead,.row:not(.thead):hover,pre,.choice:hover,.icon:hover,.btn:not(.primary):hover,.letter p,.selected){background:var(--soft);color:var(--ink)}
+[data-theme=dark] :is(.note,.pill,.avatar,.mine p){color:#c6d6ef;background:#273957}
+[data-theme=dark] .green{color:#66e8c1;background:#123d3b}[data-theme=dark] .blue{color:#b0c6ff;background:#26375a}
+[data-theme=dark] .amber{color:#ffd591;background:#493320}[data-theme=dark] .warn{color:#ff9797}
+[data-theme=dark] .zoneicon{color:color-mix(in srgb,var(--zone),white 47%);background:color-mix(in srgb,var(--zone) 22%,var(--surface))}
+[data-theme=dark] :is(.primary,.badge){color:#fff;background:#3958d7}
+[data-theme=dark] .code{background:#0d1526}
+
 </style></head>
 <body><main id="root"></main><dialog id="modal"></dialog><div id="toast" role="status" hidden></div>
 <noscript>需要一个启用 JavaScript 的现代浏览器。</noscript>
@@ -118,6 +258,63 @@ const seeds=[
       "answer": "14"
     },
     "solution": "二分载重。每趟尽量装满，检查趟数是否不超过 k。下界是最大单箱重量，上界是总重量，累加请用 64 位整数。"
+  },
+  {
+    "id": "O1006",
+    "title": "星港调度",
+    "oj": "orbit",
+    "level": "普及−",
+    "tags": [
+      "栈",
+      "数据结构"
+    ],
+    "detail": {
+      "body": "编号为 1 到 n 的飞船按编号升序依次到达星港。星港只有一条栈式航道。每一步可以让下一艘飞船入栈，或让当前栈顶飞船出栈离港。判断能否按给定顺序离港。",
+      "input": "第一行一个整数 n。第二行是 1 到 n 的排列，表示离港顺序。",
+      "output": "可以实现输出 YES，否则输出 NO。",
+      "limit": "1 ≤ n ≤ 200000。",
+      "sample": "5\n3 2 4 5 1",
+      "answer": "YES"
+    },
+    "solution": "依次考虑当前需要离港的编号。如果栈顶不是它，继续压入下一艘船，直到匹配或没有船可以入栈。若无法匹配则无解。每艘船最多进出栈一次，时间复杂度 O(n)。"
+  },
+  {
+    "id": "O1007",
+    "title": "双星相会",
+    "oj": "orbit",
+    "level": "入门",
+    "tags": [
+      "数学",
+      "数论"
+    ],
+    "detail": {
+      "body": "两颗卫星每隔 a 秒、b 秒分别经过同一观测点。它们在第 0 秒同时经过此处。下一次同时经过这个点在第几秒？",
+      "input": "一行两个正整数 a 和 b。",
+      "output": "输出下一次相会的时间。",
+      "limit": "1 ≤ a, b ≤ 10⁹。",
+      "sample": "12 18",
+      "answer": "36"
+    },
+    "solution": "求最小公倍数。先用辗转相除法求 g = gcd(a,b)，然后计算 a / g × b。用 long long 储存输入和答案。"
+  },
+  {
+    "id": "O1008",
+    "title": "镜像信号",
+    "oj": "orbit",
+    "level": "普及",
+    "tags": [
+      "字符串",
+      "回文"
+    ],
+    "detail": {
+      "body": "一次观测中，仪器最多多写了一个字符。给定收到的信号，判断能否删除至多一个字符，使剩余字符串正读和反读完全相同。",
+      "input": "一行仅包含小写英文字母的非空字符串 s。",
+      "output": "若可行，输出 YES，否则输出 NO。",
+      "limit": "1 ≤ |s| ≤ 200000。",
+      "sample": "abcbea",
+      "answer": "YES"
+    },
+    "solution": "用两个指针从两端向中间移动。第一次遇到不相等的字符时，分别尝试跳过左端或右端，判断剩下的区间是否为回文。任一成立即可。若从未出现不同，原串就是回文。时间复杂度 O(n)。"
   }
 ]
 ;
@@ -244,7 +441,7 @@ async function applyRequest({scope,roster,state,actor,req,now,fetchRows}) {
     } else if(op==='import'||op==='sync'){
       if(op==='import')check(elevated(user),'仅管理员或站长可以导入指定用户')
       strict(p,op==='import'?['oj','handle','rows','cursor']:['oj','cursor'])
-      const oj=p.oj,handle=validHandle(oj,op==='sync'?user.links?.[oj]:p.handle)
+      const oj=p.oj,handle=validHandle(oj,op==='sync'?linksFor(user,s)[oj]:p.handle)
       const cursor=p.cursor??0
       check(Number.isSafeInteger(cursor)&&cursor>=0&&cursor<=4102444800)
       const result=p.rows===undefined?await fetchRows(oj,handle,cursor):{rows:p.rows,next:null}
@@ -264,7 +461,7 @@ async function applyRequest({scope,roster,state,actor,req,now,fetchRows}) {
       const slot=oj+':'+handle.toLowerCase()
       s.sync[slot]={at:now,handle,oj,next:result.next??null,count:result.rows.length}
       summary='新增 '+added+' 条，更新 '+changed+' 条，保留 '+kept+' 条'+(result.next!=null?'，还有下一批':'')
-    } else throw Error('记录操作不受支持')
+    } else summary=applyCommunity(s,roster,user,req,now)
   } else if(scope==='Mail'){
     if(op==='key'){
       strict(p,['pub'])
@@ -318,6 +515,91 @@ async function applyRequest({scope,roster,state,actor,req,now,fetchRows}) {
   files['data/state.json']=JSON.stringify(s)
   files['audit/'+id+'.json']=JSON.stringify({actor,op,at:now,digest,record:op==='edit'?p.key:undefined,summary})
   return {state:s,files,summary}
+}
+
+// Approved links take effect in the same commit as the review. Legacy links can be unlinked.
+function linksFor(user,state){
+  const links={...user.links}
+  for(const oj of ['cf','at','lg']){
+    const b=state.bindings?.[user.id+':'+oj]
+    if(b)links[oj]=b.status==='approved'?b.handle:null
+  }
+  return links
+}
+function ensureFree(oj,handle,actor,state,roster){
+  for(const other of roster.members){
+    if(other.id===actor)continue
+    const saved=linksFor(other,state)[oj]
+    check(!saved||saved.toLowerCase()!==handle.toLowerCase(),'该账号已绑定其他成员')
+  }
+}
+function topicText(value,max){
+  const t=field(value,max).trim()
+  check(!/github_pat_|gh[pousr]_[A-Za-z0-9]{20,}|-----BEGIN .*PRIVATE KEY-----/.test(t),'内容包含疑似凭证')
+  return t
+}
+const sections=['题目讨论','算法交流','训练组队','站务反馈']
+function applyCommunity(s,roster,user,req,now){
+  const {p,id,op}=req,actor=user.id
+  s.bindings??={};s.topics??={};s.events??={}
+  if(op==='bind'){
+    strict(p,['oj','handle'])
+    const handle=validHandle(p.oj,p.handle)
+    check(!/^\.+$/.test(handle))
+    const key=actor+':'+p.oj
+    check(!linksFor(user,s)[p.oj]&&s.bindings[key]?.status!=='pending','请先解除或撤回原绑定')
+    ensureFree(p.oj,handle,actor,s,roster)
+    s.bindings[key]={id,by:actor,oj:p.oj,handle,status:'pending',at:now}
+    return '绑定已申请，等待核验'
+  }
+  if(op==='review'){
+    strict(p,['ticket','accept'])
+    check(elevated(user)&&isId(p.ticket)&&typeof p.accept==='boolean','无权审核')
+    const b=Object.values(s.bindings).find(x=>x.id===p.ticket)
+    check(b?.status==='pending','请求已处理或撤回')
+    check(b.by!==actor||user.role==='owner','管理员不能自审')
+    member(roster,b.by)
+    if(p.accept)ensureFree(b.oj,b.handle,b.by,s,roster)
+    b.status=p.accept?'approved':'rejected';b.reviewer=actor;b.reviewed=now
+    return p.accept?'绑定已通过':'绑定已驳回'
+  }
+  if(op==='unlink'){
+    strict(p,['oj','ticket'])
+    check(['cf','at','lg'].includes(p.oj))
+    const key=actor+':'+p.oj,entry=s.bindings[key]
+    check(entry?entry.id===p.ticket&&['pending','approved'].includes(entry.status):p.ticket==='legacy'&&user.links?.[p.oj],'绑定已变动，请刷新')
+    s.bindings[key]={id,by:actor,oj:p.oj,status:'revoked',at:now}
+    return '已取消绑定，历史记录保留'
+  }
+  if(op==='topic'){
+    strict(p,['title','body','section','problem'])
+    check(sections.includes(p.section))
+    check(!p.problem||typeof p.problem==='string'&&/^[\w.-]{1,60}$/.test(p.problem))
+    s.topics[id]={id,title:topicText(p.title,60),body:topicText(p.body,5000),section:p.section,problem:p.problem||'',by:actor,at:now,last:now,replies:[]}
+    return '已发布到小组讨论区'
+  }
+  if(op==='reply'){
+    strict(p,['topic','body'])
+    check(isId(p.topic)&&s.topics[p.topic]&&!s.topics[p.topic].locked,'讨论已锁定或不存在')
+    const topic=s.topics[p.topic]
+    topic.replies.push({id,body:topicText(p.body,3000),by:actor,at:now});topic.last=now
+    return '已回复'
+  }
+  if(op==='lockTopic'){
+    strict(p,['topic','locked'])
+    check(elevated(user)&&isId(p.topic)&&s.topics[p.topic]&&typeof p.locked==='boolean','无权操作')
+    s.topics[p.topic].locked=p.locked
+    return '讨论状态已更新'
+  }
+  if(op==='event'){
+    strict(p,['title','start','duration','tasks'])
+    check(elevated(user),'只有管理员或站长能发布小组赛')
+    check(Number.isSafeInteger(p.start)&&p.start>0&&p.start<4102444800000&&Number.isInteger(p.duration)&&p.duration>=5&&p.duration<=1440)
+    check(Array.isArray(p.tasks)&&p.tasks.length>=1&&p.tasks.length<=30&&p.tasks.every(x=>typeof x==='string'&&/^[\w.-]{1,60}$/.test(x))&&new Set(p.tasks).size===p.tasks.length)
+    s.events[id]={id,title:topicText(p.title,60),start:p.start,duration:p.duration,tasks:p.tasks,by:actor,at:now}
+    return '小组公开题练习赛已发布'
+  }
+  throw Error('记录操作不受支持')
 }
 
 
@@ -436,7 +718,7 @@ function stableUpdate(data,current){
 }
 
 // Static, dependency-free workbench. Plain content is escaped before HTML rendering.
-const VERSION='0.1.0', $=s=>document.querySelector(s), root=$('#root'),modal=$('#modal')
+const VERSION='0.2.0', $=s=>document.querySelector(s), root=$('#root'),modal=$('#modal')
 const h=s=>String(s??'').replace(/[<>"'&]/g,c=>({'<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','&':'&amp;'}[c]))
 const paths={
  book:'M4 5a2 2 0 012-2h14v18H6a2 2 0 010-4h14M4 5v14M9 3v7l2-1.6L13 10V3',
@@ -463,8 +745,8 @@ const art=`<svg class="art" viewBox="0 0 470 250" aria-hidden="true">
 <path d="M159 121a128 33 0 0 0 256 0" transform="rotate(-21 287 121)" fill="none" stroke="url(#ring)" stroke-width="7"/>
 <path fill="white" d="M193 52l2 8 8 2-8 2-2 8-2-8-8-2 8-2zM369 156l2 7 7 2-7 2-2 7-2-7-7-2 7-2z"/></svg>`
 let token='',me=null,roster={members:[]},records=empty('Submissions'),mail=empty('Mail'),bank=[...seeds],secret=null,allReleases=[],update=null
-let page='bank',filter={q:'',oj:'',tag:'',difficulty:'',hide:false},active='',part='',thread='',localPage=1,noticeTimer
-const pages={bank:['book','题库'],saved:['star','收藏'],logs:['logs','提交记录'],mail:['mail','站内信'],user:['user','我的']}
+let page='home',filter={q:'',oj:'',tag:'',difficulty:'',hide:false},active='',part='',thread='',localPage=1,noticeTimer
+const pages={home:['home','主页'],bank:['book','题库'],lists:['list','训练题单'],contest:['bars','比赛'],logs:['chart','评测记录'],forum:['chat','讨论区'],mail:['mail','站内信'],saved:['star','我的收藏'],user:['user','个人中心']}
 const roleName={owner:'站长',admin:'管理员',member:'成员'}
 const storeKey=k=>'orbit.1.'+(me?.id||'guest')+'.'+k
 function local(k,fallback=null){try{return JSON.parse(localStorage.getItem(storeKey(k)))??fallback}catch{return fallback}}
@@ -493,38 +775,40 @@ function dialog(title,html,submit,go='确认'){
 function friendly(e){return e?.message==='Failed to fetch'?'网络不可用，请检查 GitHub 连接。':e.message||'操作失败'}
 function countUnread(){return me?Object.values(mail.threads).filter(t=>t.ids.includes(me.id)).reduce((n,t)=>n+inboxEntry(t,me.id),0):0}
 function render(){
-  const unread=countUnread(),nav=k=>`<button class="nav ${page===k||page==='task'&&k==='bank'?'active':''}" data-a="nav:${k}">${ico(pages[k][0],20)}${pages[k][1]}${k==='mail'&&unread?'<b class="badge">'+unread+'</b>':''}</button>`
-  root.innerHTML=`<aside>${logo}<div class="sidecap">训练空间</div>${['bank','saved','logs'].map(nav).join('')}<div class="sidecap">小组</div>${nav('mail')}${nav('user')}<div class="userbox"><button class="user flex" data-a="${me?'nav:user':'login'}"><span class="avatar">${h(me?.login[0].toUpperCase()||'O')}</span><span class="grow"><b>${h(me?.login||'访客')}</b><br><small>${me?roleName[me.role]:'本地练习'}</small></span>${ico('next',16)}</button></div></aside>
-  <div class="shell"><div class="inside"><header class="top bar"><div class="mobile">${logo}</div><div class="crumb desktop flex">训练空间　/　${pages[page]?.[1]||'做题'}</div>
-  <div class="flex signin"><div class="flex sub"><span class="signal ${me?'':'off'}"></span>${me?'小组已连接':'本地模式'}</div>${update?btn('nav:user','新版本','dl'):''}${me?btn('refresh','同步','sync'):btn('login','成员登录','lock','primary')}</div></header>
-  <div id="view"></div></div></div><div class="bottom">${Object.keys(pages).map(nav).join('')}</div>`
+  routeShell()
+  document.title=(pages[page]?.[1]||itemOf(active)?.title||'做题')+' · Orbit OJ'
+  if(page==='home')homePage()
   if(page==='bank'||page==='saved')catalog()
   if(page==='task')taskPage()
+  if(page==='lists')listsPage()
+  if(page==='contest')racePage()
   if(page==='logs')logPage()
+  if(page==='forum')forumPage()
   if(page==='mail')mailPage()
-  if(page==='user')userPage()
+  if(page==='user')profilePage()
 }
 function go(next){page=next;thread='';localPage=1;window.scrollTo(0,0);render()}
 function options(items,selected){return items.map(([id,text])=>`<option value="${h(id)}" ${id===selected?'selected':''}>${h(text)}</option>`).join('')}
 function catalog(){
   const fav=page==='saved'
-  const draft=bank.find(x=>local('recent')===x.id)
-  const focus=draft||seeds[Math.floor((Date.now()+28800000)/86400000)%seeds.length]
   const opts=(key,title,values)=>`<select aria-label="${title}" id="${key}">${options([['',title],...values],filter[key])}</select>`
-  $('#view').innerHTML=`${fav?'':`<section class="hero">${art}<div class="kicker flex">${ico('arc',17)} ${draft?'继续上次练习':'今日一题'}</div><div><h1 class="head">${h(focus.title)}</h1><div class="desc">${h(focus.id)}　·　${h(focus.level)}　·　${filter.hide?'隐藏标签':h(focus.tags.join(' / '))}</div></div>${btn('task:'+focus.id,draft?'继续练习':'开始练习','next')}</section>`}
-  <div class="bar title"><div class="flex"><h2>${fav?'我的收藏':'全部题目'}</h2><span class="sub" id="total"></span></div><div class="actions">${icon('hide',filter.hide?'显示标签':'隐藏标签','eye',filter.hide?'selected':'')}${btn('pack','导入题包','plus')}</div></div>
-  <section class="filters"><label class="search">${ico('search')}<input id="q" aria-label="搜索题目" placeholder="搜索题号、标题或标签" value="${h(filter.q)}"></label>${opts('oj','全部平台',Object.entries(platName))}${opts('tag','算法标签',[...new Set(bank.flatMap(x=>x.tags))].map(t=>[t,t]))}${opts('difficulty','全部难度',[...new Set(bank.map(x=>x.level))].map(t=>[t,t]))}</section><section id="rows"></section>${!me?'<div class="sub space">本地练习提供 5 道自编题。登录后可载入小组题库、提交记录和信箱。</div>':''}`
+  const heading=fav?'我的收藏':scheme[filter.zone]?.[0]||'题库'
+  $('#view').innerHTML=`<div class="page-head bar wrap"><div class="flex"><h1>${h(heading)}</h1><span class="sub" id="total"></span></div><div class="actions">${icon('hide',filter.hide?'显示标签':'隐藏标签','eye',filter.hide?'selected':'')}${btn('pack','导入题包','plus')}</div></div>
+  <div class="bar wrap progress-filters"><div class="actions">${[['all','全部'],['todo','未完成'],['draft','有草稿'],['done','已完成']].map(([k,t])=>btn('progressFilter:'+k,t,'',taskFilter===k?'tint':'quiet')).join('')}</div>${btn('clear','重置筛选','sync','quiet')}</div>
+  <section class="filters"><label class="search">${ico('search')}<input id="q" aria-label="搜索题目" placeholder="搜索题号、标题或标签" value="${h(filter.q)}"></label>${opts('oj','全部平台',Object.entries(platName))}${opts('tag','算法标签',[...new Set(bank.flatMap(x=>x.tags))].map(t=>[t,t]))}${opts('difficulty','全部难度',[...new Set(bank.map(x=>x.level))].map(t=>[t,t]))}</section><section id="rows"></section>${!me?'<div class="sub space">本地练习提供 '+seeds.length+' 道自编题。登录后可载入小组题库、评测记录和信箱。</div>':''}`
   for(const key of ['q','oj','tag','difficulty'])$('#'+key).oninput=e=>{filter[key]=e.target.value;localPage=1;rows()}
   rows()
 }
 function rows(){
-  const list=bank.filter(x=>(page!=='saved'||local('fav.'+x.id))&&(!filter.oj||filter.oj===x.oj)&&(!filter.tag||x.tags.includes(filter.tag))&&(!filter.difficulty||filter.difficulty===x.level)&&[x.id,x.title,...x.tags].join(' ').toLowerCase().includes(filter.q.trim().toLowerCase()))
+  const list=bank.filter(x=>(!filter.zone||inSection(x,filter.zone))&&
+    (taskFilter==='all'||taskFilter==='done'&&finished(x.id)||taskFilter==='draft'&&local('draft.'+x.id)||taskFilter==='todo'&&!finished(x.id))&&
+    (page!=='saved'||local('fav.'+x.id))&&(!filter.oj||filter.oj===x.oj)&&(!filter.tag||x.tags.includes(filter.tag))&&(!filter.difficulty||filter.difficulty===x.level)&&[x.id,x.title,...x.tags].join(' ').toLowerCase().includes(filter.q.trim().toLowerCase()))
   $('#total').textContent=list.length+' 道'
   if(!list.length){$('#rows').innerHTML=blank('search','没有找到题目','试试更换关键词或调整筛选条件。',btn('clear','重置筛选'));return}
   const size=25
   localPage=Math.min(localPage,Math.ceil(list.length/size))
   $('#rows').innerHTML=`<div class="table"><div class="row thead"><span></span><span>题目</span><span>难度</span><span class="provider">来源</span><span class="tagset">算法标签</span><span>收藏</span></div>${list.slice((localPage-1)*size,localPage*size).map(x=>{
-    const fav=local('fav.'+x.id),done=local('done.'+x.id)||Object.values(records.records).some(r=>r.task===x.id&&r.result==='AC'&&me&&(r.by===me.id||me.links?.[r.oj]===r.handle)),work=local('draft.'+x.id)
+    const fav=local('fav.'+x.id),done=finished(x.id),work=local('draft.'+x.id)
     return `<div class="row"><span class="status ${done?'done':work?'work':''}" title="${done?'已完成':work?'有草稿':'未练习'}">${ico(done?'ok':work?'edit':'circle',16)}</span><button class="name" data-a="task:${h(x.id)}">${h(x.title)}<span class="idx mono">${h(x.id)}</span></button><span>${pill(x.level,['入门','普及−','800','A'].includes(x.level)?'green':['提高','2300','F'].includes(x.level)?'amber':'blue')}</span><span class="provider">${platName[x.oj]}</span><div class="tagset">${filter.hide?'—':x.tags.slice(0,3).map(t=>pill(t)).join('')}</div>${icon('fav:'+x.id,fav?'取消收藏':'收藏','star','star '+(fav?'on':''))}</div>`
   }).join('')}</div>${list.length>size?`<div class="bar space">${btn('prev','上一页')}${localPage} / ${Math.ceil(list.length/size)}${btn('next','下一页')}</div>`:''}`
 }
@@ -551,13 +835,17 @@ function login(){
   },'验证成员身份')
 }
 function loadSession(v,cred){
-  token=cred;me=v.me;roster=v.roster;mail=v.mail;records=v.records
+  const changed=me?.id!==v.me.id
+  token=cred;roster=v.roster;mail=v.mail;records=v.records
+  me={...v.me,links:linksFor(v.me,records)}
+  if(changed){setPrefs();currentList=contestId=currentTopic='';taskReturn='bank'}
   assemble(v.bank.items);render()
 }
 function logout(){
   session++;secret=null;token='';me=null;mail=empty('Mail');records=empty('Submissions');roster={members:[]}
   pending.clear();modal.close();modal.innerHTML='';assemble();active='';part='';thread='';statusLine=''
-  filter={q:'',oj:'',tag:'',difficulty:'',hide:false};go('bank')
+  currentList=currentTopic=contestId='';tabForum='全部';profileTab='overview';taskReturn='bank'
+  setPrefs();matchClear();go('home')
 }
 async function refresh(){
   if(!me)return login()
@@ -586,8 +874,10 @@ async function sendRequest(scope,req){
         if(scope==='Mail'){
           if(Object.keys(latest.done).length>=Object.keys(mail.done).length)mail=latest
         }else if(Object.keys(latest.done).length>=Object.keys(records.done).length)records=latest
+        if(scope==='Submissions')me.links=linksFor(member(roster,me.id),records)
         statusLine=ok.summary
-        if(!modal.open&&['logs','user','mail'].includes(page)&&!$('#letterText')?.value)render()
+        if(!modal.open&&!document.body.classList.contains('drawer-open')&&['logs','user','mail','home','contest','forum'].includes(page)
+          &&!$('#letterText')?.value&&!$('#settings')&&!$('#postText')?.value&&!$('#topicSearch')?.value&&!$('#findRecord')?.value)render()
         if(req.op!=='read')toast(ok.summary)
         return
       }
@@ -639,7 +929,7 @@ function taskPage(){
   if(!x){go('bank');return}
   const draft=local('draft.'+active,template)
   const fav=local('fav.'+active)
-  $('#view').innerHTML=`<div class="bar"><button class="link" data-a="nav:bank">${ico('back')} 返回题库</button><div class="actions">${icon('fav:'+active,'收藏','star','star '+(fav?'on':''))}${btn('mark',local('done.'+active)?'已完成 · 自记':'标记完成','ok')}</div></div>
+  $('#view').innerHTML=`${timerInTask()}<div class="bar wrap"><button class="link flex" data-a="taskBack">${ico('back')} 返回${h(pages[taskReturn]?.[1]||'题库')}</button><div class="actions">${btn('addList','加入题单','list')}${btn('postTask','讨论','chat')}${icon('fav:'+active,'收藏','star','star '+(fav?'on':''))}${btn('mark',local('done.'+active)?'已完成 · 自记':'标记完成','ok')}</div></div>
   <div class="split space"><section class="panel story"><div class="actions">${pill(x.id,'blue')} ${pill(x.level,'green')} ${filter.hide?'':x.tags.map(t=>pill(t)).join('')}</div>
   <h1 class="space">${h(x.title)}</h1><div class="tabs">${['题面','题解'].map((t,i)=>`<button data-a="part:${i}" class="${part===String(i)?'chosen':''}">${t}</button>`).join('')}</div>
   <div id="body"></div></section>
@@ -648,8 +938,9 @@ function taskPage(){
   <div class="actions">${btn('copy','复制代码')}${x.url?ext(x.url,'原站提交'):''}${btn('archive','归档代码','dl','primary')}</div>
   <div class="note">归档后代码对登录且获邀的小组成员可见，普通成员无法修改。归档不会触发评测。${x.oj==='orbit'?'本题用于离线练习。':'请在原站完成提交。'}</div></section></div>`
   const area=$('#code')
+  area.style.fontSize=prefs().font+'px';area.style.tabSize=prefs().indent
   area.oninput=()=>{save('recent',active);$('#autosave').textContent=save('draft.'+active,area.value)?'草稿已保存':'未能保存'}
-  area.onkeydown=e=>{if(e.key==='Tab'){e.preventDefault();area.setRangeText('    ',area.selectionStart,area.selectionEnd,'end');area.oninput()}}
+  area.onkeydown=e=>{if(e.key==='Tab'){e.preventDefault();area.setRangeText(' '.repeat(prefs().indent),area.selectionStart,area.selectionEnd,'end');area.oninput()}}
   problemContent(x,part)
 }
 async function problemContent(x,part){
@@ -671,7 +962,7 @@ async function problemContent(x,part){
 }
 function logPage(){
   const entries=Object.values(records.records).sort((a,b)=>Date.parse(b.time)-Date.parse(a.time))
-  $('#view').innerHTML=`<div class="bar wrap"><h1>提交记录</h1><div class="actions">${me&&elevated(me)?btn('import','导入用户记录','plus','primary'):''}${me?btn('refresh','刷新','sync'):''}</div></div>
+  $('#view').innerHTML=`<div class="bar wrap"><h1>评测记录</h1><div class="actions">${me&&elevated(me)?btn('import','导入用户记录','plus','primary'):''}${me?btn('refresh','刷新','sync'):''}</div></div>
   <p class="sub space">${me?'代码仅向受邀成员开放。外站成绩与本地归档分开标注。':'登录后可查看组内代码和已同步的原站记录。'}</p>
   ${statusLine||pending.size?'<div class="note space">'+h(statusLine)+' 待确认 '+pending.size+' 项</div>':''}
   ${entries.length?'<div class="filters space"><input id="findRecord" placeholder="按用户名、题号、语言或判定筛选"></div>':''}
@@ -783,18 +1074,14 @@ async function readLetters(el,id,uid){
 async function versions(){
   const data=await content('','Releases','versions.json')
   update=stableUpdate(data,VERSION);allReleases=data.versions
-  if(!modal.open&&page==='user')userPage()
-  else if(update&&['bank','saved'].includes(page)&&!modal.open)render()
+  if(!modal.open&&page==='user'&&profileTab==='data')profilePage()
+  else if(update&&['home'].includes(page)&&!modal.open)render()
 }
-function userPage(){
+function dataPanel(el){
   const imports=Object.entries(records.sync)
-  const myLinks=Object.entries(me?.links||{}).filter(([,v])=>v)
-  $('#view').innerHTML=`<h1>我的空间</h1><div class="split space">
-   <div class="stack"><section class="panel stack"><div class="flex"><span class="avatar">${h(me?.login?.[0]||'O')}</span><h2>${h(me?.login||'本地访客')}</h2>${pill(me?roleName[me.role]:'未登录','blue')}</div>
-   <p class="sub">${me?'已核对 GitHub 账号与小组成员目录。退出将清除本次会话。草稿和加密备份仍保留在此浏览器。':'登录可访问小组私有题库、训练记录和加密信箱。本地模式可以离线练习。'}</p>
-   <div class="actions">${me?btn('logout','退出登录')+btn('refresh','同步数据','sync'):btn('login','成员登录','lock','primary')}${me&&local('mailkey')?btn('backup','下载信箱备份','dl'):''}</div>
-   </section><section class="panel stack"><h3>原站账号</h3>
-   ${myLinks.map(([oj,id])=>`<div class="bar"><b>${h(platName[oj])} · ${h(id)}</b>${oj!=='lg'?btn('sync:'+oj,'同步记录','sync'):pill('手动导入')}</div>`).join('')||'<p class="sub">暂未绑定。由站长核对本人身份后登记 CF、AtCoder 或洛谷账号。无需提供原站密码。</p>'}
+  el.innerHTML=`<div class="split">
+   <div class="stack"><section class="panel stack"><h3>数据同步</h3>
+   <div class="actions">${btn('homebind','管理 OJ 绑定','link')}${me&&local('mailkey')?btn('backup','下载信箱备份','dl'):''}</div>
    ${imports.filter(([,x])=>x.next!=null&&(elevated(me)||me.links[x.oj]===x.handle)).map(([slot,x])=>`<div class="bar">${h(x.handle)} · ${h(platName[x.oj])}${btn('batch:'+slot,'导入下一批')}</div>`).join('')}
    </section></div>
    <div class="stack"><div class="panel stack"><h3>本机数据</h3><div class="actions">${btn('progress','导出进度','dl')}${btn('restore','恢复进度')}${btn('pack','导入题包','plus')}</div><small>导出包含当前档案的代码草稿、收藏和自记状态，不含登录凭证与信箱。</small></div>
@@ -808,13 +1095,21 @@ function userPage(){
 async function act(action,button){
   const [a,...tail]=action.split(':'),k=tail.join(':')
   if(a==='close')modal.close()
-  if(a==='nav')go(k)
+  if(a==='nav'){
+    if(k==='bank'||k==='saved')matchClear()
+    if(k==='lists')currentList=''
+    if(k==='contest')contestId=''
+    if(k==='forum')currentTopic=''
+    if(k==='user')profileTab='overview'
+    go(k);return
+  }
+  await portalAction(a,k)
   if(a==='login')login()
   if(a==='logout')logout()
   if(a==='refresh')await refresh()
   if(a==='hide'){filter.hide=!filter.hide;catalog()}
-  if(a==='clear'){filter.q=filter.oj=filter.tag=filter.difficulty='';catalog()}
-  if(a==='task'){active=k;part='0';go('task')}
+  if(a==='clear'){matchClear();catalog()}
+  if(a==='task'){taskReturn=page==='task'?'bank':page;active=k;part='0';go('task')}
   if(a==='part'){part=k;taskPage()}
   if(a==='fav'){save('fav.'+k,!local('fav.'+k));page==='task'?taskPage():catalog()}
   if(a==='mark'){save('done.'+active,!local('done.'+active));taskPage()}
@@ -849,7 +1144,7 @@ async function act(action,button){
     }
   }
   if(a==='import')importDialog()
-  if(a==='sync')await sendRequest('Submissions',request('sync',{oj:k}))
+  if(a==='sync'){await sendRequest('Submissions',request('sync',{oj:k}));modal.close()}
   if(a==='batch'){
     const {oj,handle,next}=records.sync[k]
     await sendRequest('Submissions',elevated(me)?request('import',{oj,handle,cursor:next}):request('sync',{oj,cursor:next}))
@@ -884,7 +1179,7 @@ async function act(action,button){
   },'恢复并覆盖')
   if(a==='probe'){
     check(me?.role==='owner','仅站长可发起写入自检')
-    await sendRequest(k,request('probe',{}));userPage()
+    await sendRequest(k,request('probe',{}));profilePage()
   }
   if(a==='versions'){await versions();toast(update?'有新版本可用':allReleases.length?'当前已是最新版本':'尚无正式安装包')}
   if(a==='verify'){
@@ -897,6 +1192,7 @@ async function act(action,button){
   }
 }
 document.addEventListener('click',async e=>{
+  if(e.target.id==='shade'){drawer(false);return}
   const b=e.target.closest('button[data-a]')
   if(!b||b.disabled)return
   b.disabled=true
@@ -905,6 +1201,468 @@ document.addEventListener('click',async e=>{
 })
 modal.addEventListener('close',()=>{if(!modal.open)modal.innerHTML=''})
 window.addEventListener('pagehide',()=>{if(me)logout()})
+
+// Orbit workspace pages. Account-specific local state uses the existing storeKey namespace.
+Object.assign(paths,{
+ home:'M2 10.5 12 2l10 8.5M4.5 9v11a1 1 0 0 0 1 1H9v-6a3 3 0 0 1 6 0v6h3.5a1 1 0 0 0 1-1V9',
+ book:'M6 3h14v15H6a2.5 2.5 0 0 0 0 5h14M3.5 20.5V6A3 3 0 0 1 6 3M8 8h8M8 12h8M18 18v4',
+ list:'M8 5H6a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M9 2h6v5H9zM8 12l1 1 2-3m2 2h3M8 17l1 1 2-3m2 2h3',
+ bars:'M3 20v-3m4.5 3v-6m4.5 6v-9m4.5 9V7m4.5 13V3',
+ chart:'M10 3a9 9 0 1 0 11 11H10ZM14 2v8h8a9 9 0 0 0-8-8ZM10 14l-5 5',
+ chat:'M12 15a7 7 0 0 1-5 .3L2 17l1.5-4A7.3 7.3 0 0 1 9 2a7.3 7.3 0 0 1 7 7M15 9a6 6 0 1 0 3 11l4 2-1.6-4A6 6 0 0 0 15 9Z',
+ menu:'M3 5h18M3 12h18M3 19h18',right:'m9 6 6 6-6 6',clock:'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18ZM12 7v5l4 2',
+ branch:'M6 8a3 3 0 1 1 0-6 3 3 0 0 1 0 6ZM6 8v8m0 6a3 3 0 1 1 0-6 3 3 0 0 1 0 6ZM18 8a3 3 0 1 1 0-6 3 3 0 0 1 0 6ZM18 8c0 6-12 3-12 8',
+ graph:'M12 8a3 3 0 1 1 0-6 3 3 0 0 1 0 6ZM5 21a3 3 0 1 1 0-6 3 3 0 0 1 0 6ZM19 21a3 3 0 1 1 0-6 3 3 0 0 1 0 6ZM6 15l4-7m4 0 4 7m-10 3h8',
+ stack:'m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5',
+ text:'M4 3v3m0-2h16v3m-8-3v16m-4 0h8',hash:'m10 3-4 18M18 3l-4 18M4 9h17M3 15h17',
+ sliders:'M3 7h3m4 0h11m-18 10h10m4 0h4M10 7a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM17 17a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z',
+ cup:'M7 3h10v7a5 5 0 1 1-10 0zM7 5H3v2a5 5 0 0 0 4 5m10 0a5 5 0 0 0 4-5V5h-4m-5 10v5m-4 1h8',
+ calendar:'M3 5h18v16H3zM7 3v4M17 3v4M3 10h18M8 15h2m4 0h2',
+ grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+ link:'M10 14a5 5 0 0 1 0-7l3-3a5 5 0 1 1 7 7l-2 2M14 10a5 5 0 0 1 0 7l-3 3a5 5 0 0 1-7-7l2-2',
+ trash:'M3 6h18M9 6V3h6v3m-9 0 1 15h10l1-15M10 10v7m4-7v7',
+ up:'M12 20V4m-6 6 6-6 6 6',down:'M12 4v16m-6-6 6 6 6-6'
+})
+let currentList='',currentTopic='',tabForum='全部',taskReturn='bank',profileTab='overview',contestId='',taskFilter='all'
+const satDay=()=>Math.floor((Date.now()+28800000)/86400000)
+const prefs=()=>({font:14,indent:4,nickname:'',showTags:true,theme:'light',...local('prefs',{})})
+const nameMe=()=>prefs().nickname||me?.login||'本地访客'
+const itemOf=id=>bank.find(x=>x.id===id)
+const ownRecord=r=>!!me&&((r.oj==='orbit'&&r.by===me.id)||!!me.links?.[r.oj]&&me.links[r.oj].toLowerCase()===r.handle?.toLowerCase())
+const acFor=id=>Object.values(records.records).some(r=>r.task===id&&r.result==='AC'&&ownRecord(r))
+const finished=id=>!!local('done.'+id)||acFor(id)
+const prettyDay=d=>new Date(d).toLocaleDateString('zh-CN',{month:'long',day:'numeric',weekday:'short',timeZone:'Asia/Shanghai'})
+const accessUrl=(oj,id)=>({cf:'https://codeforces.com/profile/',at:'https://atcoder.jp/users/',lg:'https://www.luogu.com.cn/user/'})[oj]+encodeURIComponent(id)
+const scheme=[
+ ['基础算法','code','#345ae5','前缀和 数组 模拟 枚举 排序'],
+ ['二分与贪心','search','#cf7311','二分 贪心 双指针 滑动窗口'],
+ ['动态规划','branch','#7852ce','动态规划 DP'],
+ ['图论','graph','#168b7a','图论 BFS 树 最短路 DFS'],
+ ['数据结构','stack','#1985be','栈 树状数组 数据结构 线段树'],
+ ['数学与数论','hash','#cb5785','数学 数论 快速幂 奇偶性'],
+ ['字符串','text','#99711e','字符串 回文'],
+ ['综合练习','grid','#476aca','']
+]
+function inSection(x,index){return !scheme[index]?.[3]||x.tags.some(t=>scheme[index][3].split(' ').includes(t))}
+function setPrefs(){
+  const cfg=prefs()
+  document.documentElement.dataset.theme=cfg.theme==='system'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):cfg.theme
+  filter.hide=!cfg.showTags
+}
+function matchClear(){filter={q:'',oj:'',tag:'',difficulty:'',hide:filter.hide,zone:''};taskFilter='all';localPage=1}
+function stage(title,desc,tools=''){
+  return `<div class="page-head bar wrap"><div><h1>${h(title)}</h1>${desc?'<p class="sub">'+h(desc)+'</p>':''}</div><div class="actions">${tools}</div></div>`
+}
+const more=(a,t='查看全部')=>`<button class="more" data-a="${h(a)}">${h(t)} ${ico('right',14)}</button>`
+const heading=(title,extra='')=>`<div class="bar sec-title"><h2>${h(title)}</h2>${extra}</div>`
+function drawer(open){
+  document.body.classList.toggle('drawer-open',open)
+  const nav=$('#side')
+  if(!nav)return
+  nav.inert=matchMedia('(max-width:820px)').matches&&!open
+  $('#view').inert=open
+  document.querySelectorAll('[data-a="drawer"]').forEach(b=>b.setAttribute('aria-expanded',String(open)))
+  if(open)nav.querySelector('.nav.active')?.focus()
+}
+function routeShell(){
+  const unread=countUnread(),highlight=page==='task'?(taskReturn==='home'?'bank':taskReturn):page
+  function nav(k){
+    const sel=highlight===k
+    return `<button type="button" class="nav ${sel?'active':''}" data-a="nav:${k}" ${sel?'aria-current="page"':''}>${ico(pages[k][0],23)}<span>${pages[k][1]}</span>${k==='mail'&&unread?'<b class="badge">'+unread+'</b>':''}</button>`
+  }
+  root.innerHTML=`<div id="shade" data-a="drawer-close"></div>
+  <aside id="side" aria-label="侧边导航">
+    <div class="bar sidebrand"><button type="button" data-a="nav:home" aria-label="Orbit OJ 主页">${logo}</button>${icon('drawer-close','关闭菜单','close','mobile')}</div>
+    <nav>${['home','bank','lists','contest','logs'].map(nav).join('')}<hr>${['forum','mail'].map(nav).join('')}<hr>${['saved','user'].map(nav).join('')}</nav>
+    <div class="userbox"><button class="user flex" data-a="nav:user"><span class="avatar">${h(nameMe().slice(0,1).toUpperCase())}</span><span class="grow"><b class="cut">${h(nameMe())}</b><small>${me?roleName[me.role]:'本地模式'}</small></span>${ico('right',17)}</button></div>
+  </aside>
+  <div class="shell"><header class="mainbar"><div class="bar top">
+   <div class="mobile flex">${icon('drawer','打开菜单','menu')}<button data-a="nav:home">${logo}</button></div>
+   <div class="desktop flex breadcrumb"><span>Orbit OJ</span>${ico('right',14)}<b>${h(pages[page]?.[1]||'题目详情')}</b></div>
+   <div class="flex quick">
+   <button class="global desktop" data-a="find">${ico('search',16)} 搜索题目 <kbd>Ctrl K</kbd></button>
+   ${icon('find','搜索题目','search','mobile')}
+   ${update?icon('nav:user','有新版本','dl'):''}
+   ${me?icon('refresh','同步数据','sync')+`<button class="topmail" data-a="nav:mail" aria-label="信箱">${ico('mail',20)}${unread?'<b>'+unread+'</b>':''}</button><button class="avatar" data-a="nav:user">${h(nameMe()[0])}</button>`:btn('login','成员登录','user','primary')}
+   </div></div></header>
+   <div class="inside"><div id="view"></div></div>
+  </div>`
+  drawer(false)
+}
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape')drawer(false)
+  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'&&!modal.open){e.preventDefault();findProblem()}
+})
+matchMedia('(max-width:820px)').addEventListener('change',()=>drawer(false))
+function findProblem(){
+  drawer(false)
+  dialog('查找题目','<label class="search"><input autocomplete="off" autofocus id="searchEvery" placeholder="输入题号、关键词或标签"></label><div id="matches" class="choice-list"></div>')
+  const input=$('#searchEvery')
+  input.oninput=()=>{
+    const q=input.value.trim().toLowerCase()
+    const matches=bank.filter(x=>[x.title,x.id,...x.tags].join(' ').toLowerCase().includes(q))
+    $('#matches').innerHTML=matches.slice(0,18).map(x=>`<button type="button" data-a="jump:${h(x.id)}" class="choice bar"><b>${h(x.title)}</b>${pill(x.id)}</button>`).join('')||'<small>没有找到题目</small>'
+  }
+  input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('#matches button')?.click()}}
+  input.oninput();input.focus()
+}
+function ring(done,total){
+  const n=total?Math.round(done/total*100):0
+  return `<div class="ring" style="--pct:${n}%"><div><b>${n}<small>%</small></b><small>完成率</small></div></div>`
+}
+function profileNumbers(){
+  const done=bank.filter(x=>finished(x.id)).length
+  return `<div class="bar counts">${ring(done,bank.length)}<div class="grow">${[['完成题目',done+' / '+bank.length],['我的收藏',bank.filter(x=>local('fav.'+x.id)).length],['代码草稿',bank.filter(x=>!!local('draft.'+x.id)).length]].map(([t,v])=>`<div class="bar"><span class="sub">${t}</span><b>${v}</b></div>`).join('')}</div></div>`
+}
+function platformIcon(oj){
+  return oj==='cf'?'<span class="ojlogo cf"><i></i><i></i><i></i></span>':oj==='at'?'<span class="ojlogo at">AC</span>':'<span class="ojlogo lg">洛</span>'
+}
+function bindings(){
+  const waiting=Object.values(records.bindings||{}).filter(b=>b.status==='pending'&&me&&elevated(me))
+  return `<section class="panel binds">${heading('绑定 OJ',waiting.length?btn('reviews','待审核 '+waiting.length):ico('link',18))}
+    ${['cf','at','lg'].map(oj=>{
+      const b=records.bindings?.[me?.id+':'+oj],handle=me?.links?.[oj],pending=b?.status==='pending'
+      return `<div class="providerline flex">${platformIcon(oj)}<div class="grow"><strong>${platName[oj]}</strong><small class="cut">${h(handle|| (pending?'待核验 · '+b.handle:b?.status==='rejected'?'申请已驳回':'未绑定'))}</small></div>${btn('bind:'+oj,handle?'管理':pending?'查看':'绑定','',!handle&&!pending?'tint':'')}</div>`
+    }).join('')}
+    ${!me?'<small class="footnote">登录小组后可绑定账号并同步成绩。</small>':''}</section>`
+}
+function bindingBox(oj){
+  check(['cf','at','lg'].includes(oj))
+  const b=records.bindings?.[me?.id+':'+oj],handle=me?.links?.[oj]
+  if(!me)return dialog('绑定 '+platName[oj],`<p>请先登录 Orbit OJ。绑定只需填写${oj==='lg'?'洛谷 UID':'原站用户名'}，由管理员核对本人身份。请勿提供原站密码。</p>${btn('login','成员登录','lock','primary')}`)
+  if(handle||b?.status==='pending'){
+    const uid=handle||b.handle
+    dialog(platName[oj]+' · '+uid,`${handle?pill('已绑定','green'):'<p>等待管理员核验。可将下方校验串临时写入原站可编辑的公开资料，或请管理员当面核对。</p><pre>ORBIT-'+h(b.id.slice(0,8))+'</pre>'}
+      <div class="actions">${ext(accessUrl(oj,uid),'查看原站资料')}${handle&&oj!=='lg'?btn('sync:'+oj,'同步记录','sync'):''}</div>
+      <small>${oj==='lg'?'洛谷成绩由管理员导入。':''}取消后将停止同步，保留已经归档的历史。</small>`,
+      async()=>sendRequest('Submissions',request('unlink',{oj,ticket:b?.id||'legacy'})),handle?'解除绑定':'撤回申请')
+    return
+  }
+  const id=uuid()
+  dialog('绑定 '+platName[oj],`<label>${oj==='lg'?'洛谷数字 UID':'原站用户名'}<input name="handle" required maxlength="32" autocomplete="off" placeholder="${oj==='cf'?'Handle':oj==='at'?'Username':'UID'}"></label>
+   <div class="note">校验串　<b class="mono">ORBIT-${id.slice(0,8)}</b></div>
+   <p class="sub">请管理员核对本人身份，可在原站公开资料中临时填写校验串。申请通过后，账号及可获取的公开成绩会对受邀成员可见。${oj==='lg'?'洛谷采用文件导入。':'登录后可同步历史。'}</p>`,
+   async d=>{const handle=validHandle(oj,d.get('handle').trim());check(!/^\.+$/.test(handle));await sendRequest('Submissions',request('bind',{oj,handle},id))},'提交绑定申请')
+}
+function reviews(){
+  check(me&&elevated(me))
+  const rows=Object.values(records.bindings||{}).filter(b=>b.status==='pending')
+  dialog('账号审核',`<p>核对原站校验串或本人身份后再通过。管理员本人申请须请其他管理员或站长审核。</p>${rows.map(b=>`<section class="stack panel"><b>${h(label(b.by))} · ${platName[b.oj]} · ${h(b.handle)}</b><code>ORBIT-${h(b.id.slice(0,8))}</code><div class="actions">${ext(accessUrl(b.oj,b.handle),'原站资料')}${b.by===me.id&&me.role!=='owner'?pill('请其他人审核'):btn('approve:'+b.id,'核对通过','ok','primary')+btn('reject:'+b.id,'驳回')}</div></section>`).join('')}`)
+}
+
+function focusCard(){
+  const last=itemOf(local('recent'))
+  const task=last||seeds[satDay()%seeds.length]
+  return `<section class="hero daily">${art}<div class="kicker flex">${ico(last?'clock':'arc',18)} ${last?'继续上次练习':'今日一题'}</div>
+    <div><h1 class="head cut">${h(task.title)}</h1><div class="desc">${h(task.id)} <span>·</span> ${h(task.level)} ${filter.hide?'':'<span>·</span> '+h(task.tags[0]||platName[task.oj])}</div></div>
+    ${btn('task:'+task.id,last?'继续练习':'开始练习','next')}</section>`
+}
+function homePage(){
+  const list=packs().slice(0,3)
+  const ev=upcoming()
+  const t=visibleTopics().slice(0,3)
+  $('#view').innerHTML=`<div class="bar welcome"><h1>${me?h(nameMe())+'，欢迎回来':'主页'}</h1><small>${prettyDay(Date.now())}</small></div>
+   <div class="dash">
+   <div class="maincol stack">
+     ${focusCard()}
+     <section class="panel sectors">${heading('算法分区',more('allbank','进入题库'))}<div class="zone-grid">
+       ${scheme.map(([name,ic,tint],i)=>`<button class="zone" style="--zone:${tint}" data-a="zone:${i}"><span class="zoneicon">${ico(ic,22)}</span><span>${name}</span><small>${bank.filter(x=>inSection(x,i)).length} 道</small></button>`).join('')}
+     </div></section>
+     <section class="panel">${heading('训练题单',more('nav:lists'))}${list.map((l,i)=>listLine(l,i)).join('')}</section>
+     <section class="panel">${heading('最新讨论',more('nav:forum','进入讨论区'))}${t.map(topicLine).join('')||'<p class="sub">'+(me?'还没有话题，发起第一次讨论吧。':'登录后可和小组成员讨论题目、分享思路。')+'</p>'}</section>
+   </div><div class="rightcol stack">
+     <section class="panel stats">${heading('训练进度',more('nav:user','个人中心'))}${profileNumbers()}</section>
+     ${bindings()}
+     <section class="panel">${heading('比赛',more('nav:contest','全部比赛'))}${ev?`<h3>${h(ev.title)}</h3><p class="sub">${eventStatus(ev)} · ${ev.duration} 分钟</p><div class="space">${btn('race:'+ev.id,'进入比赛','bars')}</div>`:`<div class="flex"><span class="zoneicon" style="--zone:#bd7712">${ico('cup',22)}</span><div><h3>个人限时练习</h3><small>自选题目与时长</small></div></div><div class="space">${btn('startRace','创建限时练习','clock','wide')}</div>`}</section>
+     <section class="panel">${heading('快捷入口')}<div class="stack quicklist">${[['nav:saved','我的收藏','star'],['nav:logs','评测记录','chart'],['nav:mail','站内信','mail']].map(([a,t,i])=>`<button class="bar" data-a="${a}"><span class="flex">${ico(i,17)}${t}</span>${ico('right',14)}</button>`).join('')}</div></section>
+   </div></div>`
+}
+function personalLists(){return local('lists',[])}
+function packs(){
+  const group=(id,title,arr)=>({id,title,tasks:arr.filter(t=>itemOf(t)),fixed:true})
+  const base=[
+    group('base','从零开始 · 基础算法',['O1001','O1002','O1005','P1001','CF4A','CF71A']),
+    group('dp','递推与图搜索',['O1003','O1004','CF580A','P4779']),
+    group('mix','数据结构与字符串',['O1006','O1007','O1008','P3374','P3805','abc350_f'])
+  ]
+  return [...personalLists(),...base].map(l=>({...l,tasks:l.tasks.filter(id=>itemOf(id))}))
+}
+const packBy=id=>packs().find(p=>p.id===id)
+function listLine(l,i){
+  const n=l.tasks.filter(finished).length,k=l.tasks.length
+  return `<button class="bar listline" data-a="list:${l.id}"><span class="zoneicon" style="--zone:${['#375ed9','#139377','#8053c8'][i%3]}">${ico(l.fixed?'list':'book',19)}</span>
+    <span class="grow"><b class="cut">${h(l.title)}</b><small>${l.fixed?'专题':'个人'} · ${k} 道题</small></span><span class="meter"><i style="width:${k?n/k*100:0}%"></i></span><small class="mono">${n}/${k}</small>${ico('right',15)}</button>`
+}
+function taskLine(id,i,sort=false,done=finished(id)){
+  const x=itemOf(id)
+  return `<div class="taskline bar"><span class="number">${String(i+1).padStart(2,'0')}</span>
+    <div class="grow">${x?`<button class="name" data-a="task:${h(id)}">${h(x.title)}</button><small>${h(id)} · ${h(x.level)}</small>`:`<b>${h(id)}</b><small>　尚未载入该题</small>`}</div>
+    ${done?pill('已完成','green'):''}${sort?icon('moveUp:'+i,'上移','up')+icon('moveDown:'+i,'下移','down'):x?icon('task:'+id,'打开题目','right'):''}</div>`
+}
+function listsPage(){
+  const pack=packBy(currentList)
+  if(pack){
+    const todo=pack.tasks.find(id=>!finished(id))||pack.tasks[0]
+    $('#view').innerHTML=`<button class="flex link back" data-a="nav:lists">${ico('back')} 所有题单</button>
+     ${stage(pack.title,'已完成 '+pack.tasks.filter(finished).length+' / '+pack.tasks.length+' 题',(!pack.fixed?btn('editList','编辑','edit')+icon('delList','删除','trash'):'')+btn('raceList','计时练习','clock')+(todo?btn('task:'+todo,'开始练习','next','primary'):''))}
+     <div class="panel">${pack.tasks.map((x,i)=>taskLine(x,i,!pack.fixed)).join('')||'<small>请先载入对应的本地题包。</small>'}</div>`
+    return
+  }
+  const groups=packs()
+  $('#view').innerHTML=stage('训练题单','按顺序练习，自动记录完成进度。',btn('newList','新建题单','plus','primary'))+
+    `<div class="stack"><section class="panel">${heading('专题题单')}${groups.filter(l=>l.fixed).map(listLine).join('')}</section>
+    <section class="panel">${heading('我的题单',pill('本机保存'))}${groups.filter(l=>!l.fixed).map(listLine).join('')||blank('list','还没有个人题单','可从题库选择多道题，保存为练习计划。',btn('newList','新建题单','plus'))}</section></div>`
+}
+function picker(selected=[]){
+  const first=new Set(selected)
+  const choices=[...selected.map(itemOf).filter(Boolean),...bank.filter(x=>!first.has(x.id))]
+  return `<input type="search" id="pickFilter" placeholder="查找题号、题目或标签"><div id="picker" class="choice-list">${choices.map(x=>`<label class="pick flex" data-key="${h([x.id,x.title,...x.tags].join(' ').toLowerCase())}"><input type="checkbox" name="tasks" value="${h(x.id)}" ${first.has(x.id)?'checked':''}><b>${h(x.id)}</b>${h(x.title)}</label>`).join('')}</div><small id="picked"></small>`
+}
+function pickerEvents(){
+  const query=$('#pickFilter'),m=$('#picker')
+  const count=()=>$('#picked').textContent='已选 '+m.querySelectorAll(':checked').length+' 道题'
+  m.onchange=count;count()
+  query.oninput=()=>m.querySelectorAll('.pick').forEach(x=>x.hidden=!x.dataset.key.includes(query.value.trim().toLowerCase()))
+  query.onkeydown=e=>{if(e.key==='Enter')e.preventDefault()}
+}
+function saveLists(next){check(save('lists',next),'未保存，请检查本机空间');listsPage()}
+function listEditor(edit=false,from=''){
+  const l=edit?packBy(currentList):null
+  check(!l?.fixed)
+  dialog(edit?'编辑题单':'新建个人题单',`<label>名称<input name="title" value="${h(l?.title||'')}" required maxlength="45" placeholder="例如 本周专项训练"></label>${picker(l?.tasks||(from?[from]:[]))}`,d=>{
+    const tasks=d.getAll('tasks')
+    check(tasks.length>=1&&tasks.length<=200,'请选择 1 到 200 道题')
+    const row={title:field(d.get('title').trim(),45),tasks,id:l?.id||uuid()}
+    const arr=personalLists()
+    if(l)arr[arr.findIndex(x=>x.id===row.id)]=row;else arr.unshift(row)
+    check(save('lists',arr),'未保存')
+    currentList=row.id;go('lists')
+  },'保存题单')
+  pickerEvents()
+}
+function addToList(id){
+  const mine=personalLists()
+  if(!mine.length)return listEditor(false,id)
+  dialog('加入题单',mine.map(l=>`<button type="button" class="bar choice" data-a="into:${l.id}"><span>${h(l.title)}</span>${l.tasks.includes(id)?pill('已添加','green'):ico('plus')}</button>`).join('')+btn('listForTask','新建题单','plus'))
+}
+function deletePack(){
+  const pack=packBy(currentList)
+  check(pack&&!pack.fixed)
+  dialog('删除题单','<p>删除「'+h(pack.title)+'」仅移除本机的题单，保留题目、代码与进度。</p>',()=>{
+    const keep=personalLists().filter(l=>l.id!==currentList);currentList='';saveLists(keep)
+  },'删除题单')
+}
+function moveInList(i,step){
+  const arr=personalLists(),l=arr.find(x=>x.id===currentList),j=i+step
+  if(!l||j<0||j>=l.tasks.length)return toast('已经到达边界')
+  ;[l.tasks[i],l.tasks[j]]=[l.tasks[j],l.tasks[i]]
+  saveLists(arr)
+}
+
+function endAt(e){return e.closed||e.start+e.duration*60000}
+function eventStatus(e){
+  const n=Date.now()
+  return e.start>n?'未开始':n>=endAt(e)?'已结束':'进行中'
+}
+function races(){
+  return [...local('races',[]),...Object.values(records.events||{})].sort((a,b)=>b.start-a.start)
+}
+function upcoming(){
+  const ev=races().filter(e=>eventStatus(e)!=='已结束')
+  return ev.find(e=>e.start<=Date.now())||ev.at(-1)
+}
+function durationLeft(e){
+  const seconds=Math.max(0,Math.floor(((Date.now()<e.start?e.start:endAt(e))-Date.now())/1000))
+  return [seconds/3600,seconds%3600/60,seconds%60].map(n=>String(Math.floor(n)).padStart(2,'0')).join(':')
+}
+function timeStrip(e){
+  return `<button type="button" class="timebar bar" data-a="race:${e.id}"><span class="flex">${ico('clock')}${h(e.title)}</span><b data-countdown="${e.id}" class="mono">${durationLeft(e)}</b></button>`
+}
+function currentRace(){return races().find(e=>e.id===contestId)}
+function timerInTask(){
+  const e=currentRace()
+  return taskReturn==='contest'&&e&&eventStatus(e)==='进行中'&&e.tasks.includes(active)?timeStrip(e):''
+}
+setInterval(()=>{
+  const el=$('[data-countdown]')
+  if(!el)return
+  const e=currentRace();if(!e)return
+  el.textContent=durationLeft(e)
+  if(page==='contest'&&el.dataset.phase&&el.dataset.phase!==eventStatus(e))racePage()
+},1000)
+function raceEditor(shared=false,tasks=[]){
+  if(shared)check(me&&elevated(me))
+  const localStart=new Date(Date.now()+300000-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16)
+  dialog(shared?'发布小组练习赛':'创建个人限时练习',`<label>名称<input name="title" value="${h(shared?'小组练习赛':packBy(currentList)?.title||'限时训练')}" maxlength="60" required></label>
+    ${shared?`<label>开始时间（本机时区）<input type="datetime-local" name="start" value="${localStart}" required></label>`:''}
+    <label>时长（分钟）<input type="number" min="5" max="1440" name="duration" value="60" required></label>${picker(tasks)}
+    <small>${shared?'仅使用组内已公开的题目。排名按原站在比赛期间可核对的 AC 记录统计，不使用自记成绩。':'本机计时，完成情况手动标记。不运行代码，也不影响小组排名。'}</small>`,async data=>{
+      const row={title:field(data.get('title').trim(),60),duration:Number(data.get('duration')),tasks:data.getAll('tasks'),start:shared?Date.parse(data.get('start')):Date.now()}
+      check(row.tasks.length&&row.tasks.length<=30,'请选择 1 到 30 道题目')
+      if(shared){
+        check(row.start>=Date.now(),'请将开始时间设在将来')
+        check(row.tasks.every(t=>!local('pack',[]).some(x=>x.id===t)),'本地题包里的题目不能发布到组内')
+        await sendRequest('Submissions',request('event',row))
+      }else{
+        contestId=uuid()
+        check(save('races',[{...row,id:contestId,personal:true,marks:[]},...local('races',[])]),'本机空间不足')
+        go('contest')
+      }
+    },shared?'发布练习赛':'开始计时')
+  pickerEvents()
+}
+function raceRanking(e){
+  const own=roster.members.map(m=>{
+    const ids=linksFor(m,records)
+    const solved=new Set(Object.values(records.records).filter(x=>x.origin==='query'&&x.result==='AC'&&ids[x.oj]&&ids[x.oj].toLowerCase()===x.handle.toLowerCase()&&Date.parse(x.time)>=e.start&&Date.parse(x.time)<endAt(e)&&e.tasks.includes(x.task)).map(x=>x.task))
+    return {login:m.login,n:solved.size}
+  }).filter(x=>x.n).sort((a,b)=>b.n-a.n)
+  return `<section class="panel space">${heading('小组排名',pill('按原站通过题数'))}${own.map((m,i)=>`<div class="bar item"><span>${i+1}　${h(m.login)}</span><b>${m.n} / ${e.tasks.length}</b></div>`).join('')||'<small>暂未同步到比赛时段内的原站通过记录。自编题不计入排名。</small>'}</section>`
+}
+function racePage(){
+  const e=currentRace()
+  if(e){
+    const status=eventStatus(e)
+    $('#view').innerHTML=`<button class="flex link back" data-a="nav:contest">${ico('back')} 比赛列表</button>
+    ${stage(e.title,(e.personal?'个人限时练习':'小组练习赛')+' · '+time(e.start)+' · '+e.duration+' 分钟',e.personal&&status==='进行中'?btn('finishRace','提前结束'):'')}
+    <section class="panel"><div class="bar">${pill(status,status==='进行中'?'green':'blue')}<b class="mono" data-phase="${status}" data-countdown="${e.id}">${durationLeft(e)}</b></div>
+    <p class="sub space">${status==='未开始'?'开赛后即可从这里进入题目。':e.personal?'本场已自记完成 '+e.marks.length+' / '+e.tasks.length+' 题':'同步原站成绩后更新排名。'}</p>
+    ${status==='未开始'?'':e.tasks.map((t,i)=>`<div class="bar"><div class="grow">${taskLine(t,i,false,e.personal&&e.marks.includes(t))}</div>${e.personal&&status==='进行中'?btn('raceMark:'+t,e.marks.includes(t)?'撤销':'自记完成'):''}</div>`).join('')}</section>
+    ${!e.personal&&status!=='未开始'?raceRanking(e):''}`
+    return
+  }
+  const arr=races()
+  $('#view').innerHTML=stage('比赛','创建个人限时练习，或参加小组发布的公开题练习赛。',(me&&elevated(me)?btn('publishRace','发布小组赛','bars'):'')+btn('startRace','个人限时练习','clock','primary'))+
+    `<section class="panel">${heading('赛程',pill(arr.length+' 场'))}${arr.map((r,i)=>`<button data-a="race:${r.id}" class="bar taskline align-left fullwidth">
+    <span class="zoneicon" style="--zone:${r.personal?'#405bdf':'#109778'}">${ico(r.personal?'clock':'cup')}</span><span class="grow"><b class="cut">${h(r.title)}</b><small>${time(r.start)} · ${r.duration} 分钟 · ${r.tasks.length} 题</small></span>
+    ${pill(eventStatus(r),eventStatus(r)==='进行中'?'green':'')}${ico('right',15)}</button>`).join('')||blank('cup','暂无赛程','试试用专题题单开始一次限时训练。',btn('nav:lists','挑选题单','list'))}</section>
+    <section class="panel space">${heading('原站比赛')}<div class="actions">${ext('https://codeforces.com/contests','Codeforces')}${ext('https://atcoder.jp/contests/','AtCoder')}${ext('https://www.luogu.com.cn/contest/list','洛谷')}</div></section>`
+}
+function markRace(id,finish=false){
+  const list=local('races',[]),r=list.find(e=>e.id===contestId)
+  check(r&&eventStatus(r)==='进行中','本场练习已结束')
+  if(finish)r.closed=Date.now()
+  else if(r.tasks.includes(id))r.marks=r.marks.includes(id)?r.marks.filter(x=>x!==id):[...r.marks,id]
+  check(save('races',list),'保存失败')
+  racePage()
+}
+function visibleTopics(){
+  return Object.values(records.topics||{}).sort((a,b)=>Date.parse(b.last)-Date.parse(a.last))
+}
+function topicLine(t){
+  return `<button class="bar taskline align-left fullwidth" data-a="topic:${t.id}"><div class="grow"><div class="actions">${pill(t.section,'blue')}${t.locked?pill('已锁定'):''}<b class="wrapany">${h(t.title)}</b></div>
+  <small>${h(label(t.by))}　·　${time(t.last)}</small></div><span class="flex sub">${ico('chat',16)} ${t.replies.length}</span></button>`
+}
+function writeTopic(forTask=''){
+  if(!me)return login()
+  dialog('发布讨论',`<label>板块<select name="section">${options(sections.map(x=>[x,x]),forTask?'题目讨论':'算法交流')}</select></label>
+    <label>关联题目<select name="problem">${options([['','不关联'],...bank.map(x=>[x.id,x.id+' '+x.title])],forTask)}</select></label>
+    <label>标题<input name="title" required maxlength="60"></label><label>内容<textarea name="text" maxlength="5000" required placeholder="请清楚描述思路或疑问"></textarea></label>
+    <small>仅小组成员可见，内容会写入私有提交库。请勿发布尚未结束比赛的解法或个人凭据。</small>`,
+    async d=>{const p={section:d.get('section'),problem:d.get('problem'),title:field(d.get('title'),60),body:validateSource(d.get('text'))}
+      await sendRequest('Submissions',request('topic',p));currentTopic='';tabForum='全部';go('forum')},'发布话题')
+}
+function forumPage(){
+  const t=records.topics?.[currentTopic]
+  if(t){
+    const entry=x=>`<div class="post"><div class="flex"><span class="avatar">${h(label(x.by).slice(0,1))}</span><b>${h(label(x.by))}</b><small>${time(x.at)}</small></div><p>${h(x.body)}</p></div>`
+    $('#view').innerHTML=`<button class="link flex back" data-a="nav:forum">${ico('back')} 返回讨论区</button>
+     ${stage(t.title,t.section+' · '+t.replies.length+' 条回复',elevated(me)?btn('lockTopic',t.locked?'解锁':'锁定讨论','lock'):'')}
+     <section class="panel">${t.problem&&itemOf(t.problem)?btn('task:'+t.problem,'关联题目 '+t.problem,'book'):''}${entry(t)}${t.replies.map(entry).join('')}</section>
+     ${t.locked?'<p class="note space">话题已锁定</p>':'<textarea class="space" id="postText" maxlength="3000" placeholder="写下你的回复"></textarea><div class="space">'+btn('postReply','回复','sent','primary')+'</div>'}`
+    return
+  }
+  $('#view').innerHTML=stage('讨论区','和小组成员交流题目、算法与训练安排。',btn('post','发布讨论','plus','primary'))+
+    `<section class="panel"><div class="actions">${['全部',...sections].map(s=>btn('section:'+s,s,'',tabForum===s?'tint':'quiet')).join('')}</div>
+    <input id="topicSearch" class="space" type="search" placeholder="搜索标题、题号或作者"><div id="threadList"></div></section>`
+  const field=$('#topicSearch')
+  field.oninput=()=>{
+    const q=field.value.trim().toLowerCase()
+    $('#threadList').innerHTML=visibleTopics().filter(x=>(tabForum==='全部'||x.section===tabForum)&&[x.title,x.problem,label(x.by)].join(' ').toLowerCase().includes(q)).map(topicLine).join('')||
+      blank('chat',me?'暂无相关讨论':'登录后查看小组讨论',me?'可以从题目页直接发起讨论。':'讨论内容仅向获邀成员开放。',me?btn('post','发起话题'):btn('login','成员登录','lock'))
+  }
+  field.oninput()
+}
+
+function profilePage(){
+  const cfg=prefs()
+  $('#view').innerHTML=`<div class="page-head bar"><h1>个人中心</h1>${me?btn('logout','退出登录'):btn('login','成员登录','user','primary')}</div>
+   <div class="tabs profile-tabs">${[['overview','个人主页'],['prefs','个人设置'],['data','备份与更新']].map(([key,title])=>`<button data-a="profile:${key}" class="${key===profileTab?'chosen':''}">${title}</button>`).join('')}</div><div id="tabContent"></div>`
+  const el=$('#tabContent')
+  if(profileTab==='data'){dataPanel(el);return}
+  if(profileTab==='overview'){
+    const drafts=bank.filter(x=>!!local('draft.'+x.id))
+    el.innerHTML=`<div class="dash"><div class="stack"><section class="panel"><div class="flex">
+      <span class="avatar big-avatar">${h(nameMe()[0])}</span><div class="grow"><h2 class="wrapany">${h(nameMe())}</h2><small>${me?'@'+h(me.login)+' · '+roleName[me.role]:'仅保存在当前浏览器'}</small></div>
+      ${icon('profile:prefs','个人设置','sliders')}</div><div class="actions space">${btn('nav:saved','我的收藏','star')}${btn('nav:mail','站内信','mail')}${btn('homebind','管理 OJ 绑定','link')}</div></section>
+      <section class="panel">${heading('代码草稿',pill(drafts.length+' 份'))}${drafts.map((x,i)=>taskLine(x.id,i)).join('')||'<small>在题目页写下的代码将自动保存在本机。</small>'}</section></div>
+      <section class="panel">${heading('我的进度')}${profileNumbers()}<div class="space">${scheme.slice(0,7).map(([name,_,color],i)=>{
+        const list=bank.filter(x=>inSection(x,i)),done=list.filter(x=>finished(x.id)).length
+        return `<button class="bar line-stats" data-a="zone:${i}"><span>${name}</span><span class="meter"><i style="width:${list.length?100*done/list.length:0}%;background:${color}"></i></span><small>${done} / ${list.length}</small></button>`
+      }).join('')}</div></section></div>`
+  }else{
+    el.innerHTML=`<form id="settings" class="panel stack narrow"><h2>个人设置</h2>
+      <label>本机显示昵称<input name="nickname" value="${h(cfg.nickname)}" maxlength="24" placeholder="${h(me?.login||'本地访客')}"></label>
+      <small>昵称只影响本机显示。组内讨论和提交记录使用 GitHub 身份。</small>
+      <label>界面主题<select name="theme">${options([['light','浅色'],['dark','深色'],['system','跟随系统']],cfg.theme)}</select></label>
+      <label class="flex"><input type="checkbox" name="showTags" ${cfg.showTags?'checked':''}>练习时显示算法标签</label>
+      <label>代码字号<select name="font">${options([12,14,16,18,20].map(v=>[v,v+' px']),cfg.font)}</select></label>
+      <label>代码缩进<select name="indent">${options([[2,'2 个空格'],[4,'4 个空格'],[8,'8 个空格']],cfg.indent)}</select></label>
+      <div class="actions"><button type="submit" class="btn primary">保存设置</button>${btn('resetPrefs','恢复默认')}</div></form>`
+    $('#settings').onsubmit=event=>{
+      event.preventDefault()
+      const d=new FormData(event.currentTarget)
+      if(save('prefs',{nickname:d.get('nickname').trim(),theme:d.get('theme'),showTags:d.has('showTags'),font:Number(d.get('font')),indent:Number(d.get('indent'))})){setPrefs();render();toast('个人设置已保存')}
+    }
+  }
+}
+function portalAction(a,k){
+  if(a==='drawer')drawer(true)
+  if(a==='drawer-close')drawer(false)
+  if(a==='find')findProblem()
+  if(a==='jump'){modal.close();taskReturn=page==='task'?'bank':page;active=k;part='0';go('task')}
+  if(a==='taskBack')go(taskReturn)
+  if(a==='bind')bindingBox(k)
+  if(a==='homebind'){go('home');$('.binds')?.scrollIntoView({block:'center'})}
+  if(a==='reviews')reviews()
+  if(a==='approve'||a==='reject'){
+    const req=request('review',{ticket:k,accept:a==='approve'})
+    return sendRequest('Submissions',req).then(()=>modal.close())
+  }
+  if(a==='allbank'||a==='zone'){matchClear();if(a==='zone')filter.zone=k;go('bank')}
+  if(a==='progressFilter'){taskFilter=k;localPage=1;catalog()}
+  if(a==='profile'){profileTab=k;profilePage()}
+  if(a==='resetPrefs'){save('prefs',{});setPrefs();render();toast('已恢复默认')}
+  if(a==='list'){currentList=k;go('lists')}
+  if(a==='newList'||a==='editList')listEditor(a==='editList')
+  if(a==='delList')deletePack()
+  if(a==='moveUp'||a==='moveDown')moveInList(Number(k),a==='moveUp'?-1:1)
+  if(a==='addList')addToList(active)
+  if(a==='listForTask')listEditor(false,active)
+  if(a==='into'){
+    const arr=personalLists(),l=arr.find(x=>x.id===k)
+    check(l&&l.tasks.length<200)
+    if(!l.tasks.includes(active))l.tasks.push(active)
+    check(save('lists',arr),'保存失败');modal.close();toast('已添加到题单')
+  }
+  if(a==='startRace'||a==='publishRace'||a==='raceList'){
+    const pack=a==='raceList'?packBy(currentList):null
+    raceEditor(a==='publishRace',pack?.tasks?.slice(0,30)||[])
+  }
+  if(a==='race'){contestId=k;go('contest')}
+  if(a==='raceMark')markRace(k)
+  if(a==='finishRace')dialog('结束本场练习','<p>本场的自记进度将保留，结束后不可继续计时。</p>',()=>markRace('',true),'结束练习')
+  if(a==='section'){tabForum=k;forumPage()}
+  if(a==='post'||a==='postTask')writeTopic(a==='postTask'?active:'')
+  if(a==='topic'){currentTopic=k;go('forum')}
+  if(a==='postReply'){
+    const area=$('#postText'),body=validateSource(area.value)
+    return sendRequest('Submissions',request('reply',{topic:currentTopic,body})).then(()=>{if(area.value===body)area.value=''})
+  }
+  if(a==='lockTopic')return sendRequest('Submissions',request('lockTopic',{topic:currentTopic,locked:!records.topics[currentTopic].locked}))
+}
+
+setPrefs()
 try{assemble()}catch{bank=[...seeds]}
 render()
 if(location.protocol==='https:'&&location.hostname==='orbit-oj.github.io'&&'serviceWorker' in navigator){

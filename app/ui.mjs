@@ -1,5 +1,5 @@
 // Static, dependency-free workbench. Plain content is escaped before HTML rendering.
-const VERSION='0.1.0', $=s=>document.querySelector(s), root=$('#root'),modal=$('#modal')
+const VERSION='0.2.0', $=s=>document.querySelector(s), root=$('#root'),modal=$('#modal')
 const h=s=>String(s??'').replace(/[<>"'&]/g,c=>({'<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','&':'&amp;'}[c]))
 const paths={
  book:'M4 5a2 2 0 012-2h14v18H6a2 2 0 010-4h14M4 5v14M9 3v7l2-1.6L13 10V3',
@@ -26,8 +26,8 @@ const art=`<svg class="art" viewBox="0 0 470 250" aria-hidden="true">
 <path d="M159 121a128 33 0 0 0 256 0" transform="rotate(-21 287 121)" fill="none" stroke="url(#ring)" stroke-width="7"/>
 <path fill="white" d="M193 52l2 8 8 2-8 2-2 8-2-8-8-2 8-2zM369 156l2 7 7 2-7 2-2 7-2-7-7-2 7-2z"/></svg>`
 let token='',me=null,roster={members:[]},records=empty('Submissions'),mail=empty('Mail'),bank=[...seeds],secret=null,allReleases=[],update=null
-let page='bank',filter={q:'',oj:'',tag:'',difficulty:'',hide:false},active='',part='',thread='',localPage=1,noticeTimer
-const pages={bank:['book','题库'],saved:['star','收藏'],logs:['logs','提交记录'],mail:['mail','站内信'],user:['user','我的']}
+let page='home',filter={q:'',oj:'',tag:'',difficulty:'',hide:false},active='',part='',thread='',localPage=1,noticeTimer
+const pages={home:['home','主页'],bank:['book','题库'],lists:['list','训练题单'],contest:['bars','比赛'],logs:['chart','评测记录'],forum:['chat','讨论区'],mail:['mail','站内信'],saved:['star','我的收藏'],user:['user','个人中心']}
 const roleName={owner:'站长',admin:'管理员',member:'成员'}
 const storeKey=k=>'orbit.1.'+(me?.id||'guest')+'.'+k
 function local(k,fallback=null){try{return JSON.parse(localStorage.getItem(storeKey(k)))??fallback}catch{return fallback}}
@@ -56,38 +56,40 @@ function dialog(title,html,submit,go='确认'){
 function friendly(e){return e?.message==='Failed to fetch'?'网络不可用，请检查 GitHub 连接。':e.message||'操作失败'}
 function countUnread(){return me?Object.values(mail.threads).filter(t=>t.ids.includes(me.id)).reduce((n,t)=>n+inboxEntry(t,me.id),0):0}
 function render(){
-  const unread=countUnread(),nav=k=>`<button class="nav ${page===k||page==='task'&&k==='bank'?'active':''}" data-a="nav:${k}">${ico(pages[k][0],20)}${pages[k][1]}${k==='mail'&&unread?'<b class="badge">'+unread+'</b>':''}</button>`
-  root.innerHTML=`<aside>${logo}<div class="sidecap">训练空间</div>${['bank','saved','logs'].map(nav).join('')}<div class="sidecap">小组</div>${nav('mail')}${nav('user')}<div class="userbox"><button class="user flex" data-a="${me?'nav:user':'login'}"><span class="avatar">${h(me?.login[0].toUpperCase()||'O')}</span><span class="grow"><b>${h(me?.login||'访客')}</b><br><small>${me?roleName[me.role]:'本地练习'}</small></span>${ico('next',16)}</button></div></aside>
-  <div class="shell"><div class="inside"><header class="top bar"><div class="mobile">${logo}</div><div class="crumb desktop flex">训练空间　/　${pages[page]?.[1]||'做题'}</div>
-  <div class="flex signin"><div class="flex sub"><span class="signal ${me?'':'off'}"></span>${me?'小组已连接':'本地模式'}</div>${update?btn('nav:user','新版本','dl'):''}${me?btn('refresh','同步','sync'):btn('login','成员登录','lock','primary')}</div></header>
-  <div id="view"></div></div></div><div class="bottom">${Object.keys(pages).map(nav).join('')}</div>`
+  routeShell()
+  document.title=(pages[page]?.[1]||itemOf(active)?.title||'做题')+' · Orbit OJ'
+  if(page==='home')homePage()
   if(page==='bank'||page==='saved')catalog()
   if(page==='task')taskPage()
+  if(page==='lists')listsPage()
+  if(page==='contest')racePage()
   if(page==='logs')logPage()
+  if(page==='forum')forumPage()
   if(page==='mail')mailPage()
-  if(page==='user')userPage()
+  if(page==='user')profilePage()
 }
 function go(next){page=next;thread='';localPage=1;window.scrollTo(0,0);render()}
 function options(items,selected){return items.map(([id,text])=>`<option value="${h(id)}" ${id===selected?'selected':''}>${h(text)}</option>`).join('')}
 function catalog(){
   const fav=page==='saved'
-  const draft=bank.find(x=>local('recent')===x.id)
-  const focus=draft||seeds[Math.floor((Date.now()+28800000)/86400000)%seeds.length]
   const opts=(key,title,values)=>`<select aria-label="${title}" id="${key}">${options([['',title],...values],filter[key])}</select>`
-  $('#view').innerHTML=`${fav?'':`<section class="hero">${art}<div class="kicker flex">${ico('arc',17)} ${draft?'继续上次练习':'今日一题'}</div><div><h1 class="head">${h(focus.title)}</h1><div class="desc">${h(focus.id)}　·　${h(focus.level)}　·　${filter.hide?'隐藏标签':h(focus.tags.join(' / '))}</div></div>${btn('task:'+focus.id,draft?'继续练习':'开始练习','next')}</section>`}
-  <div class="bar title"><div class="flex"><h2>${fav?'我的收藏':'全部题目'}</h2><span class="sub" id="total"></span></div><div class="actions">${icon('hide',filter.hide?'显示标签':'隐藏标签','eye',filter.hide?'selected':'')}${btn('pack','导入题包','plus')}</div></div>
-  <section class="filters"><label class="search">${ico('search')}<input id="q" aria-label="搜索题目" placeholder="搜索题号、标题或标签" value="${h(filter.q)}"></label>${opts('oj','全部平台',Object.entries(platName))}${opts('tag','算法标签',[...new Set(bank.flatMap(x=>x.tags))].map(t=>[t,t]))}${opts('difficulty','全部难度',[...new Set(bank.map(x=>x.level))].map(t=>[t,t]))}</section><section id="rows"></section>${!me?'<div class="sub space">本地练习提供 5 道自编题。登录后可载入小组题库、提交记录和信箱。</div>':''}`
+  const heading=fav?'我的收藏':scheme[filter.zone]?.[0]||'题库'
+  $('#view').innerHTML=`<div class="page-head bar wrap"><div class="flex"><h1>${h(heading)}</h1><span class="sub" id="total"></span></div><div class="actions">${icon('hide',filter.hide?'显示标签':'隐藏标签','eye',filter.hide?'selected':'')}${btn('pack','导入题包','plus')}</div></div>
+  <div class="bar wrap progress-filters"><div class="actions">${[['all','全部'],['todo','未完成'],['draft','有草稿'],['done','已完成']].map(([k,t])=>btn('progressFilter:'+k,t,'',taskFilter===k?'tint':'quiet')).join('')}</div>${btn('clear','重置筛选','sync','quiet')}</div>
+  <section class="filters"><label class="search">${ico('search')}<input id="q" aria-label="搜索题目" placeholder="搜索题号、标题或标签" value="${h(filter.q)}"></label>${opts('oj','全部平台',Object.entries(platName))}${opts('tag','算法标签',[...new Set(bank.flatMap(x=>x.tags))].map(t=>[t,t]))}${opts('difficulty','全部难度',[...new Set(bank.map(x=>x.level))].map(t=>[t,t]))}</section><section id="rows"></section>${!me?'<div class="sub space">本地练习提供 '+seeds.length+' 道自编题。登录后可载入小组题库、评测记录和信箱。</div>':''}`
   for(const key of ['q','oj','tag','difficulty'])$('#'+key).oninput=e=>{filter[key]=e.target.value;localPage=1;rows()}
   rows()
 }
 function rows(){
-  const list=bank.filter(x=>(page!=='saved'||local('fav.'+x.id))&&(!filter.oj||filter.oj===x.oj)&&(!filter.tag||x.tags.includes(filter.tag))&&(!filter.difficulty||filter.difficulty===x.level)&&[x.id,x.title,...x.tags].join(' ').toLowerCase().includes(filter.q.trim().toLowerCase()))
+  const list=bank.filter(x=>(!filter.zone||inSection(x,filter.zone))&&
+    (taskFilter==='all'||taskFilter==='done'&&finished(x.id)||taskFilter==='draft'&&local('draft.'+x.id)||taskFilter==='todo'&&!finished(x.id))&&
+    (page!=='saved'||local('fav.'+x.id))&&(!filter.oj||filter.oj===x.oj)&&(!filter.tag||x.tags.includes(filter.tag))&&(!filter.difficulty||filter.difficulty===x.level)&&[x.id,x.title,...x.tags].join(' ').toLowerCase().includes(filter.q.trim().toLowerCase()))
   $('#total').textContent=list.length+' 道'
   if(!list.length){$('#rows').innerHTML=blank('search','没有找到题目','试试更换关键词或调整筛选条件。',btn('clear','重置筛选'));return}
   const size=25
   localPage=Math.min(localPage,Math.ceil(list.length/size))
   $('#rows').innerHTML=`<div class="table"><div class="row thead"><span></span><span>题目</span><span>难度</span><span class="provider">来源</span><span class="tagset">算法标签</span><span>收藏</span></div>${list.slice((localPage-1)*size,localPage*size).map(x=>{
-    const fav=local('fav.'+x.id),done=local('done.'+x.id)||Object.values(records.records).some(r=>r.task===x.id&&r.result==='AC'&&me&&(r.by===me.id||me.links?.[r.oj]===r.handle)),work=local('draft.'+x.id)
+    const fav=local('fav.'+x.id),done=finished(x.id),work=local('draft.'+x.id)
     return `<div class="row"><span class="status ${done?'done':work?'work':''}" title="${done?'已完成':work?'有草稿':'未练习'}">${ico(done?'ok':work?'edit':'circle',16)}</span><button class="name" data-a="task:${h(x.id)}">${h(x.title)}<span class="idx mono">${h(x.id)}</span></button><span>${pill(x.level,['入门','普及−','800','A'].includes(x.level)?'green':['提高','2300','F'].includes(x.level)?'amber':'blue')}</span><span class="provider">${platName[x.oj]}</span><div class="tagset">${filter.hide?'—':x.tags.slice(0,3).map(t=>pill(t)).join('')}</div>${icon('fav:'+x.id,fav?'取消收藏':'收藏','star','star '+(fav?'on':''))}</div>`
   }).join('')}</div>${list.length>size?`<div class="bar space">${btn('prev','上一页')}${localPage} / ${Math.ceil(list.length/size)}${btn('next','下一页')}</div>`:''}`
 }
@@ -114,13 +116,17 @@ function login(){
   },'验证成员身份')
 }
 function loadSession(v,cred){
-  token=cred;me=v.me;roster=v.roster;mail=v.mail;records=v.records
+  const changed=me?.id!==v.me.id
+  token=cred;roster=v.roster;mail=v.mail;records=v.records
+  me={...v.me,links:linksFor(v.me,records)}
+  if(changed){setPrefs();currentList=contestId=currentTopic='';taskReturn='bank'}
   assemble(v.bank.items);render()
 }
 function logout(){
   session++;secret=null;token='';me=null;mail=empty('Mail');records=empty('Submissions');roster={members:[]}
   pending.clear();modal.close();modal.innerHTML='';assemble();active='';part='';thread='';statusLine=''
-  filter={q:'',oj:'',tag:'',difficulty:'',hide:false};go('bank')
+  currentList=currentTopic=contestId='';tabForum='全部';profileTab='overview';taskReturn='bank'
+  setPrefs();matchClear();go('home')
 }
 async function refresh(){
   if(!me)return login()
@@ -149,8 +155,10 @@ async function sendRequest(scope,req){
         if(scope==='Mail'){
           if(Object.keys(latest.done).length>=Object.keys(mail.done).length)mail=latest
         }else if(Object.keys(latest.done).length>=Object.keys(records.done).length)records=latest
+        if(scope==='Submissions')me.links=linksFor(member(roster,me.id),records)
         statusLine=ok.summary
-        if(!modal.open&&['logs','user','mail'].includes(page)&&!$('#letterText')?.value)render()
+        if(!modal.open&&!document.body.classList.contains('drawer-open')&&['logs','user','mail','home','contest','forum'].includes(page)
+          &&!$('#letterText')?.value&&!$('#settings')&&!$('#postText')?.value&&!$('#topicSearch')?.value&&!$('#findRecord')?.value)render()
         if(req.op!=='read')toast(ok.summary)
         return
       }
@@ -202,7 +210,7 @@ function taskPage(){
   if(!x){go('bank');return}
   const draft=local('draft.'+active,template)
   const fav=local('fav.'+active)
-  $('#view').innerHTML=`<div class="bar"><button class="link" data-a="nav:bank">${ico('back')} 返回题库</button><div class="actions">${icon('fav:'+active,'收藏','star','star '+(fav?'on':''))}${btn('mark',local('done.'+active)?'已完成 · 自记':'标记完成','ok')}</div></div>
+  $('#view').innerHTML=`${timerInTask()}<div class="bar wrap"><button class="link flex" data-a="taskBack">${ico('back')} 返回${h(pages[taskReturn]?.[1]||'题库')}</button><div class="actions">${btn('addList','加入题单','list')}${btn('postTask','讨论','chat')}${icon('fav:'+active,'收藏','star','star '+(fav?'on':''))}${btn('mark',local('done.'+active)?'已完成 · 自记':'标记完成','ok')}</div></div>
   <div class="split space"><section class="panel story"><div class="actions">${pill(x.id,'blue')} ${pill(x.level,'green')} ${filter.hide?'':x.tags.map(t=>pill(t)).join('')}</div>
   <h1 class="space">${h(x.title)}</h1><div class="tabs">${['题面','题解'].map((t,i)=>`<button data-a="part:${i}" class="${part===String(i)?'chosen':''}">${t}</button>`).join('')}</div>
   <div id="body"></div></section>
@@ -211,8 +219,9 @@ function taskPage(){
   <div class="actions">${btn('copy','复制代码')}${x.url?ext(x.url,'原站提交'):''}${btn('archive','归档代码','dl','primary')}</div>
   <div class="note">归档后代码对登录且获邀的小组成员可见，普通成员无法修改。归档不会触发评测。${x.oj==='orbit'?'本题用于离线练习。':'请在原站完成提交。'}</div></section></div>`
   const area=$('#code')
+  area.style.fontSize=prefs().font+'px';area.style.tabSize=prefs().indent
   area.oninput=()=>{save('recent',active);$('#autosave').textContent=save('draft.'+active,area.value)?'草稿已保存':'未能保存'}
-  area.onkeydown=e=>{if(e.key==='Tab'){e.preventDefault();area.setRangeText('    ',area.selectionStart,area.selectionEnd,'end');area.oninput()}}
+  area.onkeydown=e=>{if(e.key==='Tab'){e.preventDefault();area.setRangeText(' '.repeat(prefs().indent),area.selectionStart,area.selectionEnd,'end');area.oninput()}}
   problemContent(x,part)
 }
 async function problemContent(x,part){
@@ -234,7 +243,7 @@ async function problemContent(x,part){
 }
 function logPage(){
   const entries=Object.values(records.records).sort((a,b)=>Date.parse(b.time)-Date.parse(a.time))
-  $('#view').innerHTML=`<div class="bar wrap"><h1>提交记录</h1><div class="actions">${me&&elevated(me)?btn('import','导入用户记录','plus','primary'):''}${me?btn('refresh','刷新','sync'):''}</div></div>
+  $('#view').innerHTML=`<div class="bar wrap"><h1>评测记录</h1><div class="actions">${me&&elevated(me)?btn('import','导入用户记录','plus','primary'):''}${me?btn('refresh','刷新','sync'):''}</div></div>
   <p class="sub space">${me?'代码仅向受邀成员开放。外站成绩与本地归档分开标注。':'登录后可查看组内代码和已同步的原站记录。'}</p>
   ${statusLine||pending.size?'<div class="note space">'+h(statusLine)+' 待确认 '+pending.size+' 项</div>':''}
   ${entries.length?'<div class="filters space"><input id="findRecord" placeholder="按用户名、题号、语言或判定筛选"></div>':''}
@@ -346,18 +355,14 @@ async function readLetters(el,id,uid){
 async function versions(){
   const data=await content('','Releases','versions.json')
   update=stableUpdate(data,VERSION);allReleases=data.versions
-  if(!modal.open&&page==='user')userPage()
-  else if(update&&['bank','saved'].includes(page)&&!modal.open)render()
+  if(!modal.open&&page==='user'&&profileTab==='data')profilePage()
+  else if(update&&['home'].includes(page)&&!modal.open)render()
 }
-function userPage(){
+function dataPanel(el){
   const imports=Object.entries(records.sync)
-  const myLinks=Object.entries(me?.links||{}).filter(([,v])=>v)
-  $('#view').innerHTML=`<h1>我的空间</h1><div class="split space">
-   <div class="stack"><section class="panel stack"><div class="flex"><span class="avatar">${h(me?.login?.[0]||'O')}</span><h2>${h(me?.login||'本地访客')}</h2>${pill(me?roleName[me.role]:'未登录','blue')}</div>
-   <p class="sub">${me?'已核对 GitHub 账号与小组成员目录。退出将清除本次会话。草稿和加密备份仍保留在此浏览器。':'登录可访问小组私有题库、训练记录和加密信箱。本地模式可以离线练习。'}</p>
-   <div class="actions">${me?btn('logout','退出登录')+btn('refresh','同步数据','sync'):btn('login','成员登录','lock','primary')}${me&&local('mailkey')?btn('backup','下载信箱备份','dl'):''}</div>
-   </section><section class="panel stack"><h3>原站账号</h3>
-   ${myLinks.map(([oj,id])=>`<div class="bar"><b>${h(platName[oj])} · ${h(id)}</b>${oj!=='lg'?btn('sync:'+oj,'同步记录','sync'):pill('手动导入')}</div>`).join('')||'<p class="sub">暂未绑定。由站长核对本人身份后登记 CF、AtCoder 或洛谷账号。无需提供原站密码。</p>'}
+  el.innerHTML=`<div class="split">
+   <div class="stack"><section class="panel stack"><h3>数据同步</h3>
+   <div class="actions">${btn('homebind','管理 OJ 绑定','link')}${me&&local('mailkey')?btn('backup','下载信箱备份','dl'):''}</div>
    ${imports.filter(([,x])=>x.next!=null&&(elevated(me)||me.links[x.oj]===x.handle)).map(([slot,x])=>`<div class="bar">${h(x.handle)} · ${h(platName[x.oj])}${btn('batch:'+slot,'导入下一批')}</div>`).join('')}
    </section></div>
    <div class="stack"><div class="panel stack"><h3>本机数据</h3><div class="actions">${btn('progress','导出进度','dl')}${btn('restore','恢复进度')}${btn('pack','导入题包','plus')}</div><small>导出包含当前档案的代码草稿、收藏和自记状态，不含登录凭证与信箱。</small></div>
@@ -371,13 +376,21 @@ function userPage(){
 async function act(action,button){
   const [a,...tail]=action.split(':'),k=tail.join(':')
   if(a==='close')modal.close()
-  if(a==='nav')go(k)
+  if(a==='nav'){
+    if(k==='bank'||k==='saved')matchClear()
+    if(k==='lists')currentList=''
+    if(k==='contest')contestId=''
+    if(k==='forum')currentTopic=''
+    if(k==='user')profileTab='overview'
+    go(k);return
+  }
+  await portalAction(a,k)
   if(a==='login')login()
   if(a==='logout')logout()
   if(a==='refresh')await refresh()
   if(a==='hide'){filter.hide=!filter.hide;catalog()}
-  if(a==='clear'){filter.q=filter.oj=filter.tag=filter.difficulty='';catalog()}
-  if(a==='task'){active=k;part='0';go('task')}
+  if(a==='clear'){matchClear();catalog()}
+  if(a==='task'){taskReturn=page==='task'?'bank':page;active=k;part='0';go('task')}
   if(a==='part'){part=k;taskPage()}
   if(a==='fav'){save('fav.'+k,!local('fav.'+k));page==='task'?taskPage():catalog()}
   if(a==='mark'){save('done.'+active,!local('done.'+active));taskPage()}
@@ -412,7 +425,7 @@ async function act(action,button){
     }
   }
   if(a==='import')importDialog()
-  if(a==='sync')await sendRequest('Submissions',request('sync',{oj:k}))
+  if(a==='sync'){await sendRequest('Submissions',request('sync',{oj:k}));modal.close()}
   if(a==='batch'){
     const {oj,handle,next}=records.sync[k]
     await sendRequest('Submissions',elevated(me)?request('import',{oj,handle,cursor:next}):request('sync',{oj,cursor:next}))
@@ -447,7 +460,7 @@ async function act(action,button){
   },'恢复并覆盖')
   if(a==='probe'){
     check(me?.role==='owner','仅站长可发起写入自检')
-    await sendRequest(k,request('probe',{}));userPage()
+    await sendRequest(k,request('probe',{}));profilePage()
   }
   if(a==='versions'){await versions();toast(update?'有新版本可用':allReleases.length?'当前已是最新版本':'尚无正式安装包')}
   if(a==='verify'){
@@ -460,6 +473,7 @@ async function act(action,button){
   }
 }
 document.addEventListener('click',async e=>{
+  if(e.target.id==='shade'){drawer(false);return}
   const b=e.target.closest('button[data-a]')
   if(!b||b.disabled)return
   b.disabled=true
@@ -468,10 +482,3 @@ document.addEventListener('click',async e=>{
 })
 modal.addEventListener('close',()=>{if(!modal.open)modal.innerHTML=''})
 window.addEventListener('pagehide',()=>{if(me)logout()})
-try{assemble()}catch{bank=[...seeds]}
-render()
-if(location.protocol==='https:'&&location.hostname==='orbit-oj.github.io'&&'serviceWorker' in navigator){
-  navigator.serviceWorker.register('./sw.js').then(reg=>reg.update()).catch(()=>{})
-}
-if(navigator.onLine)versions().catch(()=>{})
-

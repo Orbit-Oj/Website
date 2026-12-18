@@ -1,6 +1,6 @@
 # Orbit OJ
 
-小组算法训练工作台 · 0.1.0
+小组算法训练工作台 · 0.2.0
 
 **[下载单文件网页](https://raw.githubusercontent.com/Orbit-Oj/Website/main/index.html)**　·　[版本中心](https://github.com/Orbit-Oj/Releases/releases)　·　[自动测试](https://github.com/Orbit-Oj/Website/actions)
 
@@ -8,7 +8,11 @@
 
 ## 可以使用的功能
 
-- 5 道自编题含完整题面、样例和题解。按题号、难度、标签过滤，支持本地 JSON 题包、收藏、标记、C++17 草稿和导入导出。
+- 主页显示今日一题、草稿、进度、8 个算法分区和原站账号。手机点击左上方菜单，电脑可使用 Ctrl + K 快速搜索。
+- 在主页申请绑定 Codeforces、AtCoder 或洛谷。管理员对照校验串或当面核对后批准。普通管理员不能自审。仅由站长自己确认站长账号。撤销绑定保留原始记录。
+- 训练题单支持新建、修改、排序与计时练习。个人题单和计时数据留在当前浏览器。站长与管理员可发布公开题练习赛。小组排名只统计比赛时段内绑定账号的原站查询 AC，资料对组内公开，不适合保密赛。
+- 讨论区支持按题目关联发帖、搜索、回复、管理员锁帖。个人中心可设置本机昵称、主题、标签、字号和缩进。备份导出只含草稿、收藏与自记状态。
+- 8 道自编题含完整题面、样例和题解。按题号、难度、标签过滤，支持本地 JSON 题包、收藏、标记、C++17 草稿和导入导出。
 - 小组成员用个人 GitHub 账号受限授权，按数字 ID 匹配邀请名单。题库、训练记录和站内信各自存放于独立私库。
 - 通过 GitHub Issues 请求私库工作流验证发起人，成员可追加代码，管理员和站长可导入、校正并留存修订历史。归档和原站评测独立，当前使用原站提交。
 - 支持 CF 与 AtCoder Problems 公开成绩的分批查询、洛谷授权数据文件导入。不会获取原站密码或自动复制受限代码。
@@ -30,7 +34,7 @@ node build.mjs
 node --test tests/*.test.mjs
 ```
 
-可选的浏览器用例位于 tests/browser.cjs，使用 Playwright Core 与 Chrome，模拟 GitHub API，不需要真实账号。私库的 lib/core.mjs、lib/worker.mjs 和 lib/sources.mjs 与本项目同步维护。
+可选的浏览器用例位于 tests/browser.cjs，使用 Playwright Core 与 Chrome，模拟 GitHub API，不需要真实账号。社区与账号审核命令由 Submissions 私库的 lib/core.mjs 处理，修改协议时需同步部署。Mail 仓库仅处理信箱命令。
 
 题包最小示例
 

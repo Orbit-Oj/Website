@@ -12,10 +12,12 @@ const assert=require('node:assert/strict')
       const p=await browser.newPage({viewport:{width,height:width===360?800:900}})
       p.setDefaultTimeout(4500)
       const errors=[],commands=[]
-      p.on('pageerror',err=>errors.push(String(err)))
+      p.on('console',m=>{if(m.type()==='error')console.log(m.text().slice(0,200))})
+      p.on('pageerror',err=>{errors.push(String(err));console.error(err.stack)})
       let role='member'
       const users=()=>({members:[{login:'tester',id:'123',role,links:{}},{login:'testpeer',id:'225',role:'member',links:{}}]})
       let mailbox=empty('Mail');mailbox.keys['225']=fixtureKey
+      let submissions=empty('Submissions')
       const letters={}
       await p.route('https://api.github.com/**',async route=>{
         const url=new URL(route.request().url()),r=url.pathname.split('/'),repo=r[3],file=r.slice(5).join('/')
@@ -30,32 +32,117 @@ const assert=require('node:assert/strict')
             const receipt=await applyRequest({scope:repo,roster:users(),actor:'123',state:mailbox,req:commands.at(-1),now:'2026-01-03T08:01:00Z'})
             mailbox=receipt.state;Object.assign(letters,receipt.files)
           }
-          json={number:1}
+          if(repo==='Submissions'&&route.request().method()==='POST'){
+            const receipt=await applyRequest({scope:repo,roster:users(),actor:'123',state:submissions,req:commands.at(-1),now:new Date().toISOString(),fetchRows:async()=>({rows:[]})})
+            submissions=receipt.state;Object.assign(letters,receipt.files)
+          }
+          json={number:commands.length}
         }
         else if(!file)json={private:true,full_name:'Orbit-Oj/'+repo,permissions:{push:false}}
         else if(repo==='Releases')json={schema:1,versions:[]}
         else if(repo==='Users')json=users()
         else if(repo==='Database')json={items:[{id:'CF4A',oj:'cf',title:'Watermelon',level:'800',url:'https://codeforces.com/problemset/problem/4/A',tags:['数学']}]}
         else if(repo==='Mail')json=file.startsWith('mail/letters/')?JSON.parse(letters[file]):mailbox
-        else json={records:{},sync:{},done:{}}
+        else json=file.startsWith('code/')?letters[file]:submissions
         return route.fulfill({headers,json})
       })
-      const click=a=>p.locator('[data-a="'+a+'"]:visible').first().click()
+      const submit=async()=>{
+        await p.locator('dialog button[type=submit]').click()
+        await p.locator('dialog').waitFor({state:'hidden',timeout:8500})
+      }
+      const click=async a=>{
+        if(a.startsWith('nav:')){
+          if(width===360&&await p.locator('#side[inert]').count())await p.locator('[data-a=drawer]').click()
+          await p.locator('#side .nav[data-a="'+a+'"]').click()
+          await p.locator('#side[inert]').waitFor({state:width===360?'attached':'detached'})
+          return
+        }
+        await p.locator('[data-a="'+a+'"]:visible').first().click()
+      }
       const within=async()=>assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
       await p.goto(pathToFileURL(resolve('index.html')).href)
-      await within();assert.equal(await p.locator('.row .name').count(),5)
+      await within()
+      assert.equal(await p.locator('.zone').count(),8)
+      assert.deepEqual(await p.locator('#side .nav span').allTextContents(),['主页','题库','训练题单','比赛','评测记录','讨论区','站内信','我的收藏','个人中心'])
       await p.screenshot({path:'orbit-'+width+'.png'})
+      if(width===360){
+        await click('drawer')
+        await p.locator('#side .nav.active').waitFor()
+        await p.evaluate(()=>Promise.all(document.getAnimations().map(a=>a.finished)))
+        await p.screenshot({path:'orbit-drawer.png'})
+        await p.keyboard.press('Escape')
+      }
+      await click('bind:cf');await p.locator('dialog').waitFor()
+      assert.equal(await p.locator('dialog input').count(),0)
+      await click('close')
+      await click('zone:0');assert.equal(await p.locator('.row .name').count(),1)
+      await click('clear');assert.equal(await p.locator('.row .name').count(),8)
+      await within()
+      await p.screenshot({path:'orbit-bank-'+width+'.png'})
       await p.locator('#q').fill('前缀和')
       assert.equal(await p.locator('.row .name').count(),1)
       await click('fav:O1001');await click('task:O1001');await within()
       await p.locator('#code').fill('int main(){return 0;}')
-      await click('part:1');await p.reload();await click('task:O1001')
+      await click('part:1');await p.reload();await click('nav:bank');await click('task:O1001')
       assert.equal(await p.locator('#code').inputValue(),'int main(){return 0;}')
-      await click('nav:bank')
+      await click('addList');await p.fill('dialog input[name=title]','每周一练')
+      await p.locator('dialog [value="O1002"]').check();await submit()
+      assert.equal(await p.locator('.taskline').count(),2)
+      await click('moveDown:0')
+      assert.equal(await p.locator('.taskline .name').first().innerText(),'最长晴夜')
+      await click('raceList');await submit();await within()
+      await click('raceMark:O1002');await click('task:O1001')
+      assert(await p.locator('.timebar').isVisible());await within()
+      await click('taskBack');await click('finishRace');await submit()
+      assert.match(await p.locator('#view').innerText(),/已结束/)
+      await click('nav:user');await click('profile:prefs');await within()
+      await p.screenshot({path:'orbit-profile-'+width+'.png'})
+      await p.selectOption('[name=indent]','2')
+      await p.selectOption('[name=theme]','dark')
+      await p.fill('[name=nickname]','小行星')
+      await p.click('#settings [type=submit]')
+      await click('nav:home')
+      assert.equal(await p.locator('html').getAttribute('data-theme'),'dark')
+      if(width===1280)await p.screenshot({path:'orbit-dark.png'})
+      await click('find');await p.fill('#searchEvery','O1001')
+      await p.keyboard.press('Enter');await p.locator('#code').waitFor()
+      assert.equal(await p.locator('#code').evaluate(c=>c.style.tabSize),'2')
+      await click('nav:user');await click('profile:prefs');await click('resetPrefs')
+      await click('profile:data');await within()
+      await click('nav:saved');assert.equal(await p.locator('.row .name').count(),1)
+      await click('nav:contest');await within()
+      await click('nav:forum');await within()
+      await click('nav:home')
       for(role of ['member','admin']){
         await click('login');await p.fill('input[name=token]','github_pat_'+'fixture')
         await p.locator('dialog button[type=submit]').click()
         await p.locator('dialog').waitFor({state:'hidden'})
+        await click('nav:home')
+        if(role==='member'){
+          await click('bind:cf')
+          await p.fill('dialog [name=handle]','sample_claim');await submit()
+          assert.equal(commands.at(-1).op,'bind')
+          await click('refresh')
+          await p.getByText('待核验 · sample_claim',{exact:true}).waitFor()
+          await click('nav:forum');await click('post')
+          await p.fill('dialog input[name=title]','前缀和练习')
+          await p.fill('dialog textarea','<b>怎样防止溢出？</b>');await submit()
+          const post=commands.at(-1);assert.equal(post.op,'topic')
+          await click('refresh');await click('topic:'+post.id)
+          assert.equal(await p.locator('.post p').first().textContent(),post.p.body)
+          await p.fill('#postText','使用足够大的整型');await click('postReply')
+          await p.waitForFunction(()=>document.querySelector('#postText')?.value==='')
+          await click('refresh');assert.equal(await p.locator('.post').count(),2)
+          await within()
+        }else{
+          await click('reviews')
+          assert.equal(await p.locator('[data-a^="approve:"]').count(),0)
+          await click('close');await click('nav:contest');await click('publishRace')
+          await p.locator('dialog [value="CF4A"]').check()
+          await submit();assert.equal(commands.at(-1).op,'event')
+          await click('refresh')
+          await p.locator('#view .taskline').first().waitFor()
+        }
         await click('nav:bank');await p.fill('#q','CF4A');await click('task:CF4A')
         await p.fill('#code','int main(){}')
         await click('archive');await p.locator('dialog button[type=submit]').click()
@@ -83,7 +170,8 @@ const assert=require('node:assert/strict')
         assert(!await p.evaluate(()=>JSON.stringify(localStorage).includes('github_pat_')))
         await click('logout')
       }
-      assert.equal(await p.locator('.row .name').count(),5)
+      await click('nav:bank')
+      assert.equal(await p.locator('.row .name').count(),8)
       assert.deepEqual(errors,[])
       console.log(width,'px OK')
       await p.close()
