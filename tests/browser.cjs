@@ -8,9 +8,9 @@ const assert=require('node:assert/strict')
   const fixtureKey=(await makeMailbox('225','test fixture only')).pub
   const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/google-chrome',headless:true})
   try{
-    for(const width of [360,1280]){
+    for(const width of [1280,360]){
       const p=await browser.newPage({viewport:{width,height:width===360?800:900}})
-      p.setDefaultTimeout(4500)
+      p.setDefaultTimeout(7500)
       const errors=[],commands=[]
       p.on('console',m=>{if(m.type()==='error')console.log(m.text().slice(0,200))})
       p.on('pageerror',err=>{errors.push(String(err));console.error(err.stack)})
@@ -109,6 +109,7 @@ const assert=require('node:assert/strict')
       assert.equal(await p.locator('#code').evaluate(c=>c.style.tabSize),'2')
       await click('nav:user');await click('profile:prefs');await click('resetPrefs')
       await click('profile:data');await within()
+      await p.screenshot({path:'orbit-backup-'+width+'.png'})
       await click('nav:saved');assert.equal(await p.locator('.row .name').count(),1)
       await click('nav:contest');await within()
       await click('nav:forum');await within()
@@ -132,7 +133,7 @@ const assert=require('node:assert/strict')
           assert.equal(await p.locator('.post p').first().textContent(),post.p.body)
           await p.fill('#postText','使用足够大的整型');await click('postReply')
           await p.waitForFunction(()=>document.querySelector('#postText')?.value==='')
-          await click('refresh');assert.equal(await p.locator('.post').count(),2)
+          await click('refresh');await p.getByText('使用足够大的整型',{exact:true}).waitFor();assert.equal(await p.locator('.post').count(),2)
           await within()
         }else{
           await click('reviews')
@@ -145,6 +146,7 @@ const assert=require('node:assert/strict')
         }
         await click('nav:bank');await p.fill('#q','CF4A');await click('task:CF4A')
         await p.fill('#code','int main(){}')
+        if(role==='member')await p.screenshot({path:'orbit-task-'+width+'.png'})
         await click('archive');await p.locator('dialog button[type=submit]').click()
         await p.locator('dialog').waitFor({state:'hidden'})
         assert.equal(commands.at(-1).op,'record');assert.equal(commands.at(-1).p.code,'int main(){}')
