@@ -3,6 +3,9 @@ const {pathToFileURL}=require('node:url')
 const {resolve}=require('node:path')
 const assert=require('node:assert/strict')
 ;(async()=>{
+  const {applyRequest,empty}=await import('../lib/core.mjs')
+  const {makeMailbox}=await import('../lib/mail.mjs')
+  const fixtureKey=(await makeMailbox('225','test fixture only')).pub
   const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/google-chrome',headless:true})
   try{
     for(const width of [360,1280]){
@@ -11,7 +14,10 @@ const assert=require('node:assert/strict')
       const errors=[],commands=[]
       p.on('pageerror',err=>errors.push(String(err)))
       let role='member'
-      await p.route('https://api.github.com/**',route=>{
+      const users=()=>({members:[{login:'tester',id:'123',role,links:{}},{login:'testpeer',id:'225',role:'member',links:{}}]})
+      let mailbox=empty('Mail');mailbox.keys['225']=fixtureKey
+      const letters={}
+      await p.route('https://api.github.com/**',async route=>{
         const url=new URL(route.request().url()),r=url.pathname.split('/'),repo=r[3],file=r.slice(5).join('/')
         const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*','Access-Control-Allow-Methods':'GET, POST, OPTIONS'}
         if(route.request().method()==='OPTIONS')return route.fulfill({status:200,headers})
@@ -20,13 +26,17 @@ const assert=require('node:assert/strict')
         else if(r[4]==='issues'){
           const msg=route.request().postDataJSON()
           commands.push(JSON.parse(Buffer.from(msg.body.slice(9),'base64').toString()))
+          if(repo==='Mail'&&route.request().method()==='POST'){
+            const receipt=await applyRequest({scope:repo,roster:users(),actor:'123',state:mailbox,req:commands.at(-1),now:'2026-01-03T08:01:00Z'})
+            mailbox=receipt.state;Object.assign(letters,receipt.files)
+          }
           json={number:1}
         }
         else if(!file)json={private:true,full_name:'Orbit-Oj/'+repo,permissions:{push:false}}
         else if(repo==='Releases')json={schema:1,versions:[]}
-        else if(repo==='Users')json={members:[{login:'tester',id:'123',role,links:{}}]}
+        else if(repo==='Users')json=users()
         else if(repo==='Database')json={items:[{id:'CF4A',oj:'cf',title:'Watermelon',level:'800',url:'https://codeforces.com/problemset/problem/4/A',tags:['数学']}]}
-        else if(repo==='Mail')json={threads:{},keys:{},done:{}}
+        else if(repo==='Mail')json=file.startsWith('mail/letters/')?JSON.parse(letters[file]):mailbox
         else json={records:{},sync:{},done:{}}
         return route.fulfill({headers,json})
       })
@@ -53,6 +63,22 @@ const assert=require('node:assert/strict')
         assert.equal(commands.at(-1).op,'record');assert.equal(commands.at(-1).p.code,'int main(){}')
         await click('nav:logs');await within();assert.equal(await p.locator('[data-a=import]').count(),role==='member'?0:1)
         await click('nav:mail');await within()
+        if(role==='member'){
+          await click('unlock');await p.fill('input[name=pass]','local fixture passphrase')
+          await p.locator('dialog button[type=submit]').click()
+          await p.locator('dialog').waitFor({state:'hidden',timeout:15000})
+          await click('refresh')
+          await click('compose')
+          await p.locator('input[name=who]').check()
+          await p.locator('textarea[name=text]').fill('private mail body')
+          await p.locator('dialog button[type=submit]').click()
+          await p.locator('dialog').waitFor({state:'hidden'})
+          assert.equal(commands.at(-1).op,'send')
+          assert(!JSON.stringify(commands).includes('private mail body'))
+          await click('refresh')
+          await p.getByText('private mail body',{exact:true}).waitFor()
+          await within()
+        }
         await click('nav:user');await within()
         assert(!await p.evaluate(()=>JSON.stringify(localStorage).includes('github_pat_')))
         await click('logout')

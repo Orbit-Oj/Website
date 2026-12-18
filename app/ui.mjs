@@ -26,7 +26,7 @@ const art=`<svg class="art" viewBox="0 0 470 250" aria-hidden="true">
 <path d="M159 121a128 33 0 0 0 256 0" transform="rotate(-21 287 121)" fill="none" stroke="url(#ring)" stroke-width="7"/>
 <path fill="white" d="M193 52l2 8 8 2-8 2-2 8-2-8-8-2 8-2zM369 156l2 7 7 2-7 2-2 7-2-7-7-2 7-2z"/></svg>`
 let token='',me=null,roster={members:[]},records=empty('Submissions'),mail=empty('Mail'),bank=[...seeds],secret=null,allReleases=[],update=null
-let page='bank',filter={q:'',oj:'',tag:'',difficulty:'',hide:false},active='',part='',thread='',epoch=0,localPage=1,noticeTimer,hot=false
+let page='bank',filter={q:'',oj:'',tag:'',difficulty:'',hide:false},active='',part='',thread='',localPage=1,noticeTimer
 const pages={bank:['book','题库'],saved:['star','收藏'],logs:['logs','提交记录'],mail:['mail','站内信'],user:['user','我的']}
 const roleName={owner:'站长',admin:'管理员',member:'成员'}
 const storeKey=k=>'orbit.1.'+(me?.id||'guest')+'.'+k
@@ -70,9 +70,9 @@ function render(){
 function go(next){page=next;thread='';localPage=1;window.scrollTo(0,0);render()}
 function options(items,selected){return items.map(([id,text])=>`<option value="${h(id)}" ${id===selected?'selected':''}>${h(text)}</option>`).join('')}
 function catalog(){
-  const fav=page==='saved',items=fav?bank.filter(x=>local('fav.'+x.id)):bank
+  const fav=page==='saved'
   const draft=bank.find(x=>local('recent')===x.id)
-  const focus=draft||seeds[Math.floor(Date.now()/86400000)%seeds.length]
+  const focus=draft||seeds[Math.floor((Date.now()+28800000)/86400000)%seeds.length]
   const opts=(key,title,values)=>`<select aria-label="${title}" id="${key}">${options([['',title],...values],filter[key])}</select>`
   $('#view').innerHTML=`${fav?'':`<section class="hero">${art}<div class="kicker flex">${ico('arc',17)} ${draft?'继续上次练习':'今日一题'}</div><div><h1 class="head">${h(focus.title)}</h1><div class="desc">${h(focus.id)}　·　${h(focus.level)}　·　${filter.hide?'隐藏标签':h(focus.tags.join(' / '))}</div></div>${btn('task:'+focus.id,draft?'继续练习':'开始练习','next')}</section>`}
   <div class="bar title"><div class="flex"><h2>${fav?'我的收藏':'全部题目'}</h2><span class="sub" id="total"></span></div><div class="actions">${icon('hide',filter.hide?'显示标签':'隐藏标签','eye',filter.hide?'selected':'')}${btn('pack','导入题包','plus')}</div></div>
@@ -107,7 +107,7 @@ function login(){
     const temp=data.get('token').trim()
     check(/^github_pat_[A-Za-z0-9_]+$/.test(temp),'请使用仅授权指定仓库的细粒度令牌')
     const view=await signIn(temp)
-    if(!modal.open)return
+    if(!modal.open||!modal.querySelector('input[name=token]'))return
     loadSession(view,temp)
     toast('已连接小组 · '+me.login)
     startSync()
@@ -128,6 +128,7 @@ async function refresh(){
   try{
     const v=await signIn(token)
     if(checkSession!==session)return
+    for(const id of pending.keys())if(v.mail.done[id]||v.records.done[id])pending.delete(id)
     loadSession(v,token);toast('小组记录和信箱已刷新')
   }catch(e){if([401,403,404].includes(e.status)||e.message.includes('撤销'))logout();throw e}
 }
@@ -145,7 +146,9 @@ async function sendRequest(scope,req){
       const ok=latest.done[req.id]
       if(ok){
         pending.delete(req.id)
-        if(scope==='Mail')mail=latest;else records=latest
+        if(scope==='Mail'){
+          if(Object.keys(latest.done).length>=Object.keys(mail.done).length)mail=latest
+        }else if(Object.keys(latest.done).length>=Object.keys(records.done).length)records=latest
         statusLine=ok.summary
         if(!modal.open&&['logs','user','mail'].includes(page)&&!$('#letterText')?.value)render()
         if(req.op!=='read')toast(ok.summary)
@@ -183,6 +186,16 @@ function importPack(){
     assemble(bank.filter(x=>!next.has(x.id)));go('bank');toast('题包已导入')
   },'检查并导入')
 }
+// Refresh an idle mailbox without destroying drafts or polling in hidden tabs.
+setInterval(async()=>{
+  if(!me||page!=='mail'||document.hidden||modal.open||$('#letterText')?.value)return
+  const sid=session
+  try{
+    const latest=await content(token,'Mail','data/state.json')
+    if(sid!==session||page!=='mail'||modal.open||$('#letterText')?.value)return
+    if(Object.keys(latest.done).length>Object.keys(mail.done).length){mail=latest;render()}
+  }catch(e){if(sid===session&&[401,403,404].includes(e.status))logout()}
+},45000)
 const template='#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n    \n    return 0;\n}\n'
 function taskPage(){
   const x=bank.find(x=>x.id===active)
@@ -333,7 +346,8 @@ async function readLetters(el,id,uid){
 async function versions(){
   const data=await content('','Releases','versions.json')
   update=stableUpdate(data,VERSION);allReleases=data.versions
-  if(page==='user'&&!modal.open)userPage()
+  if(!modal.open&&page==='user')userPage()
+  else if(update&&['bank','saved'].includes(page)&&!modal.open)render()
 }
 function userPage(){
   const imports=Object.entries(records.sync)
@@ -351,7 +365,7 @@ function userPage(){
    <small>${update?'可更新至 v'+h(update.version):allReleases.length?'当前已是最新版本':'还没有可用的公开版本信息'}</small>
    <div class="actions">${btn('versions','检查更新','sync')}${ext('https://github.com/Orbit-Oj/Releases/releases','所有版本')}</div>
    ${allReleases.slice(0,5).map((v,n)=>`<details><summary>v${h(v.version)}</summary><p>${h(v.notes)}</p>${v.files.map((f,i)=>`<div class="actions space">${ext(f.url,f.name)}${btn('verify:'+n+':'+i,'校验文件')}</div>`).join('')}</details>`).join('')}</div>
-   <section class="panel"><h3>待确认请求</h3><p class="sub">${h(statusLine||'通过私有仓库队列处理，请勿重复提交。')}</p>${[...pending.values()].map(({scope,ticket})=>ext('https://github.com/Orbit-Oj/'+scope+'/issues/'+ticket,scope+' #'+ticket)).join('')}</section></div></div>`
+   <section class="panel"><h3>待确认请求</h3><p class="sub">${h(statusLine||'通过私有仓库队列处理，请勿重复提交。')}</p>${[...pending.values()].map(({scope,ticket})=>ext('https://github.com/Orbit-Oj/'+scope+'/issues/'+ticket,scope+' #'+ticket)).join('')}${me?.role==='owner'?'<div class="space actions">'+btn('probe:Mail','信箱写入自检')+btn('probe:Submissions','记录写入自检')+'</div>':''}</section></div></div>`
 }
 
 async function act(action,button){
@@ -368,7 +382,7 @@ async function act(action,button){
   if(a==='fav'){save('fav.'+k,!local('fav.'+k));page==='task'?taskPage():catalog()}
   if(a==='mark'){save('done.'+active,!local('done.'+active));taskPage()}
   if(a==='prev'||a==='next'){localPage=Math.max(1,localPage+(a==='next'?1:-1));rows();$('#total').scrollIntoView()}
-  if(a==='more'){localPage++;logPage()}
+  if(a==='more'){localPage++;const q=$('#findRecord')?.value;logPage();if(q&&$('#findRecord')){$('#findRecord').value=q;$('#findRecord').oninput()}}
   if(a==='pack')importPack()
   if(a==='copy'){
     try{await navigator.clipboard.writeText($('#code').value);toast('代码已复制')}
@@ -431,6 +445,10 @@ async function act(action,button){
     for(const [key,val] of entries)check(save(key,val),'空间不足')
     toast('已导入 '+entries.length+' 项')
   },'恢复并覆盖')
+  if(a==='probe'){
+    check(me?.role==='owner','仅站长可发起写入自检')
+    await sendRequest(k,request('probe',{}));userPage()
+  }
   if(a==='versions'){await versions();toast(update?'有新版本可用':allReleases.length?'当前已是最新版本':'尚无正式安装包')}
   if(a==='verify'){
     const file=allReleases[Number(tail[0])].files[Number(tail[1])]

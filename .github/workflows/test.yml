@@ -16,6 +16,8 @@ jobs:
           git diff --exit-code -- index.html
           node --test tests/*.test.mjs
       - run: |
+          sudo apt-get -o Acquire::Retries=2 update -qq
+          sudo apt-get install -y --no-install-recommends fonts-noto-cjk
           npm install --ignore-scripts --no-save --no-audit playwright-core@1.56.1
           CHROME="$(command -v google-chrome)" node tests/browser.cjs
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
