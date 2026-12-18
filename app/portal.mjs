@@ -25,7 +25,15 @@ const prefs=()=>({font:14,indent:4,nickname:'',showTags:true,theme:'light',...lo
 const nameMe=()=>prefs().nickname||me?.login||'本地访客'
 const itemOf=id=>bank.find(x=>x.id===id)
 const ownRecord=r=>!!me&&((r.oj==='orbit'&&r.by===me.id)||!!me.links?.[r.oj]&&me.links[r.oj].toLowerCase()===r.handle?.toLowerCase())
-const acFor=id=>Object.values(records.records).some(r=>r.task===id&&r.result==='AC'&&ownRecord(r))
+// Build the lookup once per refreshed record snapshot, including for large imported banks.
+let lastSnapshot,solvedTasks
+function acFor(id){
+  if(lastSnapshot!==records){
+    lastSnapshot=records
+    solvedTasks=new Set(Object.values(records.records).filter(r=>r.result==='AC'&&ownRecord(r)).map(r=>r.task))
+  }
+  return solvedTasks.has(id)
+}
 const finished=id=>!!local('done.'+id)||acFor(id)
 const prettyDay=d=>new Date(d).toLocaleDateString('zh-CN',{month:'long',day:'numeric',weekday:'short',timeZone:'Asia/Shanghai'})
 const accessUrl=(oj,id)=>({cf:'https://codeforces.com/profile/',at:'https://atcoder.jp/users/',lg:'https://www.luogu.com.cn/user/'})[oj]+encodeURIComponent(id)
@@ -56,7 +64,7 @@ function drawer(open){
   const nav=$('#side')
   if(!nav)return
   nav.inert=matchMedia('(max-width:820px)').matches&&!open
-  $('#view').inert=open
+  $('.shell').inert=open
   document.querySelectorAll('[data-a="drawer"]').forEach(b=>b.setAttribute('aria-expanded',String(open)))
   if(open)nav.querySelector('.nav.active')?.focus()
 }
@@ -310,7 +318,7 @@ function raceEditor(shared=false,tasks=[]){
 function raceRanking(e){
   const own=roster.members.map(m=>{
     const ids=linksFor(m,records)
-    const solved=new Set(Object.values(records.records).filter(x=>x.origin==='query'&&x.result==='AC'&&ids[x.oj]&&ids[x.oj].toLowerCase()===x.handle.toLowerCase()&&Date.parse(x.time)>=e.start&&Date.parse(x.time)<endAt(e)&&e.tasks.includes(x.task)).map(x=>x.task))
+    const solved=new Set(Object.values(records.records).filter(x=>x.origin==='query'&&!x.correctedBy&&x.result==='AC'&&ids[x.oj]&&ids[x.oj].toLowerCase()===x.handle.toLowerCase()&&Date.parse(x.time)>=e.start&&Date.parse(x.time)<endAt(e)&&e.tasks.includes(x.task)).map(x=>x.task))
     return {login:m.login,n:solved.size}
   }).filter(x=>x.n).sort((a,b)=>b.n-a.n)
   return `<section class="panel space">${heading('小组排名',pill('按原站通过题数'))}${own.map((m,i)=>`<div class="bar item"><span>${i+1}　${h(m.login)}</span><b>${m.n} / ${e.tasks.length}</b></div>`).join('')||'<small>暂未同步到比赛时段内的原站通过记录。自编题不计入排名。</small>'}</section>`
@@ -382,7 +390,7 @@ function forumPage(){
 
 function profilePage(){
   const cfg=prefs()
-  $('#view').innerHTML=`<div class="page-head bar"><h1>个人中心</h1>${me?btn('logout','退出登录'):btn('login','成员登录','user','primary')}</div>
+  $('#view').innerHTML=`<div class="page-head bar"><h1>个人中心</h1>${me?btn('logout','退出登录'):pill('本地模式')}</div>
    <div class="tabs profile-tabs">${[['overview','个人主页'],['prefs','个人设置'],['data','备份与更新']].map(([key,title])=>`<button data-a="profile:${key}" class="${key===profileTab?'chosen':''}">${title}</button>`).join('')}</div><div id="tabContent"></div>`
   const el=$('#tabContent')
   if(profileTab==='data'){dataPanel(el);return}
@@ -414,7 +422,7 @@ function profilePage(){
 }
 function portalAction(a,k){
   if(a==='drawer')drawer(true)
-  if(a==='drawer-close')drawer(false)
+  if(a==='drawer-close'){drawer(false);$('[data-a=drawer]')?.focus()}
   if(a==='find')findProblem()
   if(a==='jump'){modal.close();taskReturn=page==='task'?'bank':page;active=k;part='0';go('task')}
   if(a==='taskBack')go(taskReturn)
@@ -458,9 +466,48 @@ function portalAction(a,k){
   if(a==='lockTopic')return sendRequest('Submissions',request('lockTopic',{topic:currentTopic,locked:!records.topics[currentTopic].locked}))
 }
 
+// Only an opaque index enters browser history. The actual views stay in memory for this identity.
+const routeStack=new Map()
+let routeNumber=0
+function rememberRoute(reset=false){
+  if(reset)routeStack.clear()
+  const key=++routeNumber
+  try{
+    history[reset?'replaceState':'pushState']({orbit:key},'')
+    routeStack.set(key,{page,currentList,currentTopic,tabForum,contestId,profileTab,taskReturn,active,part,filter:{...filter},taskFilter,localPage,thread,y:0})
+    if(routeStack.size>160)routeStack.delete(routeStack.keys().next().value)
+  }catch{/* Local viewers can forbid history changes. In-app links still work. */}
+}
+function rememberPosition(next){
+  const prior=routeStack.get(history.state?.orbit)
+  if(!prior||prior.page!==page)return
+  prior.y=window.scrollY
+  if(page==='task')prior.part=part
+  if(page==='user'&&next!=='user')prior.profileTab=profileTab
+  if(page==='forum')prior.tabForum=tabForum
+  if(page==='mail')prior.thread=thread
+  if((page==='bank'||page==='saved')&&next==='task'){
+    prior.filter={...filter};prior.taskFilter=taskFilter;prior.localPage=localPage
+  }
+}
+window.addEventListener('popstate',e=>{
+  if(modal.open)modal.close()
+  const prev=routeStack.get(e.state?.orbit)
+  if(!prev){
+    page='home';thread=currentList=currentTopic=contestId=''
+    matchClear();render();rememberRoute(true);window.scrollTo(0,0);return
+  }
+  ;({page,currentList,currentTopic,tabForum,contestId,profileTab,taskReturn,active,part,taskFilter,localPage,thread}=prev)
+  filter={...prev.filter,hide:filter.hide}
+  render();window.scrollTo(0,prev.y)
+})
+try{history.scrollRestoration='manual'}catch{}
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(prefs().theme==='system')setPrefs()})
+
 setPrefs()
 try{assemble()}catch{bank=[...seeds]}
 render()
+rememberRoute(true)
 if(location.protocol==='https:'&&location.hostname==='orbit-oj.github.io'&&'serviceWorker' in navigator){
   navigator.serviceWorker.register('./sw.js').then(reg=>reg.update()).catch(()=>{})
 }

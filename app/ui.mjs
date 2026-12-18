@@ -68,7 +68,11 @@ function render(){
   if(page==='mail')mailPage()
   if(page==='user')profilePage()
 }
-function go(next){page=next;thread='';localPage=1;window.scrollTo(0,0);render()}
+function go(next){
+  rememberPosition(next)
+  page=next;thread='';localPage=1
+  render();rememberRoute();window.scrollTo(0,0)
+}
 function options(items,selected){return items.map(([id,text])=>`<option value="${h(id)}" ${id===selected?'selected':''}>${h(text)}</option>`).join('')}
 function catalog(){
   const fav=page==='saved'
@@ -121,12 +125,13 @@ function loadSession(v,cred){
   me={...v.me,links:linksFor(v.me,records)}
   if(changed){setPrefs();currentList=contestId=currentTopic='';taskReturn='bank'}
   assemble(v.bank.items);render()
+  if(changed)rememberRoute(true)
 }
 function logout(){
   session++;secret=null;token='';me=null;mail=empty('Mail');records=empty('Submissions');roster={members:[]}
   pending.clear();modal.close();modal.innerHTML='';assemble();active='';part='';thread='';statusLine=''
   currentList=currentTopic=contestId='';tabForum='全部';profileTab='overview';taskReturn='bank'
-  setPrefs();matchClear();go('home')
+  setPrefs();matchClear();page='home';localPage=1;rememberRoute(true);render();window.scrollTo(0,0)
 }
 async function refresh(){
   if(!me)return login()
@@ -158,7 +163,7 @@ async function sendRequest(scope,req){
         if(scope==='Submissions')me.links=linksFor(member(roster,me.id),records)
         statusLine=ok.summary
         if(!modal.open&&!document.body.classList.contains('drawer-open')&&['logs','user','mail','home','contest','forum'].includes(page)
-          &&!$('#letterText')?.value&&!$('#settings')&&!$('#postText')?.value&&!$('#topicSearch')?.value&&!$('#findRecord')?.value)render()
+          &&!$('#letterText')?.value&&!$('#settings')&&!$('#postText')?.value&&!$('#topicSearch')?.value&&!$('#findRecord')?.value&&!$('#recOJ')?.value&&!$('#recResult')?.value&&!$('#recUser')?.value)render()
         if(req.op!=='read')toast(ok.summary)
         return
       }
@@ -211,16 +216,30 @@ function taskPage(){
   const draft=local('draft.'+active,template)
   const fav=local('fav.'+active)
   $('#view').innerHTML=`${timerInTask()}<div class="bar wrap"><button class="link flex" data-a="taskBack">${ico('back')} 返回${h(pages[taskReturn]?.[1]||'题库')}</button><div class="actions">${btn('addList','加入题单','list')}${btn('postTask','讨论','chat')}${icon('fav:'+active,'收藏','star','star '+(fav?'on':''))}${btn('mark',local('done.'+active)?'已完成 · 自记':'标记完成','ok')}</div></div>
+  <div class="mobile editor-jumps space">${btn('toCode','跳到代码编辑器','code','tint wide')}</div>
   <div class="split space"><section class="panel story"><div class="actions">${pill(x.id,'blue')} ${pill(x.level,'green')} ${filter.hide?'':x.tags.map(t=>pill(t)).join('')}</div>
   <h1 class="space">${h(x.title)}</h1><div class="tabs">${['题面','题解'].map((t,i)=>`<button data-a="part:${i}" class="${part===String(i)?'chosen':''}">${t}</button>`).join('')}</div>
   <div id="body"></div></section>
-  <section class="panel stack"><div class="bar"><h3>${ico('code')}　C++17</h3><span class="sub" id="autosave">本机草稿</span></div>
-  <textarea class="code" aria-label="C++17 代码" spellcheck="false" autocorrect="off" autocapitalize="off" id="code">${h(draft)}</textarea>
+  <section class="panel stack editor-panel"><div class="bar"><h3>${ico('code')}　C++17</h3><span class="sub" id="autosave">本机草稿</span><div class="flex">${icon('toStory','返回题面','up','mobile')}${icon('downloadCode','下载 .cpp 文件','dl')}</div></div>
+  <div class="editor"><div class="gutter mono" aria-hidden="true"></div><textarea class="code" wrap="off" aria-label="C++17 代码" spellcheck="false" autocorrect="off" autocapitalize="off" id="code">${h(draft)}</textarea></div>
   <div class="actions">${btn('copy','复制代码')}${x.url?ext(x.url,'原站提交'):''}${btn('archive','归档代码','dl','primary')}</div>
   <div class="note">归档后代码对登录且获邀的小组成员可见，普通成员无法修改。归档不会触发评测。${x.oj==='orbit'?'本题用于离线练习。':'请在原站完成提交。'}</div></section></div>`
   const area=$('#code')
   area.style.fontSize=prefs().font+'px';area.style.tabSize=prefs().indent
-  area.oninput=()=>{save('recent',active);$('#autosave').textContent=save('draft.'+active,area.value)?'草稿已保存':'未能保存'}
+  const gutter=$('.gutter')
+  gutter.style.fontSize=area.style.fontSize
+  let lines=0
+  function lineNumbers(){
+    const n=area.value.split('\n').length
+    if(n!==lines){
+      gutter.textContent=Array.from({length:Math.min(n,100000)},(_,i)=>i+1).join('\n')
+      lines=n
+    }
+    gutter.scrollTop=area.scrollTop
+  }
+  area.onscroll=()=>gutter.scrollTop=area.scrollTop
+  lineNumbers()
+  area.oninput=()=>{lineNumbers();save('recent',active);$('#autosave').textContent=save('draft.'+active,area.value)?'草稿已保存':'未能保存'}
   area.onkeydown=e=>{if(e.key==='Tab'){e.preventDefault();area.setRangeText(' '.repeat(prefs().indent),area.selectionStart,area.selectionEnd,'end');area.oninput()}}
   problemContent(x,part)
 }
@@ -246,17 +265,25 @@ function logPage(){
   $('#view').innerHTML=`<div class="bar wrap"><h1>评测记录</h1><div class="actions">${me&&elevated(me)?btn('import','导入用户记录','plus','primary'):''}${me?btn('refresh','刷新','sync'):''}</div></div>
   <p class="sub space">${me?'代码仅向受邀成员开放。外站成绩与本地归档分开标注。':'登录后可查看组内代码和已同步的原站记录。'}</p>
   ${statusLine||pending.size?'<div class="note space">'+h(statusLine)+' 待确认 '+pending.size+' 项</div>':''}
-  ${entries.length?'<div class="filters space"><input id="findRecord" placeholder="按用户名、题号、语言或判定筛选"></div>':''}
+  ${entries.length?`<div class="filters space recfilter">
+    <label class="search">${ico('search')}<input type="search" aria-label="筛选评测记录" id="findRecord" placeholder="用户名、题号或语言"></label>
+    <select id="recUser" aria-label="记录范围">${options([['','所有成员'],['self','只看自己']],'')}</select>
+    <select id="recOJ" aria-label="评测平台">${options([['','全部平台'],...Object.entries(platName)],'')}</select>
+    <select id="recResult" aria-label="判定结果">${options([['','全部判定'],...[...new Set(entries.map(x=>x.result))].sort().map(v=>[v,v])],'')}</select></div>`:''}
   <section class="table space" id="recordList"></section><div id="more" class="space"></div>`
   function list(){
     const part=($('#findRecord')?.value||'').trim().toLowerCase()
-    const filtered=entries.filter(x=>[x.task,x.language,x.handle,x.result,platName[x.oj]].join(' ').toLowerCase().includes(part))
-    $('#recordList').innerHTML=filtered.slice(0,40*localPage).map(x=>`<div class="item bar wrap"><div class="grow"><div class="actions">${pill(x.result,x.result==='AC'?'green':x.result==='已归档'?'blue':'amber')}<b>${h(x.task)}</b><small>${h(x.handle)}　·　${h(x.language)}</small></div>
+    const oj=$('#recOJ')?.value,result=$('#recResult')?.value,mine=$('#recUser')?.value
+    const filtered=entries.filter(x=>(!mine||ownRecord(x))&&(!oj||oj===x.oj)&&(!result||result===x.result)&&
+      [x.task,x.language,x.handle,x.result,platName[x.oj]].join(' ').toLowerCase().includes(part))
+    $('#recordList').innerHTML=filtered.slice(0,40*localPage).map(x=>`<div class="item bar wrap"><div class="grow"><div class="actions">${pill(x.result,x.result==='AC'?'green':x.result==='已归档'?'blue':'amber')}${itemOf(x.task)?`<button class="link" data-a="task:${h(x.task)}">${h(x.task)}</button>`:`<b>${h(x.task)}</b>`}<small>${h(x.handle)}　·　${h(x.language)}</small></div>
     <div class="sub tiny">${time(x.time)}　·　${platName[x.oj]}　·　${x.correctedBy?'管理修订':x.origin==='file'?'文件导入':x.origin==='query'?'数据源查询':'组内归档'} ${x.score!=null?('· '+h(x.score)+' 分'):''}</div>${x.note?'<p>'+h(x.note)+'</p>':''}</div>
     <div class="actions">${x.source?btn('code:'+x.key,'源码','code'):pill(({hidden:'源码未公开',origin:'仅原站查看',unknown:'源码暂不可查'})[x.visibility])}${x.url?ext(x.url,'原站'):''}${elevated(me)?icon('edit:'+x.key,'修订','edit'):''}</div></div>`).join('')||blank('logs',me?'暂无匹配记录':'登录后查看',me?'可以从题库归档代码，或同步已验证的 OJ 账号。':'这里会显示小组提交记录。',me?btn('nav:bank','回到题库'):btn('login','成员登录','lock','primary'))
-    $('#more').innerHTML=filtered.length>localPage*40?btn('more','更多记录'):''
+    $('#more').innerHTML=filtered.length>localPage*40?btn('loadMore','更多记录'):''
   }
-  list();if($('#findRecord'))$('#findRecord').oninput=list
+  list()
+  for(const field of document.querySelectorAll('.recfilter input,.recfilter select'))field.oninput=()=>{localPage=1;list()}
+  $('#more').onclick=e=>{if(e.target.closest('[data-a=loadMore]')){localPage++;list()}}
 }
 function importDialog(){
   check(elevated(me))
@@ -395,8 +422,15 @@ async function act(action,button){
   if(a==='fav'){save('fav.'+k,!local('fav.'+k));page==='task'?taskPage():catalog()}
   if(a==='mark'){save('done.'+active,!local('done.'+active));taskPage()}
   if(a==='prev'||a==='next'){localPage=Math.max(1,localPage+(a==='next'?1:-1));rows();$('#total').scrollIntoView()}
-  if(a==='more'){localPage++;const q=$('#findRecord')?.value;logPage();if(q&&$('#findRecord')){$('#findRecord').value=q;$('#findRecord').oninput()}}
   if(a==='pack')importPack()
+  if(a==='toCode'||a==='toStory'){
+    $(a==='toCode'?'.editor-panel':'.story').scrollIntoView({block:'start'})
+  }
+  if(a==='downloadCode'){
+    const link=document.createElement('a')
+    link.href=URL.createObjectURL(new Blob([$('#code').value],{type:'text/plain;charset=utf-8'}))
+    link.download=active+'.cpp';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),3000)
+  }
   if(a==='copy'){
     try{await navigator.clipboard.writeText($('#code').value);toast('代码已复制')}
     catch{$('#code').select();toast('代码已选中，请手动复制')}
@@ -462,7 +496,9 @@ async function act(action,button){
     check(me?.role==='owner','仅站长可发起写入自检')
     await sendRequest(k,request('probe',{}));profilePage()
   }
-  if(a==='versions'){await versions();toast(update?'有新版本可用':allReleases.length?'当前已是最新版本':'尚无正式安装包')}
+  if(a==='versions'){
+    try{await versions()}catch(e){if(e.status===404)throw Error('暂时读不到公开版本清单，请确认发布仓库已公开。');throw e}
+    toast(update?'有新版本可用':allReleases.length?'当前已是最新版本':'尚无正式安装包')}
   if(a==='verify'){
     const file=allReleases[Number(tail[0])].files[Number(tail[1])]
     dialog('核对安装包',`<p>${h(file.name)}</p><pre>${h(file.sha256)}</pre><input type="file" name="package" required>`,async d=>{
