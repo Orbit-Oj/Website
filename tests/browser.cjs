@@ -12,7 +12,7 @@ const assert=require('node:assert/strict')
       p.on('pageerror',err=>errors.push(String(err)))
       let role='member'
       await p.route('https://api.github.com/**',route=>{
-        const url=new URL(route.request().url),r=url.pathname.split('/'),repo=r[3],file=r.slice(5).join('/')
+        const url=new URL(route.request().url()),r=url.pathname.split('/'),repo=r[3],file=r.slice(5).join('/')
         const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*','Access-Control-Allow-Methods':'GET, POST, OPTIONS'}
         if(route.request().method()==='OPTIONS')return route.fulfill({status:200,headers})
         let json
