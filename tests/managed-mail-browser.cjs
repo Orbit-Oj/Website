@@ -91,8 +91,10 @@ const {chromium}=require('playwright-core')
      await p.getByRole('button',{name:'‹ 会话',exact:true}).click()
      assert.equal(await side.isVisible(),true)
     }else{
-     assert.equal(await side.isVisible(),true)
-     assert.ok((await side.boundingBox()).x<(await reader.boundingBox()).x)
+     await p.waitForFunction(()=>{
+      const list=document.querySelector('.mail-chat-sidebar'),room=document.querySelector('.mail-chat-room')
+      return list?.offsetWidth>0&&room?.offsetWidth>0&&list.getBoundingClientRect().right<=room.getBoundingClientRect().left
+     })
     }
     const finder=p.getByRole('searchbox',{name:'搜索会话'})
     await finder.fill('no such recipient')
