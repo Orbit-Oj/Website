@@ -61,7 +61,44 @@ async function main(){
     const login=()=>page.locator('[data-a="login"]:visible').first().click()
     const submit=()=>page.locator('dialog button[type=submit]').click()
     const loggedIn=()=>page.locator('dialog').waitFor({state:'hidden'})
-    const readVault=()=>page.evaluate(k=>localStorage.getItem(k),key)
+    const readLegacy=()=>page.evaluate(k=>localStorage.getItem(k),key)
+    const readDevice=()=>page.evaluate(async()=>{
+      const name='orbit-local-device-login'
+      if(!(await indexedDB.databases()).some(db=>db.name===name))return null
+      const db=await new Promise((ok,fail)=>{
+        const req=indexedDB.open(name)
+        req.onsuccess=()=>ok(req.result)
+        req.onerror=()=>fail(req.error)
+      })
+      try{
+        if(!db.objectStoreNames.contains('vault'))return null
+        return await new Promise((ok,fail)=>{
+          const req=db.transaction('vault').objectStore('vault').get('active')
+          req.onerror=()=>fail(req.error)
+          req.onsuccess=()=>{
+            const entry=req.result
+            if(!entry){ok(null);return}
+            const bytes=x=>typeof x==='string'?Uint8Array.from(atob(x),c=>c.charCodeAt(0)):new Uint8Array(x)
+            try{
+              ok({extractable:entry.key.extractable,algorithm:entry.key.algorithm.name,
+                ivLength:bytes(entry.iv).byteLength,cipherLength:bytes(entry.data).byteLength,
+                cipherText:new TextDecoder().decode(bytes(entry.data))})
+            }catch(e){fail(e)}
+          }
+        })
+      }finally{db.close()}
+    })
+    const userLoggedIn=()=>page.locator('.avatar[data-a="nav:user"]:visible').waitFor()
+    const assertDevice=async()=>{
+      const device=await readDevice()
+      assert.ok(device,'remember-device must persist an IndexedDB record')
+      assert.equal(device.extractable,false)
+      assert.equal(device.algorithm,'AES-GCM')
+      assert.equal(device.ivLength,12)
+      assert.ok(device.cipherLength>=Buffer.byteLength(fixtureToken)+16)
+      assert.ok(!device.cipherText.includes(fixtureToken))
+      assert.equal(await readLegacy(),null)
+    }
     const mailPage=()=>page.locator('#side .nav[data-a="nav:mail"]').click()
     const assertMailUnlocked=async()=>{
       await page.locator('[data-a="compose"]:visible').first().waitFor()
@@ -74,32 +111,26 @@ async function main(){
     }
     await page.goto(url)
     assert.equal(await page.evaluate(()=>isSecureContext),true)
-    assert.equal(await readVault(),null)
+    assert.equal(await readDevice(),null)
     await login()
     const remembered=page.locator('input[name=remember]')
-    assert.equal(await remembered.isChecked(),true,'remember device is now the preselected option')
+    assert.equal(await remembered.isChecked(),true,'remember device is preselected')
+    assert.equal(await page.locator('input[name=vaultPass]').count(),0,'new sign-in does not ask for a device passphrase')
     await remembered.uncheck()
     await page.locator('input[name=token]').fill(fixtureToken)
     await submit()
     await loggedIn()
     assert.equal(authenticated.filter(([path])=>path==='/user').length,1)
-    assert.equal(await readVault(),null,'explicitly unchecked remember-device must not persist a credential')
+    assert.equal(await readDevice(),null,'explicitly unchecked remember-device must not persist a credential')
     await logout()
 
     await login()
     await page.locator('input[name=token]').fill(fixtureToken)
     assert.equal(await remembered.isChecked(),true)
-    await page.locator('input[name=vaultPass]').fill(passphrase)
+    assert.equal(await page.locator('input[name=vaultPass]').count(),0)
     await submit()
     await loggedIn()
-    const encrypted=await readVault()
-    assert.ok(encrypted,'opt-in login must persist encrypted state')
-    assert.doesNotMatch(encrypted,/github_pat_|vault regression passphrase/)
-    const stored=JSON.parse(encrypted)
-    assert.equal(stored.v,1)
-    assert.equal(Buffer.from(stored.salt,'base64url').length,16)
-    assert.equal(Buffer.from(stored.iv,'base64url').length,12)
-    assert.equal(Buffer.from(stored.data,'base64url').length,Buffer.byteLength(fixtureToken)+16)
+    await assertDevice()
     await page.evaluate(bundle=>localStorage.setItem('orbit.1.123.mailkey',JSON.stringify(bundle)),mailbox)
     await mailPage()
     await page.locator('[data-a="unlock"]:visible').click()
@@ -108,37 +139,54 @@ async function main(){
     await submit()
     await loggedIn()
     await assertMailUnlocked()
-
-    const afterMail=await readVault()
-    assert.ok(afterMail,'mail setup must preserve the remembered GitHub credential')
+    await assertDevice()
     const snapshot=await page.evaluate(()=>JSON.stringify({local:{...localStorage},session:{...sessionStorage}}))
     assert.ok(!snapshot.includes(fixtureToken)&&!snapshot.includes(passphrase)&&!snapshot.includes(mailPassphrase))
 
     const requestsBeforeReload=authenticated.length
     await page.reload()
+    await userLoggedIn()
+    assert.equal(await page.locator('dialog[open]').count(),0,'restoring GitHub does not show a dialog')
+    assert.ok(authenticated.slice(requestsBeforeReload).some(([path])=>path==='/user'),'restoration re-runs ordinary GitHub validation')
+    await mailPage()
+    await assertMailUnlocked()
+    assert.equal(await page.locator('dialog[open]').count(),0)
+    await logout()
+    assert.equal(await readDevice(),null,'explicit sign-out removes the IndexedDB vault')
+    const afterLogout=authenticated.length
+    await page.reload()
     await page.locator('[data-a="login"]:visible').first().waitFor()
-    assert.equal(await readVault(),afterMail,'reloading must preserve the encrypted vault')
-    assert.equal(authenticated.length,requestsBeforeReload,'reload must not submit the stored token')
+    assert.equal(await readDevice(),null)
+    assert.equal(authenticated.length,afterLogout,'refresh after sign-out cannot authenticate from the removed vault')
+
+    // Migration: reproduce the exact legacy envelope format, independent of production exports.
+    const {webcrypto}=require('node:crypto')
+    const crypto=webcrypto,encoder=new TextEncoder()
+    const legacySalt=crypto.getRandomValues(new Uint8Array(16)),legacyIv=crypto.getRandomValues(new Uint8Array(12))
+    const material=await crypto.subtle.importKey('raw',encoder.encode(passphrase),'PBKDF2',false,['deriveKey'])
+    const legacyKey=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:legacySalt,iterations:600000},material,{name:'AES-GCM',length:256},false,['encrypt'])
+    const legacyCipher=await crypto.subtle.encrypt({name:'AES-GCM',iv:legacyIv,additionalData:encoder.encode('Orbit OJ / device credential / v1'),tagLength:128},legacyKey,encoder.encode(fixtureToken))
+    const encoded=x=>Buffer.from(x).toString('base64')
+    const legacy=JSON.stringify({v:1,salt:encoded(legacySalt),iv:encoded(legacyIv),data:encoded(legacyCipher)})
+    await page.evaluate(({key,legacy})=>localStorage.setItem(key,legacy),{key,legacy})
     await login()
     const requestsBeforeWrongUnlock=requests.length
     await page.locator('input[name=vaultPass]').fill(wrongPassphrase)
     await submit()
     await page.locator('dialog .warn').filter({hasText:/\S/}).waitFor()
-    assert.equal(requests.length,requestsBeforeWrongUnlock,'wrong passphrase must not make any GitHub requests')
-    assert.equal(await readVault(),afterMail,'wrong passphrase must not delete or replace the vault')
-
+    assert.equal(requests.length,requestsBeforeWrongUnlock,'wrong legacy passphrase does not contact GitHub')
+    assert.equal(await readLegacy(),legacy)
+    assert.equal(await readDevice(),null)
     await page.locator('input[name=vaultPass]').fill(passphrase)
     await submit()
     await loggedIn()
-    const newRequests=authenticated.slice(requestsBeforeReload)
-    assert.ok(newRequests.some(([path])=>path==='/user'),'unlock must go through the ordinary GitHub sign-in flow')
+    await assertDevice()
+    await page.reload()
+    await userLoggedIn()
+    assert.equal(await page.locator('input[name=vaultPass]:visible').count(),0)
     assert.ok(authenticated.every(([,value])=>value==='Bearer '+fixtureToken))
-    await mailPage()
-    await assertMailUnlocked()
-    await logout()
-    assert.equal(await readVault(),null,'explicit sign-out must remove the remembered device')
     assert.deepEqual(unexpected,[])
-    console.log('Encrypted GitHub and mailbox remember-device browser regression passed.')
+    console.log('Automatic GitHub and mailbox restore, logout, and legacy migration browser regression passed.')
   }finally{
     await browser?.close()
     await new Promise(ok=>server.close(ok))

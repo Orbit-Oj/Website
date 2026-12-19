@@ -247,70 +247,95 @@ async function resumeRememberedMailbox(){
 function savedDeviceCredential(){
   try{return localStorage.getItem(deviceCredentialKey)}catch{return null}
 }
-function forgetDeviceCredential(){
-  const mailRemoved=forgetDeviceMailbox()
-  try{localStorage.removeItem(deviceCredentialKey);return mailRemoved}catch{return false}
+function forgetLegacyCredential(){
+  try{localStorage.removeItem(deviceCredentialKey);return true}catch{return false}
+}
+async function forgetDeviceCredential(){
+  const mailRemoved=forgetDeviceMailbox(),legacyRemoved=forgetLegacyCredential()
+  try{await localAutomaticCredential('delete');return mailRemoved&&legacyRemoved}catch{return false}
+}
+let autoLoginRun=0
+async function restoreAutomaticLogin(){
+  if(!globalThis.crypto?.subtle||!globalThis.indexedDB||!navigator.onLine||me||modal.open)return
+  const serial=++autoLoginRun,currentSession=session
+  const active=()=>serial===autoLoginRun&&currentSession===session&&!modal.open
+  let stored
+  try{
+    stored=await localAutomaticCredential()
+    if(!stored||!active())return
+    const credential=await readAutomaticCredential(stored)
+    if(!active())return
+    const view=await signIn(credential)
+    if(!active()||!await loadSession(view,credential,active))return
+    deviceRememberKey=stored.key
+    await resumeRememberedMailbox()
+    if(active()&&me)startSync()
+  }catch(e){
+    if(!active()||!stored)return
+    if(e.status===401){
+      await forgetDeviceCredential()
+      if(active())toast('已保存的 GitHub Token 已失效，请重新登录')
+    }else if(active())toast('暂时无法自动登录，可稍后重试或手动登录')
+  }
 }
 function login(useToken=false){
+  autoLoginRun++
   const saved=savedDeviceCredential()
+  let form
   const pendingForm=()=>modal.open&&modal.contains(form)
   const finish=async(cred,onSuccess)=>{
     if(!pendingForm())return
     const view=await signIn(cred)
-    if(!pendingForm()||!await loadSession(view,cred))return
+    if(!pendingForm()||!await loadSession(view,cred,pendingForm))return
     const s=session, note=await onSuccess?.()
     if(s!==session||!me)return
     toast('已连接小组 · '+me.login+(note?' · '+note:''))
     startSync()
   }
-  let form
   if(saved&&!useToken){
-    dialog('解锁 Orbit OJ',`<p>本浏览器有一份加密保存的 GitHub Token。输入你为本站设置的解锁口令，不是 GitHub 密码。</p>
-      <label>本机解锁口令<input type="password" name="vaultPass" autocomplete="current-password" maxlength="256" required></label>
+    dialog('迁移旧版登录',`<p>旧版 Token 已用原口令加密。输入一次旧口令即可迁移，之后刷新会自动登录；也可改用 GitHub Token。</p>
+      <label>旧版解锁口令<input type="password" name="vaultPass" autocomplete="current-password" maxlength="256" required></label>
       <div class="actions">${btn('loginToken','改用 GitHub Token')}${btn('forgetDeviceCredential','忘记此设备')}</div>`,
     async data=>{
       const {credential,key}=await openDeviceCredential(saved,data.get('vaultPass'))
-      if(savedDeviceCredential()!==saved)throw new Error('这份登录凭证已被更新或删除，请重新打开登录。')
+      if(savedDeviceCredential()!==saved)throw new Error('旧凭证已被更新或删除，请重新打开登录。')
+      const record=await makeAutomaticCredential(credential,key)
       await finish(credential,async()=>{
-        if(savedDeviceCredential()!==saved)return '本机凭证已更改'
+        try{await localAutomaticCredential('write',record)}catch{return '浏览器无法保存，仅本次登录'}
+        forgetLegacyCredential()
         deviceRememberKey=key
         await resumeRememberedMailbox()
+        return '已迁移，下次自动登录'
       })
-    },'解锁并登录')
+    },'解锁并迁移')
     form=modal.querySelector('form')
     return
   }
-  const available=!!globalThis.crypto?.subtle
-  dialog('登录 Orbit OJ',`<div class="bar wrap"><span class="sub">还没有 Orbit-OJ 账号？</span>${btn('register','注册新账号','plus','primary')}</div><p>使用本人 GitHub 账号创建的细粒度访问令牌。记住此设备默认开启。不想保存时可取消勾选，只在当前页面使用。</p><div class="note">资源所有者选择 Orbit-Oj，仅选择 Users、Database 和 Submissions。如已获信箱库访问授权，再选择 Mail。授权 Contents 只读、Issues 读写。只在可信版本中输入，不要把令牌发给别人。</div><div class="actions">${ext(personalTokenUrl,'GitHub 创建个人令牌')}${ext(registrationStatus,'检查注册状态')}${saved?btn('loginUnlock','返回解锁'):''}</div><label>本次会话的 GitHub Token<input type="password" name="token" autocomplete="off" placeholder="github_pat_…" required></label>
-  ${available?`<label class="flex"><input type="checkbox" name="remember" checked>记住此设备（加密保存）</label><fieldset class="device-vault-fields"><label>设置本机解锁口令<input type="password" name="vaultPass" autocomplete="new-password" minlength="12" maxlength="256" required></label><small>至少 12 个字符，请使用独立口令。下次刷新仍需解锁；不要在公共设备启用。</small></fieldset>`:''}`,
+  const available=!!globalThis.crypto?.subtle&&!!globalThis.indexedDB
+  dialog('登录 Orbit OJ',`<div class="bar wrap"><span class="sub">还没有 Orbit-OJ 账号？</span>${btn('register','注册新账号','plus','primary')}</div><p>使用本人 GitHub 账号创建的细粒度访问令牌。</p><div class="note">资源所有者选择 Orbit-Oj，仅选择 Users、Database 和 Submissions。如已获信箱库访问授权，再选择 Mail。授权 Contents 只读、Issues 读写。只在可信版本中输入，不要把令牌发给别人。</div><div class="actions">${ext(personalTokenUrl,'GitHub 创建个人令牌')}${ext(registrationStatus,'检查注册状态')}${saved?btn('loginUnlock','返回旧版迁移'):''}</div><label>本次会话的 GitHub Token<input type="password" name="token" autocomplete="off" placeholder="github_pat_…" required></label>
+    ${available?'<label class="flex"><input type="checkbox" name="remember" checked>记住此设备，刷新后自动登录</label><small>凭证和解密密钥都留在这个浏览器。本机无需口令，请不要在公共设备勾选。</small>':''}`,
   async data=>{
     const temp=data.get('token').trim()
     check(isOrbitCredential(temp),'请使用仅授权指定仓库的细粒度令牌')
     const remember=data.has('remember')
-    let envelope
-    if(remember)envelope=await prepareDeviceCredential(temp,data.get('vaultPass'))
-    await finish(temp,()=>{
+    await finish(temp,async()=>{
       deviceRememberKey=null
-      if(!remember)return saved&&!forgetDeviceCredential()?'未能删除旧的本机凭证':''
+      if(!remember)return await forgetDeviceCredential()?'':'未能清除旧的本机凭证'
       try{
+        const record=await makeAutomaticCredential(temp)
+        await localAutomaticCredential('write',record)
+        forgetLegacyCredential()
         forgetDeviceMailbox()
-        localStorage.setItem(deviceCredentialKey,envelope.envelope)
-        deviceRememberKey=envelope.key
-        return '已加密保存'
+        deviceRememberKey=record.key
+        return '已记住此设备'
       }catch{return '浏览器无法保存，仅本次登录'}
     })
   },'验证成员身份')
   form=modal.querySelector('form')
-  const remember=form.querySelector('input[name=remember]')
-  if(remember)remember.onchange=()=>{
-    const fields=form.querySelector('fieldset')
-    fields.hidden=fields.disabled=!remember.checked
-    if(!remember.checked)fields.querySelector('input').value=''
-  }
 }
 function confirmForgetDeviceCredential(){
   dialog('忘记此设备',`<p>删除此浏览器加密保存的登录凭证和信箱解锁缓存。不会撤销 GitHub Token，也不会清除信箱加密备份、草稿或收藏。</p>`,
-    ()=>{check(forgetDeviceCredential(),'无法删除本机凭证，请清除该站点的浏览器数据');login(true);return false},'删除本机凭证')
+    async()=>{check(await forgetDeviceCredential(),'无法删除本机凭证，请清除该站点的浏览器数据');login(true);return false},'删除本机凭证')
 }
 function roleRequest(target){
   check(me?.role==='owner','仅服主可管理管理员')
@@ -321,11 +346,11 @@ function roleRequest(target){
   dialog('确认成员权限',`<p>将 ${h(selected.login)} 的站内角色调整为 ${h(roleName[next])}。</p><p class="note">在 GitHub 提交预填的角色变更申请，系统只接受服主 ID 的申请。申请是公开的，不包含密码或令牌。管理员不会获得 GitHub 写仓库或组织所有者权限。</p><div class="actions">${ext(url,'提交角色变更')}</div><small>回执显示同步成功后，刷新成员数据。</small>`)
 }
 
-async function loadSession(v,cred){
+async function loadSession(v,cred,stillValid=()=>modal.open){
   const changed=me?.id!==v.me.id
   const before=session
   const saved=changed?await packHeaders(v.me.id):localHeaders
-  if(before!==session||changed&&!modal.open)return
+  if(before!==session||changed&&!stillValid())return
   localHeaders=saved
   token=cred;roster=v.roster;mail=v.mail;records=v.records;mailAccess=v.mailAccess
   me={...v.me,links:linksFor(v.me,records)}
@@ -336,7 +361,7 @@ async function loadSession(v,cred){
   return true
 }
 function logout(){
-  session++;secret=null;deviceRememberKey=null;token='';me=null;mailAccess=false;mail=empty('Mail');records=empty('Submissions');roster={members:[]}
+  session++;autoLoginRun++;secret=null;deviceRememberKey=null;token='';me=null;mailAccess=false;mail=empty('Mail');records=empty('Submissions');roster={members:[]}
   pending.clear();modal.close();modal.innerHTML='';sharedCatalog=null;localHeaders=[];assemble();restorePacks();active='';part='';thread='';statusLine=''
   currentList=currentTopic=contestId='';tabForum='全部';profileTab='overview';taskReturn='bank'
   setPrefs();matchClear();page='home';localPage=1;rememberRoute(true);render();window.scrollTo(0,0)
@@ -511,7 +536,7 @@ function mailboxSetup(){
     <div class="note">只上传公钥与加密正文。参与人、时间和已读进度等元数据对可读私信库的成员可见。</div>
     <label>本机信箱口令（请勿使用 GitHub 密码）<input type="password" minlength="12" required autocomplete="off" name="pass" placeholder="至少 12 个字符"></label>
     ${pub||copy?'<label>导入本人的加密备份<input name="backup" type="file" accept=".json" '+(copy?'':'required')+'></label>':''}
-    ${deviceRememberKey?'<label class="flex"><input type="checkbox" name="rememberMail" checked>在此设备加密记住信箱</label><small>下一次使用 Orbit OJ 的本机解锁口令登录后，信箱也会打开。不保存信箱口令。</small>':'<small>如需记住信箱，请先用「记住此设备」登录 Orbit OJ。</small>'}`,
+    ${deviceRememberKey?'<label class="flex"><input type="checkbox" name="rememberMail" checked>在此设备加密记住信箱</label><small>下次自动登录后，信箱也会打开。不保存信箱口令。</small>':'<small>如需记住信箱，请先用「记住此设备」登录 Orbit OJ。</small>'}`,
     async d=>{
       const who=me.id,s=session,pw=d.get('pass'),f=d.get('backup'),activeDeviceKey=deviceRememberKey
       let bundle=copy
@@ -630,7 +655,7 @@ async function act(action,button){
   if(a==='forgetDeviceCredential')confirmForgetDeviceCredential()
   if(a==='register')register()
   if(a==='roleRequest')roleRequest(k)
-  if(a==='logout'){const forgotten=forgetDeviceCredential();logout();if(!forgotten)toast('未能删除本机凭证，请清除该站点的浏览器数据')}
+  if(a==='logout'){autoLoginRun++;const forgotten=await forgetDeviceCredential();logout();if(!forgotten)toast('未能删除本机凭证，请清除该站点的浏览器数据')}
   if(a==='refresh')await refresh()
   if(a==='hide'){filter.hide=!filter.hide;catalog()}
   if(a==='clear'){matchClear();catalog()}

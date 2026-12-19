@@ -547,3 +547,5 @@ if(location.protocol==='https:'&&location.hostname==='orbit-oj.github.io'&&'serv
 if(navigator.onLine)versions().catch(()=>{})
 
 
+
+restoreAutomaticLogin()

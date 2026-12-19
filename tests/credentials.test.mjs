@@ -48,3 +48,17 @@ test('mailbox device cache restores a non-exportable key only under the matching
   const replacement=await prepareDeviceCredential(token,pass)
   await assert.rejects(restoreMailboxOnDevice(remembered.envelope,'123',bundle.pub,replacement.key))
 })
+
+test('automatic credential uses a non-exportable key and detects altered ciphertext',async()=>{
+  const {makeAutomaticCredential,readAutomaticCredential,openDeviceCredential}=await import('../lib/credentials.mjs')
+  const record=await makeAutomaticCredential(token)
+  assert.equal(record.key.extractable,false)
+  assert.equal(await readAutomaticCredential(structuredClone(record)),token)
+  const altered=structuredClone(record)
+  new Uint8Array(altered.data)[0]^=1
+  await assert.rejects(readAutomaticCredential(altered))
+  const old=await openDeviceCredential(await sealDeviceCredential(token,pass),pass)
+  const migrated=await makeAutomaticCredential(old.credential,old.key)
+  assert.equal(await readAutomaticCredential(migrated),token)
+  assert.equal(migrated.key,old.key)
+})
