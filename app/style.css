@@ -47,3 +47,9 @@ input[type=radio]{accent-color:var(--blue)}
   .problem-chip{padding:2px 5px}
   .problem-tags{gap:3px 4px;margin-top:5px}
 }
+
+/* Luogu ProblemDifficulty colors: public config and columba frontend palette. */
+.chip-lg-gray,.chip-lg-red,.chip-lg-orange,.chip-lg-yellow,.chip-lg-green,.chip-lg-cyan,.chip-lg-blue{--chip-fg:#151515}
+.chip-lg-gray{--chip-bg:#bfbfbf}.chip-lg-red{--chip-bg:#fe4c61}.chip-lg-orange{--chip-bg:#f39c11}.chip-lg-yellow{--chip-bg:#ffc116}
+.chip-lg-green{--chip-bg:#52c41a}.chip-lg-cyan{--chip-bg:#13c2c2}.chip-lg-blue{--chip-bg:#3498db}.chip-lg-purple{--chip-bg:#9d3dcf}.chip-lg-black{--chip-bg:#0e1d69}
+[data-theme=dark] .chip-lg-black{box-shadow:inset 0 0 0 1px #6574c0}

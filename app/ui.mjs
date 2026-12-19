@@ -93,6 +93,7 @@ function problemDifficultyTone(x){
     return n<1200?'green':n<1600?'teal':n<1900?'blue':n<2100?'purple':n<2400?'orange':'red'
   }
   if(x.oj==='at'&&/^[A-H]$/i.test(level))return 'slate'
+  if(x.oj==='lg'||x.oj==='orbit')return luoguDifficultyTone(level)
   return ({'入门':'red','普及-':'orange','普及':'gold','普及+/提高-':'green','提高':'teal','提高+/省选-':'blue','省选/NOI-':'purple','NOI/NOI+/CTS':'wine'})[level]||'slate'
 }
 const problemYearLabel=t=>/^(?:19|20)\d{2}年?$/.test(t)

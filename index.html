@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#172449">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-8nVMQuj0ngWrCvDAK32415bvZWsvIeKIvJ6HOT+FK5c='; style-src 'unsafe-inline'; img-src data:; connect-src https://api.github.com https://cdn.luogu.com.cn 'self'; worker-src 'self'; manifest-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-27BFhkv77/XY+w2CQJ6G4HTuMeuCX0sIbe3UhuyhcC0='; style-src 'unsafe-inline'; img-src data:; connect-src https://api.github.com https://cdn.luogu.com.cn 'self'; worker-src 'self'; manifest-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none'">
 <title>Orbit OJ · 算法训练</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Ccircle cx='20' cy='20' r='17' fill='%235062ff'/%3E%3Cellipse cx='20' cy='20' rx='19' ry='7' transform='rotate(-25 20 20)' stroke='white' stroke-width='2' fill='none'/%3E%3C/svg%3E">
 <style>*{box-sizing:border-box} :root{font:14px/1.6 Inter,"Segoe UI","PingFang SC","Microsoft Yahei",system-ui,sans-serif;color:#142340;background:#f6f8fc;--blue:#354fe1;--line:#e4e9f1;--sub:#687994;--mint:#11a888}body,h1,h2,h3,p{margin:0}body:has(dialog[open]){overflow:hidden}button,input,textarea,select{font:inherit;color:inherit}button,a,input,select{touch-action:manipulation}button,a{cursor:pointer;transition:background .15s,color .15s}button{border:none;background:none;padding:0}a{text-decoration:none;color:var(--blue)}[hidden]{display:none!important}svg{vertical-align:middle;flex-shrink:0}a:focus-visible,button:focus-visible{outline:3px solid #97a6ff;outline-offset:3px;border-radius:6px}button:disabled{opacity:.55;cursor:progress}h1{font-size:25px;line-height:1.35;letter-spacing:-.7px}h2{font-size:19px;line-height:1.45}h3{font-size:15px}p{line-height:1.85}small,.sub{color:var(--sub);font-size:13px}.tiny{font-size:12px}.mono,code,pre,textarea.code{font-family:ui-monospace,Consolas,monospace}pre{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.8;background:#f3f6fb;padding:14px;border-radius:10px;font-size:13px}summary{cursor:pointer}details{margin:12px 0}.flex,.bar,.actions,.btn,.nav,.brand,.icon,.pill{display:flex;align-items:center;gap:10px}.bar{justify-content:space-between}.actions{flex-wrap:wrap;gap:8px}.wrap{flex-wrap:wrap}.grow{flex:1;min-width:0}.stack{display:grid;gap:16px;align-content:start;min-width:0}.space{margin-top:16px}.panel{background:#fff;border:1px solid var(--line);border-radius:16px;padding:22px;min-width:0}.btn{display:inline-flex;justify-content:center;min-height:39px;background:white;border-radius:9px;border:1px solid #dfe4ed;padding:8px 14px;gap:7px;line-height:1.5;white-space:nowrap;font-weight:550;font-size:13px;color:#304062}.btn:hover,.icon:hover{background:#edf1fe;color:var(--blue)}.primary{background:var(--blue);color:white;border-color:transparent}.primary:hover{color:white;background:#243dc5}.icon{width:34px;height:34px;border-radius:8px;justify-content:center;color:#8391a9}.selected{color:var(--blue);background:#eff2ff}.star.on{color:#ea9a0a}.star.on svg{fill:#ffd677}.link{color:var(--blue);font-weight:550}.pill{display:inline-flex;font-weight:550;border-radius:6px;padding:3px 9px;font-size:12px;line-height:1.5;background:#f0f3f9;color:#586b8c;gap:5px}.green{color:#087b62;background:#e2f7f1}.blue{color:#3f54cc;background:#edf0ff}.amber{color:#a96007;background:#fff2d6}.badge{background:var(--blue);color:white;min-width:18px;border-radius:99px;font-size:11px;padding:0 6px;text-align:center}.iconlabel{color:var(--sub);font-size:12px;letter-spacing:.6px}
@@ -57,6 +57,12 @@ input[type=radio]{accent-color:var(--blue)}
   .problem-chip{padding:2px 5px}
   .problem-tags{gap:3px 4px;margin-top:5px}
 }
+
+/* Luogu ProblemDifficulty colors: public config and columba frontend palette. */
+.chip-lg-gray,.chip-lg-red,.chip-lg-orange,.chip-lg-yellow,.chip-lg-green,.chip-lg-cyan,.chip-lg-blue{--chip-fg:#151515}
+.chip-lg-gray{--chip-bg:#bfbfbf}.chip-lg-red{--chip-bg:#fe4c61}.chip-lg-orange{--chip-bg:#f39c11}.chip-lg-yellow{--chip-bg:#ffc116}
+.chip-lg-green{--chip-bg:#52c41a}.chip-lg-cyan{--chip-bg:#13c2c2}.chip-lg-blue{--chip-bg:#3498db}.chip-lg-purple{--chip-bg:#9d3dcf}.chip-lg-black{--chip-bg:#0e1d69}
+[data-theme=dark] .chip-lg-black{box-shadow:inset 0 0 0 1px #6574c0}
 
 /* Main navigation and workspace */
 :root{--surface:#fff;--ink:#17243d;--rail:#272b32;--active:#eceef1;--soft:#f5f7fb;--hover:#eff3ff;--edge:clamp(22px,3.3vw,54px);--gap:20px;--sub:#62728a;--blue:#3659df;--line:#e3e8f1;background:#f5f7fb;color:var(--ink)}
@@ -799,6 +805,12 @@ function stableUpdate(data,current){
 
 
 const lgLevels=['暂无评定','入门','普及-','普及','普及+/提高-','提高','提高+/省选-','省选/NOI-','NOI/NOI+/CTS']
+// Luogu public ProblemDifficulty UI colors, in official exported tier order.
+const luoguTierTones=['lg-gray','lg-red','lg-orange','lg-yellow','lg-green','lg-cyan','lg-blue','lg-purple','lg-black']
+function luoguDifficultyTone(level){
+  const key=String(level??'').normalize('NFKC').replace(/[−–]/g,'-').trim()
+  return luoguTierTones[lgLevels.indexOf(key)]||luoguTierTones[0]
+}
 const fold=s=>String(s).normalize('NFKC').toLowerCase().trim()
 const compact=s=>fold(s).replace(/[\s_.#:/\\-]+/g,'')
 function problemKey(value){
@@ -1152,6 +1164,7 @@ function problemDifficultyTone(x){
     return n<1200?'green':n<1600?'teal':n<1900?'blue':n<2100?'purple':n<2400?'orange':'red'
   }
   if(x.oj==='at'&&/^[A-H]$/i.test(level))return 'slate'
+  if(x.oj==='lg'||x.oj==='orbit')return luoguDifficultyTone(level)
   return ({'入门':'red','普及-':'orange','普及':'gold','普及+/提高-':'green','提高':'teal','提高+/省选-':'blue','省选/NOI-':'purple','NOI/NOI+/CTS':'wine'})[level]||'slate'
 }
 const problemYearLabel=t=>/^(?:19|20)\d{2}年?$/.test(t)
