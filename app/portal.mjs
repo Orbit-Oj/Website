@@ -89,7 +89,7 @@ function routeShell(){
    <button class="global desktop" data-a="find">${ico('search',16)} 搜索题目 <kbd>Ctrl K</kbd></button>
    ${icon('find','搜索题目','search','mobile')}
    ${update?icon('nav:user','有新版本','dl'):''}
-   ${me?icon('refresh','同步数据','sync')+`<button class="topmail" data-a="nav:mail" aria-label="信箱">${ico('mail',20)}${unread?'<b>'+unread+'</b>':''}</button><button class="avatar" data-a="nav:user">${h(nameMe()[0])}</button>`:btn('login','成员登录','user','primary')}
+   ${me?icon('refresh','同步数据','sync')+`<button class="topmail" data-a="nav:mail" aria-label="信箱">${ico('mail',20)}${unread?'<b>'+unread+'</b>':''}</button><button class="avatar" data-a="nav:user">${h(nameMe()[0])}</button>`:btn('login','登录 / 注册','user','primary')}
    </div></div></header>
    <div class="inside"><div id="view"></div></div>
   </div>`
@@ -150,7 +150,7 @@ function bindingBox(oj){
   const id=uuid()
   dialog('绑定 '+bindingName(oj),`<label>${h(bindingHandle(oj))}<input name="handle" required maxlength="32" autocomplete="off" placeholder="${oj==='cf'?'Handle':oj==='at'?'Username':oj==='ybt'?'Uid123456':'UID'}"></label>
    ${oj==='ybt'?'':'<div class="note">校验串　<b class="mono">ORBIT-'+id.slice(0,8)+'</b></div>'}
-   <p class="sub">${oj==='ybt'?'请输入原站资料页显示的 UID，可以带或不带 Uid 前缀；请管理员当面核对本人账号。无需密码。':'请管理员核对本人身份，可在原站公开资料中临时填写校验串。'}申请通过后，账号及组内记录会对受邀成员可见。${oj==='lg'?'洛谷采用文件导入。':oj==='ybt'?'一本通不自动同步。':'登录后可同步历史。'}</p>`,
+   <p class="sub">${oj==='ybt'?'请输入原站资料页显示的 UID，可以带或不带 Uid 前缀；请管理员当面核对本人账号。无需密码。':'请管理员核对本人身份，可在原站公开资料中临时填写校验串。'}申请通过后，账号及组内记录会对已注册成员可见。${oj==='lg'?'洛谷采用文件导入。':oj==='ybt'?'一本通不自动同步。':'登录后可同步历史。'}</p>`,
    async d=>{const handle=validHandle(oj,d.get('handle').trim());check(!/^\.+$/.test(handle));await sendRequest('Submissions',request('bind',{oj,handle},id))},'提交绑定申请')
 }
 function reviews(){
@@ -404,22 +404,27 @@ function forumPage(){
   field.oninput=()=>{
     const q=field.value.trim().toLowerCase()
     $('#threadList').innerHTML=visibleTopics().filter(x=>(tabForum==='全部'||x.section===tabForum)&&[x.title,x.problem,label(x.by)].join(' ').toLowerCase().includes(q)).map(topicLine).join('')||
-      blank('chat',me?'暂无相关讨论':'登录后查看小组讨论',me?'可以从题目页直接发起讨论。':'讨论内容仅向获邀成员开放。',me?btn('post','发起话题'):btn('login','成员登录','lock'))
+      blank('chat',me?'暂无相关讨论':'登录后查看小组讨论',me?'可以从题目页直接发起讨论。':'讨论内容向已注册成员开放。',me?btn('post','发起话题'):btn('login','成员登录','lock'))
   }
   field.oninput()
 }
 
 function profilePage(){
   const cfg=prefs()
-  $('#view').innerHTML=`<div class="page-head bar"><h1>个人中心</h1>${me?btn('logout','退出登录'):pill('本地模式')}</div>
-   <div class="tabs profile-tabs">${[['overview','个人主页'],['prefs','个人设置'],['data','备份与更新']].map(([key,title])=>`<button data-a="profile:${key}" class="${key===profileTab?'chosen':''}">${title}</button>`).join('')}</div><div id="tabContent"></div>`
+  $('#view').innerHTML=`<div class="page-head bar"><h1>个人中心</h1>${me?btn('logout','退出登录'):btn('register','注册账号','plus','primary')}</div>
+   <div class="tabs profile-tabs">${[['overview','个人主页'],['prefs','个人设置'],['data','备份与更新'],...(me?.role==='owner'?[['members','成员管理']]:[])].map(([key,title])=>`<button data-a="profile:${key}" class="${key===profileTab?'chosen':''}">${title}</button>`).join('')}</div><div id="tabContent"></div>`
   const el=$('#tabContent')
   if(profileTab==='data'){dataPanel(el);return}
+  if(profileTab==='members'){
+    if(me?.role!=='owner'){profileTab='overview';profilePage();return}
+    el.innerHTML=`<section class="panel stack"><div class="bar wrap"><h2>成员管理</h2>${btn('refresh','刷新成员','sync')}</div><p class="sub">新注册用户默认为普通成员。只有服主能任免站内管理员。</p>${roster.members.map(m=>`<div class="bar wrap item"><span class="wrapany"><b>${h(m.login)}</b> ${pill(roleName[m.role])}</span>${m.role==='owner'?pill('不可修改'):btn('roleRequest:'+m.id,m.role==='admin'?'撤销管理员':'设为管理员','edit')}</div>`).join('')}</section>`
+    return
+  }
   if(profileTab==='overview'){
     const drafts=bank.filter(x=>progressKeys.has('draft.'+x.id))
     el.innerHTML=`<div class="dash"><div class="stack"><section class="panel"><div class="flex">
       <span class="avatar big-avatar">${h(nameMe()[0])}</span><div class="grow"><h2 class="wrapany">${h(nameMe())}</h2><small>${me?'@'+h(me.login)+' · '+roleName[me.role]:'仅保存在当前浏览器'}</small></div>
-      ${icon('profile:prefs','个人设置','sliders')}</div><div class="actions space">${btn('nav:saved','我的收藏','star')}${btn('nav:mail','站内信','mail')}${btn('homebind','管理 OJ 绑定','link')}</div></section>
+      ${icon('profile:prefs','个人设置','sliders')}</div><div class="actions space">${btn('nav:saved','我的收藏','star')}${btn('nav:mail','站内信','mail')}${btn('homebind','管理 OJ 绑定','link')}${!me?btn('login','登录账号','user','primary'):''}</div></section>
       <section class="panel">${heading('代码草稿',pill(drafts.length+' 份'))}${drafts.map((x,i)=>taskLine(x.id,i)).join('')||'<small>在题目页写下的代码将自动保存在本机。</small>'}</section></div>
       <section class="panel">${heading('我的进度')}${profileNumbers()}<div class="space">${scheme.slice(0,7).map(([name,_,color],i)=>{
         const list=bank.filter(x=>inSection(x,i)),done=list.filter(x=>finished(x.id)).length
