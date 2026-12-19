@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#172449">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-3uRf3DoJKD/Lw7cGQlAjwTUj46UH/XC24LglykMzCMI='; style-src 'unsafe-inline'; img-src data: https://avatars.githubusercontent.com/u/ https://cdn.luogu.com.cn https://img.atcoder.jp https://atcoder.jp https://codeforces.com https://espresso.codeforces.com https://assets.codeforces.com https://ybt.ssoier.cn; connect-src https://api.github.com https://cdn.luogu.com.cn 'self'; worker-src 'self'; manifest-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Z0jmRl5W6LzOoC3YYrF+80e/maYNtvq5ccTUhXTgCvw='; style-src 'unsafe-inline'; img-src data: https://avatars.githubusercontent.com/u/ https://cdn.luogu.com.cn https://img.atcoder.jp https://atcoder.jp https://codeforces.com https://espresso.codeforces.com https://assets.codeforces.com https://ybt.ssoier.cn; connect-src https://api.github.com https://cdn.luogu.com.cn 'self'; worker-src 'self'; manifest-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none'">
 <title>Orbit OJ · 算法训练</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Ccircle cx='20' cy='20' r='17' fill='%235062ff'/%3E%3Cellipse cx='20' cy='20' rx='19' ry='7' transform='rotate(-25 20 20)' stroke='white' stroke-width='2' fill='none'/%3E%3C/svg%3E">
 <style>*{box-sizing:border-box} :root{font:14px/1.6 Inter,"Segoe UI","PingFang SC","Microsoft Yahei",system-ui,sans-serif;color:#142340;background:#f6f8fc;--blue:#354fe1;--line:#e4e9f1;--sub:#687994;--mint:#11a888}body,h1,h2,h3,p{margin:0}body:has(dialog[open]){overflow:hidden}button,input,textarea,select{font:inherit;color:inherit}button,a,input,select{touch-action:manipulation}button,a{cursor:pointer;transition:background .15s,color .15s}button{border:none;background:none;padding:0}a{text-decoration:none;color:var(--blue)}[hidden]{display:none!important}svg{vertical-align:middle;flex-shrink:0}a:focus-visible,button:focus-visible{outline:3px solid #97a6ff;outline-offset:3px;border-radius:6px}button:disabled{opacity:.55;cursor:progress}h1{font-size:25px;line-height:1.35;letter-spacing:-.7px}h2{font-size:19px;line-height:1.45}h3{font-size:15px}p{line-height:1.85}small,.sub{color:var(--sub);font-size:13px}.tiny{font-size:12px}.mono,code,pre,textarea.code{font-family:ui-monospace,Consolas,monospace}pre{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.8;background:#f3f6fb;padding:14px;border-radius:10px;font-size:13px}summary{cursor:pointer}details{margin:12px 0}.flex,.bar,.actions,.btn,.nav,.brand,.icon,.pill{display:flex;align-items:center;gap:10px}.bar{justify-content:space-between}.actions{flex-wrap:wrap;gap:8px}.wrap{flex-wrap:wrap}.grow{flex:1;min-width:0}.stack{display:grid;gap:16px;align-content:start;min-width:0}.space{margin-top:16px}.panel{background:#fff;border:1px solid var(--line);border-radius:16px;padding:22px;min-width:0}.btn{display:inline-flex;justify-content:center;min-height:39px;background:white;border-radius:9px;border:1px solid #dfe4ed;padding:8px 14px;gap:7px;line-height:1.5;white-space:nowrap;font-weight:550;font-size:13px;color:#304062}.btn:hover,.icon:hover{background:#edf1fe;color:var(--blue)}.primary{background:var(--blue);color:white;border-color:transparent}.primary:hover{color:white;background:#243dc5}.icon{width:34px;height:34px;border-radius:8px;justify-content:center;color:#8391a9}.selected{color:var(--blue);background:#eff2ff}.star.on{color:#ea9a0a}.star.on svg{fill:#ffd677}.link{color:var(--blue);font-weight:550}.pill{display:inline-flex;font-weight:550;border-radius:6px;padding:3px 9px;font-size:12px;line-height:1.5;background:#f0f3f9;color:#586b8c;gap:5px}.green{color:#087b62;background:#e2f7f1}.blue{color:#3f54cc;background:#edf0ff}.amber{color:#a96007;background:#fff2d6}.badge{background:var(--blue);color:white;min-width:18px;border-radius:99px;font-size:11px;padding:0 6px;text-align:center}.iconlabel{color:var(--sub);font-size:12px;letter-spacing:.6px}
@@ -1629,7 +1629,7 @@ function createOrbitV2Reader({enabled=false,pageUrl,fetchImpl=globalThis.fetch}=
       throw e
     }
     const match=info?.login===me.login&&info.role===me.role
-    return {submissionsWrite:match&&info.submissionsWrite===true,...(match&&info.mailPreview===true?{mailPreview:true}:{}),...(match&&info.luoguPracticeImport===true?{luoguPracticeImport:true}:{}),...(match&&info.cfPracticeImport===true?{cfPracticeImport:true}:{}),...(match&&info.atResults===true?{atResults:true}:{}),...(match&&me.role==='owner'&&info.enrollmentAdmin===true?{enrollmentAdmin:true}:{})}
+    return {submissionsWrite:match&&info.submissionsWrite===true,...(match&&info.mailPreview===true?{mailPreview:true}:{}),...(match&&info.luoguPracticeImport===true?{luoguPracticeImport:true}:{}),...(match&&info.cfPracticeImport===true?{cfPracticeImport:true}:{}),...(match&&info.atResults===true?{atResults:true}:{}),...(match&&info.bindingProof===true?{bindingProof:true}:{}),...(match&&me.role==='owner'&&info.enrollmentAdmin===true?{enrollmentAdmin:true}:{})}
   }
   const enrollment=async()=>{
     const result=await get('/api/oj/enrollment')
@@ -1649,6 +1649,12 @@ function createOrbitV2Reader({enabled=false,pageUrl,fetchImpl=globalThis.fetch}=
     const result=await get('/api/oj/luogu-practice',{writeBody:{id}})
     check(typeof result?.summary==='string'&&result.summary.length<=300,'未收到导入回执')
     return result.summary
+  }
+  const bindingProof=async ticket=>{
+    check(isId(ticket),'无效的绑定申请')
+    const result=await get('/api/oj/binding-proof',{writeBody:{ticket}})
+    check(typeof result?.matched==='boolean','未收到校验结果')
+    return result.matched
   }
   const atcoderResult=async q=>{
     check(isId(q?.id)&&typeof q.task==='string'&&typeof q.contest==='string'&&Number.isSafeInteger(q.since),'无效的 AtCoder 同步请求')
@@ -1727,7 +1733,7 @@ function createOrbitV2Reader({enabled=false,pageUrl,fetchImpl=globalThis.fetch}=
   return Object.freeze({
     authStart:new URL('/auth/start',origin).href,
     logout:()=>get('/auth/logout',{logout:true}),
-    profile,catalog,catalogFile,lookupProblem,resetLazyCatalog,records,submit,enrollment,decideEnrollment,archiveSource,importLuoguPractice,atcoderResult,mailIndex,mailLetter,mailWrite,
+    profile,catalog,catalogFile,lookupProblem,resetLazyCatalog,records,submit,enrollment,decideEnrollment,archiveSource,importLuoguPractice,atcoderResult,bindingProof,mailIndex,mailLetter,mailWrite,
     loadWorkspace,loadCatalog,loadWorkspaceMail,
     async load(previous,{skipCatalog=false}={}){
       const workspace=await loadWorkspace(previous)
@@ -3839,6 +3845,31 @@ function platformIcon(oj){
 const bindingName=oj=>oj==='ybt'?'信息学奥赛一本通':platName[oj]
 const bindingHandle=oj=>oj==='lg'?'洛谷数字 UID':oj==='ybt'?'一本通 UID（如 Uid123456）':'原站用户名'
 const ybtRecords=uid=>'https://ybt.ssoier.cn/status.php?showname='+encodeURIComponent(uid)
+const bindingProofField=oj=>({cf:'组织（Organization）',at:'所属（Affiliation）'})[oj]
+const bindingProofReady=oj=>!!(orbitV2Reader&&orbitActiveCaps?.bindingProof&&bindingProofField(oj))
+const bindingProofBusy=new Set()
+function bindingProofNote(b){
+  if(bindingProofReady(b.oj))return `<p>把下面的校验码临时填入原站的「${h(bindingProofField(b.oj))}」，该字段只填这串码。保存后点检查。管理员批准前请先保留校验码，批准后可删掉或恢复原内容。</p><pre>ORBIT-${h(b.id)}</pre><div class="actions">${btn('copyBindingProof:'+b.id,'复制校验码')}${btn('checkBindingProof:'+b.id,'检查公开校验码','sync')}</div><p data-proof-status="${h(b.id)}" role="status">尚未检查 · 等待管理员审核</p>`
+  return b.oj==='ybt'||b.oj==='lg'?'<p>此平台暂由管理员人工核对账号归属。</p>':'<p>请管理员核对本人账号。</p><pre>ORBIT-'+h(b.id.slice(0,8))+'</pre>'
+}
+async function runBindingProof(ticket){
+  const key=session+':'+ticket
+  if(bindingProofBusy.has(key))return
+  const initiated=session
+  const report=t=>{
+    if(session!==initiated)return
+    const node=[...document.querySelectorAll('[data-proof-status]')].find(x=>x.dataset.proofStatus===ticket)
+    if(node)node.textContent=t
+    else toast(t)
+  }
+  bindingProofBusy.add(key)
+  report('正在检查原站公开资料…')
+  try{
+    report(await orbitV2Reader.bindingProof(ticket)?'校验码匹配 · 仍需管理员批准':'没有读到匹配的校验码，请核对字段和内容')
+  }catch(e){
+    report(({429:'检查太频繁，稍后再试',502:'暂时读不到原站资料，请稍后再试或请管理员人工核对',409:'申请已变更或校验已过期，请重新打开或请管理员人工核对'})[e.status]||'检查未完成，请稍后重试')
+  }finally{bindingProofBusy.delete(key)}
+}
 function bindings(){
   const waiting=Object.values(records.bindings||{}).filter(b=>b.status==='pending'&&me&&elevated(me))
   return `<section class="panel binds">${heading(orbitReadPreview&&!orbitV2CanSubmit()?'OJ 账号':'绑定 OJ',waiting.length?btn(canOpenAdmin()?'nav:admin':'reviews','待审核 '+waiting.length):ico('link',18))}
@@ -3854,7 +3885,7 @@ function bindingBox(oj){
   if(!me)return dialog('绑定 '+bindingName(oj),`<p>请先登录 Orbit OJ。绑定只需填写${h(bindingHandle(oj))}，由管理员核对本人身份。请勿提供原站密码。</p>${btn('login','成员登录','lock','primary')}`)
   if(handle||b?.status==='pending'){
     const uid=handle||b.handle
-    dialog(bindingName(oj)+' · '+uid,`${handle?pill('已绑定','green'):'<p>等待管理员核验。'+(oj==='ybt'?'请让管理员当面核对本人账号。</p>':'可将下方校验串临时写入原站可编辑的公开资料，或请管理员当面核对。</p><pre>ORBIT-'+h(b.id.slice(0,8))+'</pre>')}
+    dialog(bindingName(oj)+' · '+uid,`${handle?pill('已绑定','green'):bindingProofNote(b)}
       <div class="actions">${ext(accessUrl(oj,uid),'查看原站资料')}${['cf','at','ybt'].includes(oj)?ext(({cf:'https://codeforces.com/enter',at:'https://atcoder.jp/login',ybt:'https://ybt.ssoier.cn/'})[oj],'登录原站'):''}${handle&&['cf','at'].includes(oj)?btn('sync:'+oj,orbitReadPreview?'导入 Codeforces 练习记录':'同步记录','sync'):''}${oj==='ybt'?ext(ybtRecords(uid),'原站提交记录'):''}${handle&&['lg','ybt'].includes(oj)?btn('myHistory:'+oj,'导入本人记录','dl'):''}${handle&&oj==='lg'?ext('https://www.luogu.com.cn/user/'+uid+'/practice','已做题目')+(orbitActiveCaps?.luoguPracticeImport===true?btn('importLuoguPractice','导入洛谷已做题目','dl'):''):''}</div>
       <small>${oj==='lg'?'洛谷可从已打开的本人记录页面导出后导入。':oj==='ybt'?'一本通不自动同步成绩。':''}${oj==='ybt'?'取消后保留已经归档的历史。':'取消后将停止同步，保留已经归档的历史。'}</small>`,
       async()=>sendRequest('Submissions',request('unlink',{oj,ticket:b?.id||'legacy'})),handle?'解除绑定':'撤回申请')
@@ -3862,15 +3893,14 @@ function bindingBox(oj){
   }
   const id=uuid()
   dialog('绑定 '+bindingName(oj),`<label>${h(bindingHandle(oj))}<input name="handle" required maxlength="32" autocomplete="off" placeholder="${oj==='cf'?'Handle':oj==='at'?'Username':oj==='ybt'?'Uid123456':'UID'}"></label>
-   ${oj==='ybt'?'':'<div class="note">校验串　<b class="mono">ORBIT-'+id.slice(0,8)+'</b></div>'}
-   <p class="sub">${oj==='ybt'?'请输入原站资料页显示的 UID，可以带或不带 Uid 前缀；请管理员当面核对本人账号。无需密码。':'请管理员核对本人身份，可在原站公开资料中临时填写校验串。'}申请通过后，账号及组内记录会对已注册成员可见。${oj==='lg'?'洛谷采用文件导入。':oj==='ybt'?'一本通不自动同步。':'登录后可同步历史。'}</p>`,
+   <p class="sub">${bindingProofReady(oj)?'提交申请后，复制校验码到原站「'+h(bindingProofField(oj))+'」，再返回检查。':'提交后由管理员人工核对本人账号。无需密码。'}申请通过后，账号及组内记录会对已注册成员可见。</p>`,
    async d=>{const handle=validHandle(oj,d.get('handle').trim());check(!/^\.+$/.test(handle));await sendRequest('Submissions',request('bind',{oj,handle},id))},'提交绑定申请')
 }
 function pendingBindings(){return Object.values(records.bindings||{}).filter(b=>b.status==='pending')}
 function bindingReviewRows(rows){
   return rows.map(b=>`<li class="admin-row">
-    <div><strong>${h(label(b.by))} · ${h(bindingName(b.oj))}</strong><small>${h(b.handle)}${b.oj==='ybt'?'':' · 核验串 ORBIT-'+h(b.id.slice(0,8))}</small></div>
-    <div class="actions">${ext(accessUrl(b.oj,b.handle),'原站资料')}${b.by===me.id&&me.role!=='owner'?pill('请其他人审核'):btn('approve:'+b.id,'核对通过','ok','primary')+btn('reject:'+b.id,'驳回')}</div></li>`).join('')
+    <div><strong>${h(label(b.by))} · ${h(bindingName(b.oj))}</strong><small>${h(b.handle)}${bindingProofReady(b.oj)?' · '+h(bindingProofField(b.oj)):''}</small>${bindingProofReady(b.oj)?'<small data-proof-status="'+h(b.id)+'" role="status">尚未检查</small>':''}</div>
+    <div class="actions"> ${ext(accessUrl(b.oj,b.handle),'原站资料')}${bindingProofReady(b.oj)?btn('checkBindingProof:'+b.id,'检查校验码','sync'):''}${b.by===me.id&&me.role!=='owner'?pill('请其他人审核'):btn('approve:'+b.id,'核对通过','ok','primary')+btn('reject:'+b.id,'驳回')}</div></li>`).join('')
 }
 function reviews(){
   check(me&&elevated(me))
@@ -4183,6 +4213,8 @@ function portalAction(a,k){
   if(a==='jump'){modal.close();taskReturn=page==='task'?'bank':page;active=k;part='0';go('task')}
   if(a==='taskBack')go(taskReturn)
   if(a==='bind')bindingBox(k)
+  if(a==='checkBindingProof'&&isId(k))return runBindingProof(k)
+  if(a==='copyBindingProof'&&isId(k))return navigator.clipboard?.writeText?navigator.clipboard.writeText('ORBIT-'+k).then(()=>toast('校验码已复制'),()=>toast('复制失败，请长按选中校验码')):toast('当前浏览器无法自动复制，请长按选中校验码')
   if(a==='homebind'){go('home');$('.binds')?.scrollIntoView({block:'center'})}
   if(a==='reviews')reviews()
   if(a==='approve'||a==='reject'){

@@ -1,0 +1,43 @@
+const assert=require('node:assert/strict')
+const {readFileSync}=require('node:fs')
+const {chromium}=require('playwright-core')
+;(async()=>{
+ const app=readFileSync(process.env.ORBIT_PREVIEW),host='https://orbit-auth-preview.test'
+ const id='ccee8eaf-a481-4317-a2d9-8022ae096163'
+ const member={id:'42',login:'fixture-member',role:'member'}
+ const b={id,by:member.id,oj:'cf',handle:'fixture_cf',status:'pending',at:new Date().toISOString()}
+ const browser=await chromium.launch({executablePath:process.env.CHROME,headless:true,args:['--no-sandbox']})
+ try{
+  for(const width of [360,1280]){
+   const context=await browser.newContext({viewport:{width,height:820}})
+   let checks=0
+   await context.route('https://**/*',async r=>{
+    const url=new URL(r.request().url()),path=url.pathname
+    if(url.origin!==host)return r.fulfill({status:404,body:''})
+    if(path==='/app')return r.fulfill({contentType:'text/html',body:app})
+    if(path==='/api/me')return r.fulfill({json:{login:member.login,role:member.role,submissionsWrite:true,bindingProof:true}})
+    if(path==='/api/oj/profile')return r.fulfill({json:{me:{...member,links:{}},roster:{members:[member]}}})
+    if(path==='/api/oj/records')return r.fulfill({json:{records:{},bindings:{'42:cf':b}}})
+    if(path==='/api/oj/binding-proof'){
+     assert.equal(r.request().method(),'POST')
+     assert.deepEqual(r.request().postDataJSON(),{ticket:id})
+     return r.fulfill({json:{matched:++checks%2===0}})
+    }
+    return r.fulfill({status:404,body:''})
+   })
+   const p=await context.newPage()
+   p.setDefaultTimeout(7500)
+   await p.goto(host+'/app')
+   await p.locator('[data-a="bind:cf"]').filter({hasText:'查看'}).click()
+   await p.getByText('ORBIT-'+id,{exact:true}).waitFor()
+   const button=p.getByRole('button',{name:'检查公开校验码'})
+   await button.click()
+   await p.getByText('没有读到匹配的校验码，请核对字段和内容',{exact:true}).waitFor()
+   await button.click()
+   await p.getByText('校验码匹配 · 仍需管理员批准',{exact:true}).waitFor()
+   assert.equal(checks,2)
+   assert.equal(await p.getByRole('button',{name:'撤回申请'}).count(),1)
+   await context.close()
+  }
+ }finally{await browser.close()}
+})().catch(err=>{console.error(err);process.exitCode=1})

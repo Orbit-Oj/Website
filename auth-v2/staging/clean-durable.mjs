@@ -42,6 +42,7 @@ export function createD1DurableStorage({db,readRoster,mailGrants,session}) {
     if(cfSync)check(cfIds.length<=20&&cfIds.every(id=>Number.isSafeInteger(id)&&id>0));
     const receipt=narrow?request.id:null, archive=scope==='Submissions'&&isId(intent?.archiveId)?'orbit-'+intent.archiveId:null;
     const lgTicket=scope==='Submissions'&&isId(intent?.luoguPractice)?intent.luoguPractice:null;
+    const proofTicket=scope==='Submissions'&&isId(intent?.bindingProof)?intent.bindingProof:null;
     const atTicket=scope==='Submissions'&&isId(intent?.atResult)?intent.atResult:null;
     const atIds=Array.isArray(intent.atIds)?intent.atIds:[];
     if(atTicket)check(atIds.length<=20&&atIds.every(id=>Number.isSafeInteger(id)&&id>0));
@@ -55,7 +56,8 @@ export function createD1DurableStorage({db,readRoster,mailGrants,session}) {
     const items=scope==='Mail'?
       prepare(itemQuery+`(kind='keys' OR (kind='done' AND ? IS NULL AND owner=?) OR (kind='done' AND key=?) OR (kind='threads' AND
         key IN (SELECT thread FROM orbit_v2_live_memberships WHERE github_id=? AND (? IS NULL OR thread=?))))`,scope,receipt,actor,receipt,actor,thread,thread):
-      (atTicket?prepare(itemQuery+`((kind='done' AND key=?) OR (kind='bindings' AND key=?) OR (kind='sync' AND owner=?) OR
+      (proofTicket?prepare(itemQuery+`kind='bindings' AND json_extract(payload,'$.id')=? AND json_extract(payload,'$.status')='pending' AND
+        (json_extract(payload,'$.by')=? OR EXISTS (SELECT 1 FROM orbit_v2_members WHERE github_id=? AND role IN ('admin','owner') AND active=1))`,scope,proofTicket,actor,Number(actor)):atTicket?prepare(itemQuery+`((kind='done' AND key=?) OR (kind='bindings' AND key=?) OR (kind='sync' AND owner=?) OR
         (kind='records' AND key IN (SELECT value FROM json_each(?))))`,scope,atTicket,actor+':at',actor,serial(atIds.map(x=>'at-'+x))):lgTicket?prepare(itemQuery+"((kind='done' AND key=?) OR (kind IN ('bindings','practice') AND key=?))",scope,lgTicket,actor+':lg'):archive?prepare(itemQuery+"kind='records' AND key=?",scope,archive):cfSync?prepare(itemQuery+`((kind='done' AND key=?) OR (kind='bindings' AND key=?)
         OR (kind='sync' AND owner=?) OR (kind='records' AND key IN (SELECT value FROM json_each(?))))`,scope,receipt,actor+':cf',actor,serial(cfIds.map(id=>'cf-'+id))):narrow?prepare(itemQuery+`((kind='done' AND key=?) OR (kind='records' AND key=?) OR (kind='bindings' AND ?<>'record'))`,scope,receipt,'orbit-'+receipt,request.op):
         prepare(itemQuery+`kind<>'done'`,scope));

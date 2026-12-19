@@ -136,6 +136,31 @@ function platformIcon(oj){
 const bindingName=oj=>oj==='ybt'?'信息学奥赛一本通':platName[oj]
 const bindingHandle=oj=>oj==='lg'?'洛谷数字 UID':oj==='ybt'?'一本通 UID（如 Uid123456）':'原站用户名'
 const ybtRecords=uid=>'https://ybt.ssoier.cn/status.php?showname='+encodeURIComponent(uid)
+const bindingProofField=oj=>({cf:'组织（Organization）',at:'所属（Affiliation）'})[oj]
+const bindingProofReady=oj=>!!(orbitV2Reader&&orbitActiveCaps?.bindingProof&&bindingProofField(oj))
+const bindingProofBusy=new Set()
+function bindingProofNote(b){
+  if(bindingProofReady(b.oj))return `<p>把下面的校验码临时填入原站的「${h(bindingProofField(b.oj))}」，该字段只填这串码。保存后点检查。管理员批准前请先保留校验码，批准后可删掉或恢复原内容。</p><pre>ORBIT-${h(b.id)}</pre><div class="actions">${btn('copyBindingProof:'+b.id,'复制校验码')}${btn('checkBindingProof:'+b.id,'检查公开校验码','sync')}</div><p data-proof-status="${h(b.id)}" role="status">尚未检查 · 等待管理员审核</p>`
+  return b.oj==='ybt'||b.oj==='lg'?'<p>此平台暂由管理员人工核对账号归属。</p>':'<p>请管理员核对本人账号。</p><pre>ORBIT-'+h(b.id.slice(0,8))+'</pre>'
+}
+async function runBindingProof(ticket){
+  const key=session+':'+ticket
+  if(bindingProofBusy.has(key))return
+  const initiated=session
+  const report=t=>{
+    if(session!==initiated)return
+    const node=[...document.querySelectorAll('[data-proof-status]')].find(x=>x.dataset.proofStatus===ticket)
+    if(node)node.textContent=t
+    else toast(t)
+  }
+  bindingProofBusy.add(key)
+  report('正在检查原站公开资料…')
+  try{
+    report(await orbitV2Reader.bindingProof(ticket)?'校验码匹配 · 仍需管理员批准':'没有读到匹配的校验码，请核对字段和内容')
+  }catch(e){
+    report(({429:'检查太频繁，稍后再试',502:'暂时读不到原站资料，请稍后再试或请管理员人工核对',409:'申请已变更或校验已过期，请重新打开或请管理员人工核对'})[e.status]||'检查未完成，请稍后重试')
+  }finally{bindingProofBusy.delete(key)}
+}
 function bindings(){
   const waiting=Object.values(records.bindings||{}).filter(b=>b.status==='pending'&&me&&elevated(me))
   return `<section class="panel binds">${heading(orbitReadPreview&&!orbitV2CanSubmit()?'OJ 账号':'绑定 OJ',waiting.length?btn(canOpenAdmin()?'nav:admin':'reviews','待审核 '+waiting.length):ico('link',18))}
@@ -151,7 +176,7 @@ function bindingBox(oj){
   if(!me)return dialog('绑定 '+bindingName(oj),`<p>请先登录 Orbit OJ。绑定只需填写${h(bindingHandle(oj))}，由管理员核对本人身份。请勿提供原站密码。</p>${btn('login','成员登录','lock','primary')}`)
   if(handle||b?.status==='pending'){
     const uid=handle||b.handle
-    dialog(bindingName(oj)+' · '+uid,`${handle?pill('已绑定','green'):'<p>等待管理员核验。'+(oj==='ybt'?'请让管理员当面核对本人账号。</p>':'可将下方校验串临时写入原站可编辑的公开资料，或请管理员当面核对。</p><pre>ORBIT-'+h(b.id.slice(0,8))+'</pre>')}
+    dialog(bindingName(oj)+' · '+uid,`${handle?pill('已绑定','green'):bindingProofNote(b)}
       <div class="actions">${ext(accessUrl(oj,uid),'查看原站资料')}${['cf','at','ybt'].includes(oj)?ext(({cf:'https://codeforces.com/enter',at:'https://atcoder.jp/login',ybt:'https://ybt.ssoier.cn/'})[oj],'登录原站'):''}${handle&&['cf','at'].includes(oj)?btn('sync:'+oj,orbitReadPreview?'导入 Codeforces 练习记录':'同步记录','sync'):''}${oj==='ybt'?ext(ybtRecords(uid),'原站提交记录'):''}${handle&&['lg','ybt'].includes(oj)?btn('myHistory:'+oj,'导入本人记录','dl'):''}${handle&&oj==='lg'?ext('https://www.luogu.com.cn/user/'+uid+'/practice','已做题目')+(orbitActiveCaps?.luoguPracticeImport===true?btn('importLuoguPractice','导入洛谷已做题目','dl'):''):''}</div>
       <small>${oj==='lg'?'洛谷可从已打开的本人记录页面导出后导入。':oj==='ybt'?'一本通不自动同步成绩。':''}${oj==='ybt'?'取消后保留已经归档的历史。':'取消后将停止同步，保留已经归档的历史。'}</small>`,
       async()=>sendRequest('Submissions',request('unlink',{oj,ticket:b?.id||'legacy'})),handle?'解除绑定':'撤回申请')
@@ -159,15 +184,14 @@ function bindingBox(oj){
   }
   const id=uuid()
   dialog('绑定 '+bindingName(oj),`<label>${h(bindingHandle(oj))}<input name="handle" required maxlength="32" autocomplete="off" placeholder="${oj==='cf'?'Handle':oj==='at'?'Username':oj==='ybt'?'Uid123456':'UID'}"></label>
-   ${oj==='ybt'?'':'<div class="note">校验串　<b class="mono">ORBIT-'+id.slice(0,8)+'</b></div>'}
-   <p class="sub">${oj==='ybt'?'请输入原站资料页显示的 UID，可以带或不带 Uid 前缀；请管理员当面核对本人账号。无需密码。':'请管理员核对本人身份，可在原站公开资料中临时填写校验串。'}申请通过后，账号及组内记录会对已注册成员可见。${oj==='lg'?'洛谷采用文件导入。':oj==='ybt'?'一本通不自动同步。':'登录后可同步历史。'}</p>`,
+   <p class="sub">${bindingProofReady(oj)?'提交申请后，复制校验码到原站「'+h(bindingProofField(oj))+'」，再返回检查。':'提交后由管理员人工核对本人账号。无需密码。'}申请通过后，账号及组内记录会对已注册成员可见。</p>`,
    async d=>{const handle=validHandle(oj,d.get('handle').trim());check(!/^\.+$/.test(handle));await sendRequest('Submissions',request('bind',{oj,handle},id))},'提交绑定申请')
 }
 function pendingBindings(){return Object.values(records.bindings||{}).filter(b=>b.status==='pending')}
 function bindingReviewRows(rows){
   return rows.map(b=>`<li class="admin-row">
-    <div><strong>${h(label(b.by))} · ${h(bindingName(b.oj))}</strong><small>${h(b.handle)}${b.oj==='ybt'?'':' · 核验串 ORBIT-'+h(b.id.slice(0,8))}</small></div>
-    <div class="actions">${ext(accessUrl(b.oj,b.handle),'原站资料')}${b.by===me.id&&me.role!=='owner'?pill('请其他人审核'):btn('approve:'+b.id,'核对通过','ok','primary')+btn('reject:'+b.id,'驳回')}</div></li>`).join('')
+    <div><strong>${h(label(b.by))} · ${h(bindingName(b.oj))}</strong><small>${h(b.handle)}${bindingProofReady(b.oj)?' · '+h(bindingProofField(b.oj)):''}</small>${bindingProofReady(b.oj)?'<small data-proof-status="'+h(b.id)+'" role="status">尚未检查</small>':''}</div>
+    <div class="actions"> ${ext(accessUrl(b.oj,b.handle),'原站资料')}${bindingProofReady(b.oj)?btn('checkBindingProof:'+b.id,'检查校验码','sync'):''}${b.by===me.id&&me.role!=='owner'?pill('请其他人审核'):btn('approve:'+b.id,'核对通过','ok','primary')+btn('reject:'+b.id,'驳回')}</div></li>`).join('')
 }
 function reviews(){
   check(me&&elevated(me))
@@ -480,6 +504,8 @@ function portalAction(a,k){
   if(a==='jump'){modal.close();taskReturn=page==='task'?'bank':page;active=k;part='0';go('task')}
   if(a==='taskBack')go(taskReturn)
   if(a==='bind')bindingBox(k)
+  if(a==='checkBindingProof'&&isId(k))return runBindingProof(k)
+  if(a==='copyBindingProof'&&isId(k))return navigator.clipboard?.writeText?navigator.clipboard.writeText('ORBIT-'+k).then(()=>toast('校验码已复制'),()=>toast('复制失败，请长按选中校验码')):toast('当前浏览器无法自动复制，请长按选中校验码')
   if(a==='homebind'){go('home');$('.binds')?.scrollIntoView({block:'center'})}
   if(a==='reviews')reviews()
   if(a==='approve'||a==='reject'){

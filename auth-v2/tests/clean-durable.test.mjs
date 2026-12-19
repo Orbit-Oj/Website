@@ -81,6 +81,10 @@ test('clean durable storage on real D1',async t=>{
   await t.test('narrow binding transitions and D1 role demotion checked inside commit',async()=>{
     const bind={id:id(160),op:'bind',p:{oj:'cf',handle:'AliceCF'}};
     assert.equal((await write('42','Submissions',bind)).status,200);
+    const narrow=await factory('42').snapshot('Submissions',{bindingProof:bind.id});
+    assert.deepEqual(Object.keys(narrow.state.bindings),['42:cf']);
+    assert.deepEqual(narrow.state.records,{});
+    assert.deepEqual((await factory('44').snapshot('Submissions',{bindingProof:bind.id})).state.bindings,{});
     const review={id:id(161),op:'review',p:{ticket:bind.id,accept:true}};
     assert.equal((await write('42','Submissions',review)).status,422);
     const accepted=await prepare('43',review);
