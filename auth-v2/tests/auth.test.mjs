@@ -11,7 +11,7 @@ const key=(r,n)=>(r.headers.getSetCookie().find(s=>s.startsWith(n+'='))||'').spl
 const sql=await readFile(new URL('../migrations/0001_auth.sql',import.meta.url),'utf8');
 test('OAuth pilot / public contract', async t=>{
   const challenges=new Map(); let requests=0, assetHits=0;
-  const mf=new Miniflare({modules:true,scriptPath:fileURLToPath(new URL('../worker.mjs',import.meta.url)),compatibilityDate:'2025-11-01',d1Databases:['DB'],bindings:{APP_ORIGIN:origin,GITHUB_CLIENT_ID:'fixture-client',GITHUB_CLIENT_SECRET:'fixture-secret'},serviceBindings:{ASSETS:async req=>{assetHits++;assert.equal(req.headers.get('Cookie'),null);assert.equal(new URL(req.url).search,'');return new Response('asset');}},outboundService:async req=>{
+  const mf=new Miniflare({modules:true,modulesRoot:fileURLToPath(new URL('../..',import.meta.url)),scriptPath:fileURLToPath(new URL('../worker.mjs',import.meta.url)),compatibilityDate:'2025-11-01',d1Databases:['DB'],bindings:{APP_ORIGIN:origin,GITHUB_CLIENT_ID:'fixture-client',GITHUB_CLIENT_SECRET:'fixture-secret'},serviceBindings:{ASSETS:async req=>{assetHits++;assert.equal(req.headers.get('Cookie'),null);assert.equal(new URL(req.url).search,'');return new Response('asset');}},outboundService:async req=>{
     requests++;
     if(req.url==='https://github.com/login/oauth/access_token') {
       assert.equal(req.method,'POST');const q=new URLSearchParams(await req.text());const code=q.get('code');

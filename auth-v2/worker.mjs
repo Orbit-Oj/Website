@@ -1,4 +1,7 @@
 import {gatewayEnabled, gatewayRoute, canonicalMember, serveGateway} from './gateway.mjs';
+import {SUBMISSIONS_ROUTE, submissionsEnabled, serveSubmissions, previewSubmissionsState} from './staging/submissions-route.mjs';
+import {createPreviewWriteStorage,previewBackendReady,configuredMailIds} from './staging/preview-storage.mjs';
+import {mailRoute, serveMail, mailAvailable} from './staging/mail-api.mjs';
 // Standalone Pages advanced-mode Worker. Never publish this directory as static files.
 const flowCookie = '__Host-orbit_v2_flow', sessionCookie = '__Host-orbit_v2_session';
 const flowAge = 300, sessionAge = 7 * 86400;
@@ -71,6 +74,31 @@ async function callback(req,env,u) {
   if(results.at(-1).meta.changes!==1) return redirect('/?login_error=not_invited',[cookie(flowCookie,'',0),cleanedSession()]);
   return redirect('/',[cookie(flowCookie,'',0),cookie(sessionCookie,sid,sessionAge)]);
 }
+function optionsForMail(env,member,enabled) {
+  const id=String(member.github_id);
+  if(!enabled || !configuredMailIds(env).includes(id))return {enabled:false};
+  const real=createPreviewWriteStorage(env);
+  const active=()=>env.DB.prepare('SELECT github_id FROM orbit_v2_members WHERE github_id=? AND active=1')
+    .bind(member.github_id).first();
+  const storage={
+    async snapshot(scope) {
+      if(!await active())throw Error('Mail preview member inactive');
+      return real.snapshot(scope);
+    },
+    readMailLetter:(head,key)=>real.readMailLetter(head,key),
+    async compareAndWrite(scope,head,files) {
+      if(!await active())return false;
+      return real.compareAndWrite(scope,head,files);
+    },
+  };
+  return {enabled,origin:env.APP_ORIGIN,session:{id},storage,async consumeQuota({actor}) {
+    if(actor!==id)return false;
+    const win=Math.floor(seconds()/60);
+    return !!(await env.DB.prepare(`INSERT INTO orbit_v2_preview_mail_limits(actor,win,count) VALUES (?,?,1)
+      ON CONFLICT(actor) DO UPDATE SET win=excluded.win,count=CASE WHEN win=excluded.win THEN count+1 ELSE 1 END
+      WHERE win<>excluded.win OR count<8 RETURNING actor`).bind(id,win).first());
+  }};
+}
 async function route(req,env,u) {
   const p=u.pathname;
   if(assets.has(p)) {
@@ -84,10 +112,15 @@ async function route(req,env,u) {
   }
   const preview=p==='/preview';
   const previewEnabled=gatewayEnabled(env)&&env.ORBIT_PREVIEW_ASSET==='enabled';
+  const mailReady=previewEnabled&&env.ORBIT_MAIL_PREVIEW==='enabled'&&previewBackendReady(env,'Mail');
+  const isMail=mailRoute(p);
+  if(isMail&&!mailReady)return json(404,{error:'not_found'});
+  const submissionsReady=submissionsEnabled(env)&&previewBackendReady(env,'Submissions');
   if(preview&&!previewEnabled) return json(404,{error:'not_found'});
   if(preview&&!['GET','HEAD'].includes(req.method)) return reply(405,null,{Allow:'GET, HEAD'});
+  if(p===SUBMISSIONS_ROUTE&&!submissionsReady) return json(404,{error:'not_found'});
   if(gatewayRoute(p)&&!gatewayEnabled(env)) return json(404,{error:'not_found'});
-  const method=preview?req.method:gatewayRoute(p)?'GET':({'/auth/start':'GET','/auth/callback':'GET','/api/me':'GET','/auth/logout':'POST'})[p];
+  const method=(preview||isMail)?req.method:p===SUBMISSIONS_ROUTE?'POST':gatewayRoute(p)?'GET':({'/auth/start':'GET','/auth/callback':'GET','/api/me':'GET','/auth/logout':'POST'})[p];
   if(!method) return json(404,{error:'not_found'});
   if(req.method!==method) return reply(405,null,{Allow:method});
   if((p==='/auth/start'||p==='/auth/callback')&&(!env.GITHUB_CLIENT_ID||!env.GITHUB_CLIENT_SECRET)) return badLogin('service');
@@ -113,11 +146,16 @@ async function route(req,env,u) {
     h.set('Content-Security-Policy',"frame-ancestors 'none'; base-uri 'none'");
     return new Response(r.body,{status:r.status,headers:h});
   }
-  if(gatewayRoute(p)) return serveGateway(req,env,u,member);
+  if(isMail) {
+    if(!configuredMailIds(env).includes(String(member.github_id)))return json(403,{error:'mail_not_granted'});
+    return serveMail(req,optionsForMail(env,member,mailReady));
+  }
+  if(p===SUBMISSIONS_ROUTE) return serveSubmissions(req,env,member,createPreviewWriteStorage);
+  if(gatewayRoute(p)) return serveGateway(req,env,u,member,{previewState:submissionsReady?()=>previewSubmissionsState(env,member,createPreviewWriteStorage(env)):null});
   if(gatewayEnabled(env)) {
     const effective=await canonicalMember(env,member.github_id,member.role);
     if(!effective) return json(401,{error:'signed_out'});
-    return json(200,{login:member.login,role:effective.role,...(previewEnabled?{readPreview:true}:{})});
+    return json(200,{login:member.login,role:effective.role,...(previewEnabled?{readPreview:true}:{}),...(submissionsReady?{submissionsWrite:true}:{}),...(mailReady&&await mailAvailable(optionsForMail(env,member,true))?{mailPreview:true}:{})});
   }
   return json(200,{login:member.login,role:member.role});
 }

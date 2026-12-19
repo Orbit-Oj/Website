@@ -22,7 +22,7 @@ test('Staging gateway via real Worker and D1, fake upstream only', async t=>{
   },permissions:{contents:'read',metadata:'read'}};
   const requests=[]; let errors=[];
   const appToken='ghs_'+('x'.repeat(180)+'.').repeat(2)+'opaque-fixture';
-  const mf=new Miniflare({modules:true,scriptPath:fileURLToPath(new URL('../worker.mjs',import.meta.url)),compatibilityDate:'2025-11-01',d1Databases:['DB'],bindings:{APP_ORIGIN:origin,GITHUB_CLIENT_ID:'fixture-client',GITHUB_CLIENT_SECRET:'fixture-secret',ORBIT_GATEWAY:'read-only-v1',ORBIT_READ_APP_CLIENT_ID:clientID,ORBIT_READ_INSTALLATION_ID:'4321',ORBIT_READ_APP_PKCS8_B64:privateKey.export({format:'der',type:'pkcs8'}).toString('base64')},outboundService:async req=>{
+  const mf=new Miniflare({modules:true,modulesRoot:fileURLToPath(new URL('../..',import.meta.url)),scriptPath:fileURLToPath(new URL('../worker.mjs',import.meta.url)),compatibilityDate:'2025-11-01',d1Databases:['DB'],bindings:{APP_ORIGIN:origin,GITHUB_CLIENT_ID:'fixture-client',GITHUB_CLIENT_SECRET:'fixture-secret',ORBIT_GATEWAY:'read-only-v1',ORBIT_READ_APP_CLIENT_ID:clientID,ORBIT_READ_INSTALLATION_ID:'4321',ORBIT_READ_APP_PKCS8_B64:privateKey.export({format:'der',type:'pkcs8'}).toString('base64')},outboundService:async req=>{
     const u=new URL(req.url); requests.push([req.method,u.pathname,u.search]);
     if(u.href==='https://github.com/login/oauth/access_token') {
       const body=new URLSearchParams(await req.text());assert.equal(body.get('client_secret'),'fixture-secret');

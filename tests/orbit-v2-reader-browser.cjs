@@ -7,6 +7,7 @@ const member={id:'123',login:'stage-user',role:'owner'}
 
 ;(async()=>{
   assert.ok(process.env.ORBIT_PREVIEW,'Build with node build.mjs --auth-v2-read <output.html> and set ORBIT_PREVIEW')
+  const {applyRequest,empty,linksFor}=await import('../lib/core.mjs')
   const preview=readFileSync(process.env.ORBIT_PREVIEW)
   const original=readFileSync('index.html')
   const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/google-chrome',headless:true})
@@ -14,7 +15,8 @@ const member={id:'123',login:'stage-user',role:'owner'}
     for(const width of [1280,360]){
       const page=await browser.newPage({viewport:{width,height:850}})
       page.setDefaultTimeout(7500)
-      let signedIn=false
+      let signedIn=false,allowWrite=false,state=empty('Submissions')
+      const writes=[]
       const seen=[],unexpected=[],errors=[]
       page.on('pageerror',error=>errors.push(String(error)))
       await page.route('https://**/*',async route=>{
@@ -25,11 +27,21 @@ const member={id:'123',login:'stage-user',role:'owner'}
           if(u.pathname==='/')return route.fulfill({contentType:'text/html',body:preview})
           if(u.pathname==='/auth/start'){signedIn=true;return route.fulfill({contentType:'text/html',body:"<script>location.replace('/')</script>"})}
           if(u.pathname==='/auth/logout'&&request.method()==='POST'){signedIn=false;return route.fulfill({status:204})}
+          if(u.pathname==='/api/me'&&signedIn)return route.fulfill({json:{login:member.login,role:member.role,submissionsWrite:allowWrite}})
           if(u.pathname.startsWith('/api/oj/')){
             if(!signedIn)return route.fulfill({status:401,json:{error:'unauthenticated'}})
-            if(u.pathname.endsWith('/profile'))return route.fulfill({json:{me:{...member,links:{}},roster:{members:[member]}}})
+            if(u.pathname.endsWith('/profile'))return route.fulfill({json:{me:{...member,links:linksFor(member,state)},roster:{members:[member]}}})
             if(u.pathname.endsWith('/catalog'))return route.fulfill({json:{items:[{id:'P1001',oj:'lg',title:'Preview fixture',level:'入门',tags:[],detail:{body:'Read-only example'}}]}})
-            if(u.pathname.endsWith('/records'))return route.fulfill({json:{records:{},topics:{}}})
+            if(u.pathname.endsWith('/records'))return route.fulfill({json:{records:state.records,bindings:state.bindings,topics:{}}})
+            if(u.pathname==='/api/oj/submissions'&&request.method()==='POST'){
+              assert.equal(allowWrite,true)
+              const req=request.postDataJSON()
+              assert.deepEqual(Object.keys(req).sort(),['id','op','p'])
+              writes.push(req)
+              const result=await applyRequest({scope:'Submissions',roster:{members:[member]},actor:member.id,state,req,now:'2026-12-19T13:00:00Z'})
+              state=result.state
+              return route.fulfill({json:{summary:result.summary}})
+            }
           }
         }
         if(u.origin===legacy&&u.pathname==='/')return route.fulfill({contentType:'text/html',body:original})
@@ -66,10 +78,43 @@ const member={id:'123',login:'stage-user',role:'owner'}
       assert.equal(await page.locator('[data-a="nav:mail"]').count(),0)
       await nav('forum')
       assert.equal(await page.locator('[data-a="post"]').count(),0)
+      assert.equal(await page.locator('[data-a="bind:ybt"]').count(),0)
+      allowWrite=true
+      await click('refresh')
+      await page.getByText('新版 GitHub 登录 · 写入联调。',{exact:false}).waitFor()
+      await nav('home')
+      await click('bind:ybt')
+      await page.locator('dialog input[name=handle]').fill('883999')
+      await page.locator('dialog button[type=submit]').click()
+      await page.locator('dialog').waitFor({state:'hidden'})
+      await page.getByText('待核验 · Uid883999',{exact:true}).waitFor()
+      const ticket=writes[0].id
+      await click('reviews')
+      await click('approve:'+ticket)
+      await page.locator('dialog input[name=ownership]').check()
+      await page.locator('dialog button[type=submit]').click()
+      await page.locator('dialog').waitFor({state:'hidden'})
+      await page.getByText('Uid883999',{exact:true}).waitFor()
+
+      await nav('bank')
+      await page.fill('#q','P1001')
+      await click('task:P1001')
+      await click('openIde')
+      await page.locator('#code').fill('int main(){return 0;}')
+      await click('archive')
+      await page.getByText('代码只保存在联调草稿',{exact:false}).waitFor()
+      await page.locator('dialog button[type=submit]').click()
+      await page.locator('dialog').waitFor({state:'hidden'})
+      await nav('logs')
+      await page.locator('#recordList').getByText('已归档',{exact:true}).waitFor()
+      assert.equal(await page.locator('[data-a^="code:"],[data-a^="edit:"]').count(),0)
+      assert.deepEqual(writes.map(r=>r.op),['bind','review','record'])
+      assert.deepEqual(writes[1].p,{ticket,accept:true,ownershipConfirmed:true})
+      assert.equal(writes[2].p.code,'int main(){return 0;}')
       await nav('user')
       await click('logout')
       await page.locator('[data-a=login]:visible').first().waitFor()
-      assert.deepEqual(seen.filter(([method])=>method!=='GET'),[['POST','/auth/logout']])
+      assert.deepEqual(seen.filter(([method])=>method!=='GET'),[...writes.map(()=>['POST','/api/oj/submissions']),['POST','/auth/logout']])
 
       await page.goto(legacy)
       assert.equal(await page.getByText('新版 GitHub 登录 · 只读预览。',{exact:false}).count(),0)

@@ -1,4 +1,5 @@
-import {copyFile, mkdir, readdir, readFile, writeFile} from 'node:fs/promises';
+import {copyFile, mkdir, readdir} from 'node:fs/promises';
+import {build} from 'esbuild';
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 const flags=process.argv.slice(2);
@@ -13,12 +14,10 @@ for (const name of await readdir(dist)) {
 }
 for (const name of expected) {
   if (name==='_worker.js') {
-    // Pages direct upload expects one advanced-mode worker file; no gateway source as a static asset.
-    const [main,gateway]=await Promise.all(['./worker.mjs','./gateway.mjs'].map(file=>readFile(new URL(file,import.meta.url),'utf8')));
-    const gatewayImport="import {gatewayEnabled, gatewayRoute, canonicalMember, serveGateway} from './gateway.mjs';\n";
-    if (!main.startsWith(gatewayImport)) throw Error('Unexpected gateway import');
-    const source=gateway.replace(/^export (?=(?:async )?(?:function|const) )/gm,'');
-    await writeFile(new URL(name,dist),source+'\n'+main.slice(gatewayImport.length));
+    // Bundle only the Worker dependency graph; never include env or secrets.
+    await build({entryPoints:[fileURLToPath(new URL('./worker.mjs',import.meta.url))],
+      outfile:fileURLToPath(new URL(name,dist)),bundle:true,format:'esm',
+      platform:'browser',target:'es2022',legalComments:'inline',logLevel:'warning'});
   } else if(name==='preview.html') {
     execFileSync(process.execPath,[fileURLToPath(new URL('../build.mjs',import.meta.url)),'--auth-v2-read',fileURLToPath(new URL(name,dist))],{stdio:'inherit'});
   } else await copyFile(new URL('./public/'+name,import.meta.url),new URL(name,dist));

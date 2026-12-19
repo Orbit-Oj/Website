@@ -86,6 +86,7 @@ async function canonicalRoster(env) {
   // Fresh checks ensure canonical removal applies independently of the D1 role.
   return validateRoster(await boundedJSON(await readFile(env,'Users','members.json'),256*1024));
 }
+export async function readWriterRoster(env){return {members:[...(await canonicalRoster(env)).values()]};}
 export async function canonicalMember(env,id,d1Role) {
   const all=await canonicalRoster(env), canonical=all.get(String(id));
   const role=canonical?.active!==false&&canonical?.active!==0?finalRole(d1Role,canonical?.role):null;
@@ -125,7 +126,7 @@ const routes = new Set(['/api/oj/profile','/api/oj/catalog','/api/oj/records']);
 const routePrefix='/api/oj/catalog-file/';
 const gatewayJson=(status,body)=>Response.json(body,{status,headers:gatewayHeaders});
 export const gatewayRoute = p=>p.startsWith('/api/oj/');
-export async function serveGateway(req,env,u,session) {
+export async function serveGateway(req,env,u,session,{previewState=null}={}) {
   const path=u.pathname, file=path.startsWith(routePrefix)?path.slice(routePrefix.length):null;
   if(!gatewayEnabled(env)||u.search||(!routes.has(path)&&!(file&&repoFile.test(file)))) return gatewayJson(404,{error:'not_found'});
   if(req.method!=='GET') return new Response(null,{status:405,headers:{...gatewayHeaders,Allow:'GET'}});
@@ -133,16 +134,21 @@ export async function serveGateway(req,env,u,session) {
   const roster=await canonicalRoster(env), canonical=roster.get(String(session.github_id));
   const role=canonical?.active!==false&&canonical?.active!==0?finalRole(session.role,canonical?.role):null;
   if(!role) return gatewayJson(403,{error:'not_invited'});
-  const actor={...canonical,login:session.login,role};
+  const staging=previewState&&(path==='/api/oj/profile'||path==='/api/oj/records')?await previewState():null;
+  if(previewState&&(path==='/api/oj/profile'||path==='/api/oj/records')&&!staging) return gatewayJson(403,{error:'not_invited'});
+  const effectiveRole=staging?finalRole(role,staging.role):role;
+  if(!effectiveRole) return gatewayJson(403,{error:'not_invited'});
+  const actor={...canonical,login:session.login,role:effectiveRole};
+  const loadState=()=>staging?.state??stateFor(env);
   if(path==='/api/oj/profile') {
-    const [state,result]=await Promise.all([stateFor(env),env.DB.prepare('SELECT github_id,role FROM orbit_v2_members WHERE active=1').all()]);
+    const [state,result]=await Promise.all([loadState(),env.DB.prepare('SELECT github_id,role FROM orbit_v2_members WHERE active=1').all()]);
     const members=result.results.map(d=>{
       const c=roster.get(String(d.github_id)); const r=c?.active!==false&&c?.active!==0?finalRole(d.role,c?.role):null;
       return r?{id:c.id,login:c.login,role:r}:null;
     }).filter(Boolean);
-    return gatewayJson(200,{me:{id:actor.id,login:actor.login,role,links:accountLinks(actor,state)},roster:{members}});
+    return gatewayJson(200,{me:{id:actor.id,login:actor.login,role:effectiveRole,links:accountLinks(actor,state)},roster:{members}});
   }
-  if(path==='/api/oj/records') return gatewayJson(200,projectRecords(await stateFor(env),actor));
+  if(path==='/api/oj/records') return gatewayJson(200,projectRecords(await loadState(),actor));
   if(path==='/api/oj/catalog') return gatewayJson(200,await boundedJSON(await readFile(env,'Database','index.json'),6*1024*1024));
   const r=await readFile(env,'Database',file);
   if(r.status===404) return gatewayJson(404,{error:'not_found'});

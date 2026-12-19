@@ -2,8 +2,6 @@ import {b64,enc,isId} from '../../lib/core.mjs';
 
 const allowed = new Set(['Submissions','Mail']);
 const oid = value => typeof value==='string'&&/^[a-f0-9]{40}$/.test(value);
-const ref = '/git/ref/heads/main';
-const refUpdate = '/git/refs/heads/main';
 const resource = repo => {
   if(!allowed.has(repo)) throw new Error('Unapproved write repository');
   return 'https://api.github.com/repos/Orbit-Oj/'+repo;
@@ -17,7 +15,9 @@ const safePath=(scope,p)=>{
 
 // Not publicly routed. getToken must supply a short-lived, per-repo server token.
 // readRoster and mailGrants are server-authoritative integrations, never request inputs.
-export function createGithubWriteStorage({getToken,readRoster,mailGrants,fetcher=fetch}){
+export function createGithubWriteStorage({getToken,readRoster,mailGrants,fetcher=fetch,branch='main'}){
+  if(!['main','auth-v2-write-preview'].includes(branch))throw Error('Unapproved branch');
+  const expectedRef='refs/heads/'+branch, ref='/git/ref/heads/'+branch, refUpdate='/git/refs/heads/'+branch;
   async function call(repo,token,path,options={}){
     const headers={
       Accept:options.raw?'application/vnd.github.raw+json':'application/vnd.github+json',
@@ -34,7 +34,7 @@ export function createGithubWriteStorage({getToken,readRoster,mailGrants,fetcher
   }
   async function head(repo,token){
     const r=await json(repo,token,ref);
-    if(r.ref!=='refs/heads/main'||r.object?.type!=='commit'||!oid(r.object.sha))throw new Error('Invalid branch ref');
+    if(r.ref!==expectedRef||r.object?.type!=='commit'||!oid(r.object.sha))throw new Error('Invalid branch ref');
     return r.object.sha;
   }
   async function snapshot(repo){
@@ -53,10 +53,10 @@ export function createGithubWriteStorage({getToken,readRoster,mailGrants,fetcher
     if(!Array.isArray(canonical?.members)||!Array.isArray(scoped?.members))throw new Error('Membership state invalid');
     const order=['member','admin','owner'];
     const roster={members:canonical.members.flatMap(row=>{
-      if(!row||typeof row.id!=='string'||!order.includes(row.role)||
+      if(!row||row.active===false||row.active===0||typeof row.id!=='string'||!order.includes(row.role)||
           canonical.members.filter(m=>m?.id===row.id).length!==1)return [];
       const own=scoped.members.filter(m=>m?.id===row.id);
-      if(own.length!==1||!order.includes(own[0].role))return [];
+      if(own.length!==1||own[0].active===false||own[0].active===0||!order.includes(own[0].role))return [];
       return [{...row,role:order[Math.min(order.indexOf(row.role),order.indexOf(own[0].role))]}];
     })};
     return {head:tip,state,roster,mailAllowedIds};
@@ -85,11 +85,26 @@ export function createGithubWriteStorage({getToken,readRoster,mailGrants,fetcher
     const r=await call(repo,token,refUpdate,{method:'PATCH',body:{sha:next.sha,force:false}});
     if(r.ok){
       const updated=await r.json();
-      if(updated.ref!=='refs/heads/main'||updated.object?.sha!==next.sha)throw new Error('Writer result not verified');
+      if(updated.ref!==expectedRef||updated.object?.sha!==next.sha)throw new Error('Writer result not verified');
       return true;
     }
     if([409,422].includes(r.status)&&await head(repo,token)!==expected)return false;
     throw new Error('Writer update rejected');
   }
-  return {snapshot,compareAndWrite};
+  async function readMailLetter(tip,id){
+    if(!oid(tip)||!isId(id))throw Error('Invalid letter request');
+    const token=await getToken('Mail','read');
+    if(!token)throw Error('Mail scope not configured');
+    const r=await call('Mail',token,'/contents/mail/letters/'+id+'.json?ref='+tip,{raw:true});
+    const max=64*1024;
+    if(!r.ok||!r.body||Number(r.headers.get('Content-Length'))>max)throw Error('Letter unavailable');
+    const reader=r.body.getReader(), chunks=[];let total=0;
+    try {
+      while(true){const {done,value}=await reader.read();if(done)break;total+=value.length;if(total>max){await reader.cancel();throw Error('Letter too large');}chunks.push(value);}
+    }finally{reader.releaseLock();}
+    const bytes=new Uint8Array(total);let at=0;
+    for(const chunk of chunks){bytes.set(chunk,at);at+=chunk.length;}
+    return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
+  }
+  return {snapshot,compareAndWrite,readMailLetter};
 }

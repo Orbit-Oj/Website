@@ -22,6 +22,7 @@ test('OAuth read adapter is disabled by default, rejects insecure activation, an
 
 test('loads matching OAuth member profile, gzip catalog and sanitized records, without private Mail or Authorization',async()=>{
   const deployed=new URL(pageUrl)
+  const submission={id:'deaddead-aaaa-4aaa-aaaa-aaaaaaaaaaaa',op:'record',p:{task:'P1001',language:'C++17',code:'fixture'}}
   const seen=[],zip=gzipSync(JSON.stringify([sample]))
   const manifest={version:2,count:1,items:[],parts:[{file:archive,count:1,sha256:await hash(zip)}]}
   const reader=createOrbitV2Reader({enabled:true,pageUrl,fetchImpl:async(url,options)=>{
@@ -32,10 +33,17 @@ test('loads matching OAuth member profile, gzip catalog and sanitized records, w
     assert.equal(options.referrerPolicy,'no-referrer')
     assert.ok(!new Headers(options.headers).has('Authorization'))
     seen.push([options.method,url.pathname])
+    if(url.pathname==='/api/me')return json({login:user.login,role:user.role,submissionsWrite:true})
     if(url.pathname==='/api/oj/profile')return json({me:{...user,links:{lg:'1234'},token:'must not propagate'},roster:{members:[{...user,token:'must not propagate'}]}})
     if(url.pathname==='/api/oj/catalog')return json(manifest)
     if(url.pathname==='/api/oj/catalog-file/'+archive)return new Response(zip)
     if(url.pathname==='/api/oj/records')return json({records:{'lg-22':{task:'P1001',result:'AC',source:'code/private.txt',code:'never transport code'}},done:{hidden:'not supported'},practice:{}})
+    if(url.pathname==='/api/oj/submissions'){
+      assert.equal(options.method,'POST')
+      assert.equal(new Headers(options.headers).get('Content-Type'),'application/json')
+      assert.deepEqual(JSON.parse(options.body),submission)
+      return json({summary:'代码已归档'})
+    }
     if(url.pathname==='/auth/logout')return new Response(null,{status:204})
     assert.fail('Unexpected endpoint '+url)
   }})
@@ -48,10 +56,14 @@ test('loads matching OAuth member profile, gzip catalog and sanitized records, w
   assert.deepEqual(view.records.done,{})
   assert.equal(view.mailAccess,false)
   assert.deepEqual(view.mail.keys,{})
+  assert.deepEqual(view.capabilities,{submissionsWrite:true})
   assert.equal(seen[0][1],'/api/oj/profile')
   assert.deepEqual(seen.map(([method,path])=>[method,path]).sort(),[
-    ['GET','/api/oj/catalog'],['GET','/api/oj/catalog-file/'+archive],['GET','/api/oj/profile'],['GET','/api/oj/records']
+    ['GET','/api/me'],['GET','/api/oj/catalog'],['GET','/api/oj/catalog-file/'+archive],['GET','/api/oj/profile'],['GET','/api/oj/records']
   ].sort())
+  assert.equal(await reader.submit(submission),'代码已归档')
+  await assert.rejects(reader.submit({...submission,op:'send'}),/不支持/)
+  assert.deepEqual(seen.at(-1),['POST','/api/oj/submissions'])
   await reader.logout()
   assert.deepEqual(seen.at(-1),['POST','/auth/logout'])
 })

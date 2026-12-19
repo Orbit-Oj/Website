@@ -8,6 +8,7 @@
     "test:browser": "node tests/login-ui.cjs"
   },
   "devDependencies": {
+    "esbuild": "0.27.3",
     "miniflare": "4.20260730.0",
     "playwright-core": "1.56.1"
   }
