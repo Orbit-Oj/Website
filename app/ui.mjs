@@ -57,7 +57,7 @@ function friendly(e){return e?.message==='Failed to fetch'?'网络不可用，�
 function countUnread(){return me?Object.values(mail.threads).filter(t=>t.ids.includes(me.id)).reduce((n,t)=>n+inboxEntry(t,me.id),0):0}
 function render(){
   routeShell()
-  document.title=(pages[page]?.[1]||itemOf(active)?.title||'做题')+' · Orbit OJ'
+  document.title=(pages[page]?.[1]||(itemOf(active)?itemOf(active).id+' '+itemOf(active).title:'做题'))+' · Orbit OJ'
   if(page==='home')homePage()
   if(page==='bank'||page==='saved')catalog()
   if(page==='task')taskPage()
@@ -208,7 +208,7 @@ function rows(){
   localPage=Math.max(1,Math.min(localPage,totalPages))
   $('#rows').innerHTML=`<div class="table problem-table"><div class="row thead"><span></span><span>题目与标签</span><span>难度</span><span>收藏</span></div>${list.slice((localPage-1)*size,localPage*size).map(x=>{
     const fav=local('fav.'+x.id),done=finished(x.id),work=local('draft.'+x.id)
-    return `<div class="row"><span class="status ${done?'done':work?'work':''}" title="${done?'已完成':work?'有草稿':'未练习'}">${ico(done?'ok':work?'edit':'circle',16)}</span><div class="problem-cell"><button class="name" data-a="task:${h(x.id)}">${h(x.title)}<span class="idx mono">${h(x.id)}　${sourceType(x)}</span></button><div class="problem-tags">${problemChip(platName[x.oj],'slate','origin')}${problemContestTags(x)}${problemAlgorithmTags(x)}</div></div><div class="problem-level">${problemChip(bankDifficultyLabel(x),problemDifficultyTone(x),'difficulty')}</div>${icon('fav:'+x.id,fav?'取消收藏':'收藏','star','star '+(fav?'on':''))}</div>`
+    return `<div class="row"><span class="status ${done?'done':work?'work':''}" title="${done?'已完成':work?'有草稿':'未练习'}">${ico(done?'ok':work?'edit':'circle',16)}</span><div class="problem-cell"><button class="name" data-a="task:${h(x.id)}"><span class="problem-title-id mono">${h(x.id)}</span> ${h(x.title)}<span class="idx">${sourceType(x)}</span></button><div class="problem-tags">${problemChip(platName[x.oj],'slate','origin')}${problemContestTags(x)}${problemAlgorithmTags(x)}</div></div><div class="problem-level">${problemChip(bankDifficultyLabel(x),problemDifficultyTone(x),'difficulty')}</div>${icon('fav:'+x.id,fav?'取消收藏':'收藏','star','star '+(fav?'on':''))}</div>`
   }).join('')}</div>${totalPages>1?problemPagination(localPage,totalPages):''}`
   const jump=$('.problem-page-jump')
   if(jump)jump.onsubmit=e=>{e.preventDefault();goProblemPage(jump.elements.namedItem('page').valueAsNumber)}
@@ -458,8 +458,8 @@ function taskPage(){
   const draft=retainedCode&&retainedCode.dataset.task===active?retainedCode.value:local('draft.'+active,template)
   const fav=local('fav.'+active)
   $('#view').innerHTML=`${timerInTask()}<div class="bar wrap"><button class="link flex" data-a="taskBack">${ico('back')} 返回${h(pages[taskReturn]?.[1]||'题库')}</button><div class="actions">${btn('addList','加入题单','list')}${btn('postTask','讨论','chat')}${icon('fav:'+active,'收藏','star','star '+(fav?'on':''))}${btn('mark',local('done.'+active)?'已完成 · 自记':'标记完成','ok')}</div></div>
-  <div class="split space task-split${idePanelOpen?' ide-open':''}"><section class="panel story"><div class="actions">${pill(x.id,'blue')} ${pill(x.level,'green')} ${Number.isInteger(x.estimate)?pill('社区估分 '+x.estimate):''} ${filter.hide?'':x.tags.map(t=>pill(t)).join('')}</div>
-  <h1 class="space">${h(x.title)}</h1><div class="tabs">${['题面','题解'].map((t,i)=>`<button data-a="part:${i}" class="${part===String(i)?'chosen':''}">${t}</button>`).join('')}</div>
+  <div class="split space task-split${idePanelOpen?' ide-open':''}"><section class="panel story"><div class="actions">${problemChip(bankDifficultyLabel(x),problemDifficultyTone(x),'difficulty')} ${Number.isInteger(x.estimate)?pill('社区估分 '+x.estimate):''} ${filter.hide?'':x.tags.map(t=>pill(t)).join('')}</div>
+  <h1 class="space problem-title"><span class="problem-title-id">${h(x.id)}</span> ${h(x.title)}</h1><div class="tabs">${['题面','题解'].map((t,i)=>`<button data-a="part:${i}" class="${part===String(i)?'chosen':''}">${t}</button>`).join('')}</div>
   <div id="body"></div></section>
   <div class="ide-launch"><button type="button" class="btn primary" data-a="openIde" aria-controls="taskIdePanel" aria-expanded="${idePanelOpen}">${idePanelOpen?'跳到 IDE':'打开 IDE'}</button></div>
   <section id="taskIdePanel" aria-label="C++17 本地 IDE" class="panel stack editor-panel"${idePanelOpen?'':' hidden'}><div class="bar wrap"><h3>${ico('code')}　C++17</h3><span class="sub" id="autosave">本机草稿</span><div class="actions">${icon('toStory','返回题面','up','mobile')}${icon('downloadCode','下载 .cpp 文件','dl')}${btn('closeIde','收起 IDE','','quiet')}</div></div>

@@ -3,42 +3,112 @@ function problemSubmitLink(x){
   if(x.oj==='lg'&&/^[BP]\d+$/.test(x.id))return `<a class="btn primary" href="https://www.luogu.com.cn/problem/${x.id}" target="_blank" rel="noopener noreferrer">去洛谷提交 ${ico('out',15)}</a>`
   return x.url?ext(x.url,'原站提交'):''
 }
-function statementLink(label,target,image=false){
-  let url
-  try{url=new URL(target)}catch{return h(label)}
-  if(url.protocol!=='https:'||url.username||url.password||url.port)return h(label)
-  const link=`<a target="_blank" rel="noopener noreferrer" href="${h(url.href)}">${h(label||'查看原图')}</a>`
-  if(!image)return link
-  const media=['cdn.luogu.com.cn','img.atcoder.jp','atcoder.jp','codeforces.com','espresso.codeforces.com','assets.codeforces.com','ybt.ssoier.cn']
-  if(!media.includes(url.hostname))return link
-  return `<a target="_blank" rel="noopener noreferrer" href="${h(url.href)}"><img class="statement-img" loading="lazy" referrerpolicy="no-referrer" alt="${h(label||'查看原图')}" src="${h(url.href)}"></a>`
+const statementMedia=new Set(['cdn.luogu.com.cn','img.atcoder.jp','atcoder.jp','codeforces.com','espresso.codeforces.com','assets.codeforces.com','ybt.ssoier.cn'])
+function statementURL(target,base){
+  try{
+    const url=new URL(target,base)
+    if(url.protocol==='https:'&&!url.username&&!url.password&&!url.port)return url
+  }catch{}
 }
-function statementText(input){
-  const s=String(input??'')
-  let output='',i=0,formulae=0
-  // Limit tokens and expression expansion on both imported and shared data.
-  const parts=/\x60\x60\x60[^\n]*\n[\s\S]*?\x60\x60\x60|\x60[^\n\x60]+\x60|\$\$[\s\S]{1,4096}?\$\$|\$[^\n$]{1,2048}\$|!?\[[^\]\n]{0,250}\]\(https:\/\/[^\s)]{1,1900}\)|\*\*[^*\n]{1,500}\*\*/g
-  for(const match of s.matchAll(parts)){
-    const token=match[0]
-    output+=h(s.slice(i,match.index))
-    i=match.index+token.length
-    if(token[0]==='$'&&formulae++<600){
-      const display=token.startsWith('$$'),n=display?2:1
-      try{
-        const math=orbitMath.renderToString(token.slice(n,-n),{output:'mathml',displayMode:display,
-          throwOnError:true,trust:false,strict:'ignore',maxExpand:450,maxSize:15,globalGroup:false})
-        output+='<span class="'+(display?'display-formula':'formula')+'">'+math+'</span>'
-      }catch{output+=h(token)}
-    }else if(token.startsWith('\x60\x60\x60')){
-      output+='<pre>'+h(token.slice(token.indexOf('\n')+1,-3))+'</pre>'
-    }else if(token.startsWith('\x60'))output+='<code>'+h(token.slice(1,-1))+'</code>'
-    else if(token.startsWith('**'))output+='<strong>'+h(token.slice(2,-2))+'</strong>'
-    else if(token.includes('](https://')){
-      const at=token.indexOf('](')
-      output+=statementLink(token.slice(token.indexOf('[')+1,at),token.slice(at+2,-1),token.startsWith('!'))
-    }else output+=h(token)
+const statementMarkdown=orbitMarkdown({html:false,linkify:false,typographer:false,maxNesting:24})
+statementMarkdown.validateLink=target=>Boolean(statementURL(target,'https://orbit-oj.github.io/Website/'))
+statementMarkdown.renderer.rules.link_open=(tokens,i,options,env,self)=>{
+  const token=tokens[i],url=statementURL(token.attrGet('href'),env.base)
+  if(!url)return '<a>'
+  token.attrSet('href',url.href)
+  token.attrSet('target','_blank')
+  token.attrSet('rel','noopener noreferrer')
+  return self.renderToken(tokens,i,options)
+}
+statementMarkdown.renderer.rules.image=(tokens,i,options,env,self)=>{
+  const token=tokens[i],url=statementURL(token.attrGet('src'),env.base)
+  const alt=self.renderInlineAsText(token.children??[],options,env)||'查看原图'
+  const title=token.attrGet('title')
+  if(!url)return h(alt)
+  const href=h(url.href)
+  const img=statementMedia.has(url.hostname)?'<img class="statement-img" loading="lazy" referrerpolicy="no-referrer" alt="'+h(alt)+'" src="'+href+'"'+(title?' title="'+h(title)+'"':'')+'>':h(alt)
+  return '<a target="_blank" rel="noopener noreferrer" href="'+href+'">'+img+'</a>'
+}
+const statementEscaped=(s,idx)=>{
+  let n=0
+  while(idx>0&&s[--idx]==='\\')n++
+  return n%2===1
+}
+function statementMathInline(state,silent){
+  const s=state.src,start=state.pos
+  let open,close,display=false
+  if(s[start]==='$'){
+    open=s.startsWith('$$$',start)?'$$$':s.startsWith('$$',start)?'$$':'$'
+    close=open;display=open==='$$'
+  }else if(s.startsWith('\\(',start)||s.startsWith('\\[',start)){
+    open=s.slice(start,start+2);display=open==='\\[';close=display?'\\]':'\\)'
+  }else return false
+  const bodyStart=start+open.length
+  if(open==='$'&&/\s/.test(s[bodyStart]||' '))return false
+  const limit=Math.min(state.posMax,bodyStart+(display?4096:2048)+close.length)
+  for(let i=bodyStart;i<limit;i++){
+    if(s[i]==='\n')break
+    if(!s.startsWith(close,i)||i+close.length>limit||statementEscaped(s,i))continue
+    if(close[0]==='$'&&(s[i-1]==='$'||s[i+close.length]==='$'))continue
+    if(i===bodyStart||open==='$'&&(/\s/.test(s[i-1])||/[0-9]/.test(s[i+1]||'')))return false
+    if(!silent){
+      const token=state.push(display?'orbit_math_display':'orbit_math_inline','',0)
+      token.content=s.slice(bodyStart,i);token.markup=open
+    }
+    state.pos=i+close.length
+    return true
   }
-  return output+h(s.slice(i))
+  return false
+}
+function statementMathBlock(state,startLine,endLine,silent){
+  if(state.sCount[startLine]-state.blkIndent>=4)return false
+  const line=i=>state.src.slice(state.bMarks[i]+state.tShift[i],state.eMarks[i])
+  const first=line(startLine), open=first.startsWith('$$')&&!first.startsWith('$$$')?'$$':first.startsWith('\\[')?'\\[':''
+  if(!open)return false
+  const close=open==='$$'?'$$':'\\]'
+  const rest=first.slice(open.length), trimmed=rest.trimEnd()
+  let content='',next=startLine+1
+  if(trimmed.endsWith(close)&&trimmed.length>close.length&&!statementEscaped(trimmed,trimmed.length-close.length)){
+    content=trimmed.slice(0,-close.length)
+  }else{
+    // Do not swallow paragraphs on malformed/unterminated delimiters.
+    if(rest.includes(close))return false
+    content=rest
+    let ended=false
+    for(;next<endLine&&next-startLine<=80&&content.length<=4096;next++){
+      const part=line(next).trimEnd()
+      if(part.endsWith(close)&&!statementEscaped(part,part.length-close.length)){
+        content+='\n'+part.slice(0,-close.length);next++;ended=true;break
+      }
+      content+='\n'+part
+    }
+    if(!ended)return false
+  }
+  if(!content.trim()||content.length>4096)return false
+  if(silent)return true
+  const token=state.push('orbit_math_block','',0)
+  token.block=true;token.map=[startLine,next];token.content=content;token.markup=open
+  state.line=next
+  return true
+}
+statementMarkdown.inline.ruler.before('escape','orbit_math',statementMathInline)
+statementMarkdown.block.ruler.before('fence','orbit_math_block',statementMathBlock,{alt:['paragraph','reference','blockquote','list']})
+function statementMathMarkup(token,env,display){
+  const open=token.markup, close=open==='\\['?'\\]':open==='\\('?'\\)':open
+  if(++env.formulae<=600){
+    try{
+      const math=orbitMath.renderToString(token.content,{output:'mathml',displayMode:display,
+        throwOnError:true,trust:false,strict:'ignore',maxExpand:450,maxSize:15,globalGroup:false})
+      return '<span class="'+(display?'display-formula':'formula')+'">'+math+'</span>'
+    }catch{}
+  }
+  return h(open+token.content+close)
+}
+for(const type of ['orbit_math_inline','orbit_math_display','orbit_math_block']){
+  statementMarkdown.renderer.rules[type]=(tokens,i,_options,env)=>statementMathMarkup(tokens[i],env,type!=='orbit_math_inline')
+}
+function statementText(input,base){
+  return statementMarkdown.render(String(input??''),{base:statementURL(base)?.href||'https://orbit-oj.github.io/Website/',formulae:0})
 }
 function statementHeader(x,value){
   const labels={ja:'日文',en:'英文','zh-CN':'中文',ru:'俄文'}
@@ -53,7 +123,7 @@ function renderStatement(x,value){
   const fields=[['background','题目背景'],['body','题目描述'],['input','输入格式'],['output','输出格式'],['interaction','交互说明'],['limit','数据范围']]
   const samples=Array.isArray(value.samples)?value.samples:value.sample!=null?[[value.sample,value.answer]]:[]
   const pdf=value.source==='pdf'
-  const field=([k,t])=>value[k]?`<h3>${t}</h3><div class="prose">${statementText(value[k])}</div>`:''
+  const field=([k,t])=>value[k]?`<h3>${t}</h3><div class="prose">${statementText(value[k],x.url)}</div>`:''
   const examples=samples.filter(Array.isArray).map(([a,b],i)=>`<h3>样例输入 ${i+1}</h3><pre>${h(a)}</pre><h3>样例输出 ${i+1}</h3><pre>${h(b)}</pre>`).join('')
   const note=pdf?'<p class="muted">下方文字由 PDF 提取，公式、图片和排版请以原卷为准。</p>':''
   return statementHeader(x,value)+note+fields.map(field).join('')+examples+field(['hint','说明与提示'])

@@ -186,3 +186,22 @@ html[data-theme=dark] .statement-meta a,html[data-theme=dark] .story .prose a{co
 .problem-page-jump .sub{margin-inline-end:.25rem}
 [data-theme=dark] .problem-page-button:not([aria-current=page]),[data-theme=dark] .problem-page-jump input[type=number]{background:#18233a}
 @media(max-width:600px){.problem-pagination{justify-content:center}.problem-page-buttons{inline-size:100%}.problem-page-button,.problem-page-jump input[type=number]{min-height:2.75rem}.problem-page-button{min-inline-size:2rem;padding-inline:.35rem}}
+
+.problem-title-id{font-weight:750}
+.problem-table .problem-title-id{color:var(--blue);font-size:.92em;white-space:nowrap;margin-right:.23em}
+.story .problem-title{line-height:1.28;overflow-wrap:anywhere}
+.story .prose{line-height:1.8}
+.story .prose p{margin:0 0 .78em}
+.story .prose :last-child{margin-bottom:0}
+.story .prose :is(ul,ol){padding-inline-start:1.55em;margin:.32em 0 .8em;list-style-position:outside}
+.story .prose ol{list-style-type:decimal}.story .prose ul{list-style-type:disc}
+.story .prose li+li{margin-top:.25em}
+.story .prose blockquote{margin:.65em 0 1em;padding:.35em .8em;border-inline-start:3px solid #97aaf3;background:#f4f6fd;color:var(--sub)}
+.story .prose blockquote p{margin:0}
+.story .prose :is(h1,h2,h3,h4,h5,h6){margin:1em 0 .45em;line-height:1.4;font-size:1.15em}
+.story .prose pre{padding:10px 12px;border-radius:8px;overflow:auto;white-space:pre}
+.story .prose :not(pre)>code{background:#edf1f8;padding:.08em .25em;border-radius:4px;font-size:.88em}
+.story .prose pre code{padding:0;background:none;color:inherit}
+.story .prose img{max-width:100%;height:auto}
+.story .prose hr{border:0;border-top:1px solid var(--line);margin:.9em 0}
+[data-theme=dark] .story .prose blockquote,[data-theme=dark] .story .prose :not(pre)>code{background:#243150}
