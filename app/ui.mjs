@@ -334,7 +334,7 @@ async function forgetDeviceCredential(){
 }
 // Build-only opt-in: the legacy Pages artifact never calls an OAuth endpoint.
 const orbitV2Reader=orbitReadPreview&&location.protocol==='https:'?createOrbitV2Reader({enabled:true,pageUrl:location.href}):null
-let orbitV2Restoring=false,orbitActiveCaps=null,orbitCatalogPhase='',orbitMailboxPhase='idle',liveMailRequest=null
+let orbitV2Restoring=false,orbitIdentityUnavailable=false,orbitActiveCaps=null,orbitCatalogPhase='',orbitMailboxPhase='idle',liveMailRequest=null
 function orbitCatalogProgress(){
   if(orbitCleanMode&&publicCatalogStatus==='loading'&&!sharedCatalog)return '<p class="note space" role="status">正在加载公开题目索引，其他功能可以先用。</p>'
   if(!orbitV2Reader||!me||!orbitCatalogPhase)return ''
@@ -380,7 +380,7 @@ async function loadOrbitCatalog(){
 async function restoreOrbitV2(){
   if(!orbitV2Reader||orbitV2Restoring||me||modal.open)return
   const serial=session,waiting=()=>session===serial&&!modal.open&&!me
-  orbitV2Restoring=true
+  orbitV2Restoring=true;orbitIdentityUnavailable=false
   if(orbitCleanMode)render()
   try{
     const profile=await orbitV2Reader.profile()
@@ -407,11 +407,15 @@ async function restoreOrbitV2(){
       toast('已登录，部分小组数据暂未加载。可稍后点「同步数据」重试。')
     }
   }catch(error){
-    if(waiting()&&error.status!==401)toast(friendly(error))
+    if(waiting()&&error.status!==401){if(orbitCleanMode)orbitIdentityUnavailable=true;else toast(friendly(error))}
   }finally{orbitV2Restoring=false;if(orbitCleanMode&&waiting())render()}
 }
 function orbitV2Login(){
   if(!orbitV2Reader){dialog('新版登录试用','<p>需要在配置了新版登录的 HTTPS 站点打开此预览。</p>');return}
+  if(orbitCleanMode){
+    dialog('登录 Orbit OJ',`<p>需要联网确认 GitHub 身份。首次登录须等待站长批准，不用创建 Token。</p><div class="actions"><a class="btn primary" href="${h(orbitV2Reader.authStart)}">继续使用 GitHub</a></div>`)
+    return
+  }
   dialog('新版 Orbit OJ 登录预览',`<p>使用 GitHub 身份验证，不需要组织邀请或个人令牌。当前只读，可查看已授权题库、评测记录和讨论。</p><div class="actions"><a class="btn primary" href="${h(orbitV2Reader.authStart)}">继续使用 GitHub</a></div>`)
 }
 let autoLoginRun=0,autoLoginPending=null
@@ -1046,6 +1050,7 @@ async function act(action,button){
   await portalAction(a,k)
   if(a==='reloadOrbitBank'){if(!orbitCleanMode||!await restorePublicCatalog())await loadOrbitCatalog()}
   if(a==='mailRetry')await loadLiveMailbox()
+  if(a==='retryIdentity')await restoreOrbitV2()
   if(a==='login')login()
   if(a==='loginLegacy'||a==='loginUnlock')login(false,true)
   if(a==='newLogin'&&orbitHostedFrontDoor)openHostedLogin()

@@ -121,6 +121,28 @@ function optionsForMail(env,member,enabled) {
 }
 async function route(req,env,u) {
   const p=u.pathname;
+  if(p==='/app-cache-sw.js'||p==='/app-shell.html'){
+    if(u.search||!['GET','HEAD'].includes(req.method)||env.ORBIT_PREVIEW_STORAGE!=='d1-durable'||
+       !gatewayEnabled(env)||env.ORBIT_PREVIEW_ASSET!=='enabled')return reply(404,null);
+    // preview.html is a generic generated shell: no session, private data,
+    // personalized HTML, or cookies are sent upstream or stored locally.
+    const shell=p==='/app-shell.html';
+    const r=await env.ASSETS.fetch(new Request(u.origin+(shell?'/preview.html':p),{method:req.method}));
+    if(!r.ok)return reply(404,null);
+    const h=new Headers(r.headers);
+    for(const [k,v] of Object.entries(headers))h.set(k,v);
+    h.delete('Set-Cookie');
+    h.set('Cache-Control','no-cache');
+    if(shell){
+      h.set('Content-Type','text/html; charset=utf-8');
+      h.set('X-Orbit-Public-Shell','v1');
+      h.set('Content-Security-Policy',"frame-ancestors 'none'; base-uri 'none'");
+    }else{
+      h.set('Content-Type','text/javascript; charset=utf-8');
+      h.set('Service-Worker-Allowed','/app');
+    }
+    return new Response(r.body,{status:r.status,headers:h});
+  }
   if(p==='/public-index.bin'){
     if(u.search||!['GET','HEAD'].includes(req.method))return reply(404,null);
     const r=await env.ASSETS.fetch(new Request(u.origin+p,{method:req.method}));
