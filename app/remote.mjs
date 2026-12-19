@@ -43,10 +43,26 @@ function atSubmitTarget(item){
   url.searchParams.set('taskScreenName',ids[2])
   return {url:url.href,contest:ids[1],task:ids[2]}
 }
-function atcoderHandoffLink(item){
+function ybtSubmitTarget(item){
+  if(item?.oj!=='ybt')return null
+  const pid=/^YBT([1-9]\d{0,8})$/i.exec(item.id)?.[1]
+  return pid?'https://ybt.ssoier.cn/problem_show.php?pid='+pid:null
+}
+function originalJudgeHandoffLink(item){
+  const ybt=orbitReadPreview?ybtSubmitTarget(item):null
+  if(ybt)return `<a class="btn primary" data-ybt-open target="_blank" rel="noopener noreferrer" href="${h(ybt)}">${ico('out',15)} 复制并去一本通提交</a>`
   const at=orbitReadPreview?atSubmitTarget(item):null
   return at?`<a class="btn primary" data-at-open="true" target="_blank" rel="noopener noreferrer" href="${h(at.url)}">${ico('out',15)} 复制并去 AtCoder 提交</a>`:problemSubmitLink(item)
 }
+document.addEventListener('click',event=>{
+  const link=event.target.closest?.('a[data-ybt-open]')
+  if(!link||!orbitReadPreview||ybtSubmitTarget(itemOf(active))!==link.href)return
+  const code=$('#code')
+  if(!code)return
+  if(navigator.clipboard?.writeText){
+    void navigator.clipboard.writeText(code.value).then(()=>toast('代码已复制，请在一本通原站粘贴并提交'),()=>toast('未能自动复制，可返回点击「复制代码」'))
+  }else toast('当前浏览器不支持自动复制，可返回点击「复制代码」')
+})
 const atResultKey='pending-atcoder-result'
 let atResultRun=false
 const atResultReady=()=>!!(orbitV2Reader&&me?.links?.at&&orbitActiveCaps?.atResults===true)

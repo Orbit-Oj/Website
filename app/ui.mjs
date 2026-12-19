@@ -287,7 +287,28 @@ let deviceRememberKey=null
 function forgetDeviceMailbox(){
   try{localStorage.removeItem(deviceMailboxStorageKey);return true}catch{return false}
 }
+let oauthMailboxUnlockRun=0,oauthMailboxRestoring=false,oauthMailboxLocked=null
+const canRememberOAuthMailbox=()=>orbitCleanMode&&!!(globalThis.indexedDB&&globalThis.crypto?.subtle)
+function cancelOAuthMailboxRestore(){
+  oauthMailboxUnlockRun++;oauthMailboxRestoring=false
+}
+async function resumeOAuthMailbox(){
+  if(!canRememberOAuthMailbox()||!mailUiAvailable()||!mail.keys[me.id]||secret||oauthMailboxRestoring||oauthMailboxLocked===me.id)return
+  const started=session,who=me.id,pub=mail.keys[who],run=++oauthMailboxUnlockRun
+  const same=()=>oauthMailboxUnlockRun===run&&session===started&&me?.id===who&&mailUiAvailable()&&mail.keys[who]===pub
+  oauthMailboxRestoring=true
+  try{
+    const row=await localOAuthMailbox('read',who)
+    if(!same()||row?.v!==1||row.pub!==pub||row.key?.extractable!==false||row.key?.algorithm?.name!=='AES-GCM'||row.key.algorithm.length!==256)return
+    const key=await restoreMailboxOnDevice(row.envelope,who,pub,row.key)
+    if(same()&&!secret)secret=key
+  }catch{/* Original password-encrypted backup remains the recovery path. */}
+  finally{
+    if(oauthMailboxUnlockRun===run){oauthMailboxRestoring=false;if(same()&&page==='mail')mailPage()}
+  }
+}
 async function resumeRememberedMailbox(){
+  if(orbitCleanMode)return resumeOAuthMailbox()
   if(!deviceRememberKey||!mailAccess||!me||!mail.keys[me.id])return
   const started=session,who=me.id,rememberKey=deviceRememberKey,pub=mail.keys[who]
   try{
@@ -352,7 +373,7 @@ async function restoreOrbitV2(){
       if(!await loadSession({...data,bank:sharedCatalog},'',active)||!active())return
       if(data.capabilities.mailPreview===true){
         const inbox=await orbitV2Reader.loadWorkspaceMail(data)
-        if(inbox&&active()&&!mailAccess&&orbitActiveCaps?.mailPreview===true){mail=inbox;mailAccess=true;render()}
+        if(inbox&&active()&&!mailAccess&&orbitActiveCaps?.mailPreview===true){mail=inbox;mailAccess=true;void resumeOAuthMailbox();render()}
       }
     }catch(error){
       if(!active())return
@@ -496,19 +517,21 @@ async function loadSession(v,cred,stillValid=()=>modal.open){
   const saved=changed?await packHeaders(v.me.id):localHeaders
   if(before!==session||changed&&!stillValid())return
   if(orbitReadPreview&&(changed||!v.mailAccess||mail.keys[me.id]!==v.mail.keys[me.id])){
-    secret=null;thread='';localPage=1;orbitMailReadRun++
+    cancelOAuthMailboxRestore();secret=null;thread='';localPage=1;orbitMailReadRun++
   }
   localHeaders=saved
   token=cred;roster=v.roster;mail=v.mail;records=v.records;mailAccess=v.mailAccess;orbitActiveCaps=v.capabilities??null
   me={...v.me,links:linksFor(v.me,records)}
   if(changed){setPrefs();currentList=contestId=currentTopic='';taskReturn='bank'}
   if(changed||v.bank!==sharedCatalog){sharedCatalog=v.bank;assemble()}
+  void resumeOAuthMailbox()
   render()
   if(orbitReadPreview&&v.capabilities?.atResults)queueMicrotask(maybeSyncReturnedAtCoder)
   if(changed)rememberRoute(true)
   return true
 }
 function logout(){
+  cancelOAuthMailboxRestore();oauthMailboxLocked=null
   session++;autoLoginRun++;orbitMailReadRun++;secret=null;deviceRememberKey=null;token='';me=null;mailAccess=false;mail=empty('Mail');records=empty('Submissions');roster={members:[]}
   orbitActiveCaps=null;orbitCatalogPhase='';pending.clear();modal.close();modal.innerHTML='';sharedCatalog=null;localHeaders=[];assemble();restorePacks();active='';part='';thread='';statusLine='';statusFailed=false
   currentList=currentTopic=contestId='';tabForum='全部';profileTab='overview';taskReturn='bank'
@@ -562,6 +585,7 @@ async function sendOrbitV2Submission(scope,req){
 }
 let orbitMailReadRun=0
 function revokeOrbitPreviewMail(){
+  cancelOAuthMailboxRestore()
   orbitMailReadRun++;mailAccess=false;secret=null;thread='';localPage=1;mail=empty('Mail')
   render()
 }
@@ -730,9 +754,9 @@ function taskPage(){
   <div class="ide-launch"><button type="button" class="btn primary" data-a="openIde" aria-controls="taskIdePanel" aria-expanded="${idePanelOpen}">${idePanelOpen?'跳到 IDE':'打开 IDE'}</button></div>
   <section id="taskIdePanel" aria-label="C++17 本地 IDE" class="panel stack editor-panel"${idePanelOpen?'':' hidden'}><div class="bar wrap"><h3>${ico('code')}　C++17</h3><span class="sub" id="autosave">本机草稿</span><div class="actions">${icon('toStory','返回题面','up','mobile')}<button type="button" class="icon" data-a="editorTheme" aria-label="编辑器浅色背景" aria-pressed="${editMode==='light'}" title="${editorThemeAction(editMode)}">${ico(editMode==='light'?'moon':'sun')}</button>${icon('downloadCode','下载 .cpp 文件','dl')}${btn('closeIde','收起 IDE','','quiet')}</div></div>
   <div class="editor" data-editor-theme="${editMode}"><div class="gutter mono" aria-hidden="true"></div><textarea class="code" data-task="${h(active)}" wrap="off" aria-label="C++17 代码" spellcheck="false" autocorrect="off" autocapitalize="off" id="code">${h(draft)}</textarea></div>
-  <div class="actions">${btn('copy','复制代码')}${atcoderHandoffLink(x)}${x.oj==='at'?atResultButton():''}${['cf','ybt'].includes(x.oj)||!orbitReadPreview&&x.oj==='at'?btn('remote','提交评测','next','primary'):''}${btn('archive','归档代码','dl','primary')}</div>
+  <div class="actions">${btn('copy','复制代码')}${originalJudgeHandoffLink(x)}${x.oj==='at'?atResultButton():''}${x.oj==='cf'||!orbitReadPreview&&['at','ybt'].includes(x.oj)?btn('remote','提交评测','next','primary'):''}${btn('archive','归档代码','dl','primary')}</div>
   ${ideMarkup(x.id,x.detail)}
-  <div class="note">归档后代码对登录且获邀的小组成员可见，普通成员无法修改。归档不会触发评测。${x.oj==='orbit'?'本题用于离线练习。':x.oj==='lg'?'点击去洛谷提交，原站评测。':x.oj==='at'&&orbitReadPreview?'代码仍在 AtCoder 原站提交。已绑定的账号可在返回后同步公开判定和分数。':'提交评测使用本机浏览器助手；原站评测，提交前核对本人账号。'}</div></section></div>`
+  <div class="note">归档后代码对登录且获邀的小组成员可见，普通成员无法修改。归档不会触发评测。${x.oj==='orbit'?'本题用于离线练习。':x.oj==='lg'?'点击去洛谷提交，原站评测。':x.oj==='at'&&orbitReadPreview?'代码仍在 AtCoder 原站提交。已绑定的账号可在返回后同步公开判定和分数。':x.oj==='ybt'&&orbitReadPreview?'代码只复制到剪贴板，请在一本通原站粘贴并提交。提交间隔和次数以原站提示为准。':'提交评测使用本机浏览器助手；原站评测，提交前核对本人账号。'}</div></section></div>`
   const area=$('#code')
   area.style.fontSize=prefs().font+'px';area.style.tabSize=prefs().indent
   const gutter=$('.gutter')
@@ -798,12 +822,12 @@ function importDialog(){
 
 function mailboxSetup(){
   check(me&&mailAccess&&mailUiAvailable(),'信箱尚未授权')
-  const pub=mail.keys[me.id],copy=readMailboxBackup()
+  const pub=mail.keys[me.id],copy=readMailboxBackup(),oauthRemember=canRememberOAuthMailbox()
   dialog(pub?'解锁信箱':'开通信箱',`<p>${pub?'用本机加密备份或从其他设备导入的备份解锁。':'密钥在本机生成。请保存加密备份，忘记口令或丢失备份将无法恢复历史正文。'}</p>
     <div class="note">${orbitReadPreview?previewMailboxNote+' 仅会话成员可看到对应的消息元数据。':'参与人、时间和已读进度等元数据对可读私信库的成员可见。'} 正文只以密文上传。</div>
     <label>本机信箱口令（请勿使用 GitHub 密码）<input type="password" minlength="12" required autocomplete="off" name="pass" placeholder="至少 12 个字符"></label>
     ${pub||copy?'<label>导入本人的加密备份<input name="backup" type="file" accept=".json" '+(copy?'':'required')+'></label>':''}
-    ${deviceRememberKey?'<label class="flex"><input type="checkbox" name="rememberMail" checked>在此设备加密记住信箱</label><small>下次自动登录后，信箱也会打开。不保存信箱口令。</small>':orbitReadPreview?'<small>联调密钥独立保存为加密备份，刷新后需用本地口令解锁。</small>':'<small>如需记住信箱，请先用「记住此设备」登录 Orbit OJ。</small>'}`,
+    ${deviceRememberKey||oauthRemember?'<label class="flex"><input type="checkbox" name="rememberMail" checked>在此设备加密记住信箱</label><small>同一浏览器登录同一个账号后自动打开，不保存口令。公共设备请取消勾选。</small>':orbitReadPreview?'<small>联调密钥独立保存为加密备份，刷新后需用本地口令解锁。</small>':'<small>如需记住信箱，请先用「记住此设备」登录 Orbit OJ。</small>'}`,
     async d=>{
       const who=me.id,s=session,pw=d.get('pass'),f=d.get('backup'),activeDeviceKey=deviceRememberKey
       let bundle=copy
@@ -813,19 +837,31 @@ function mailboxSetup(){
         bundle=orbitReadPreview?imported.bundle:imported
       }
       if(!bundle&&!pub)bundle=await makeMailbox(who,pw)
-      const cached=activeDeviceKey&&d.has('rememberMail')?await rememberMailboxOnDevice(bundle,who,pw,pub,activeDeviceKey):null
+      const remember=d.has('rememberMail')
+      let oauthKey
+      if(oauthRemember&&remember){
+        try{oauthKey=await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt'])}catch{}
+      }
+      const cacheKey=oauthRemember?oauthKey:activeDeviceKey
+      const cached=cacheKey&&remember?await rememberMailboxOnDevice(bundle,who,pw,pub,cacheKey):null
       const k=cached?.key??await unlock(bundle,who,pw,pub)
       check(session===s&&modal.open)
       if(!pub||f?.size)check(save(mailboxBackupKey,orbitReadPreview?{purpose:previewMailboxLabel,bundle}:bundle),'无法保存加密备份')
       if(!pub){exportMailboxBackup(who,bundle);await sendRequest('Mail',request('key',{pub:bundle.pub}))}
       if(session!==s||orbitReadPreview&&!mailUiAvailable())return
-      if(activeDeviceKey&&deviceRememberKey===activeDeviceKey){
+      if(oauthRemember&&me?.id===who){
+        try{
+          if(!remember)await localOAuthMailbox('delete',who)
+          else if(oauthKey&&cached?.envelope&&mail.keys[who]===bundle.pub)await localOAuthMailbox('write',who,{v:1,pub:bundle.pub,key:oauthKey,envelope:cached.envelope})
+          else toast('本次已解锁，未能记住此设备')
+        }catch{toast(remember?'本次已解锁，浏览器无法记住此设备':'未能取消记住，请清除本站浏览器数据')}
+      }else if(activeDeviceKey&&deviceRememberKey===activeDeviceKey){
         if(!d.has('rememberMail'))forgetDeviceMailbox()
         else if(cached?.envelope){
           try{localStorage.setItem(deviceMailboxStorageKey,cached.envelope)}catch{toast('浏览器无法保存信箱，本次已解锁')}
         }else toast('信箱未能加密保存，本次已解锁')
       }
-      secret=k;mailPage()
+      if(session===s&&me?.id===who&&mailUiAvailable()){if(orbitCleanMode)oauthMailboxLocked=null;secret=k;if(page==='mail')mailPage()}
     },pub?'在此设备解锁':'生成备份并登记公钥')
 }
 function compose(group){
@@ -855,7 +891,7 @@ function mailPage(){
   const my=me?.id
   $('#view').innerHTML=`<div class="bar wrap"><h1>站内信${orbitReadPreview&&!orbitCleanMode?' · 联调':''}</h1><div class="actions">${my?btn('refresh','刷新','sync'):''}${secret&&mail.keys[my]?icon('lock','锁定信箱并忘记本机解锁','lock')+btn('group','建群','plus')+btn('compose','写私信','edit','primary'):''}</div></div>${orbitReadPreview?'<p class="note space">'+previewMailboxNote+'</p>':''}<div class="space" id="box"></div>`
   if(!my){$('#box').innerHTML=blank('lock','登录后打开信箱','与小组成员交换消息，或创建加密群聊。',btn('login','成员登录','lock','primary'));return}
-  if(!secret&&autoLoginPending===autoLoginRun){
+  if(!secret&&(autoLoginPending===autoLoginRun||oauthMailboxRestoring)){
     $('#box').innerHTML=blank('mail','正在恢复信箱','如果本机已保存加密解锁信息，将自动打开。');return
   }
   if(!secret||!mail.keys[my]){
@@ -1034,7 +1070,16 @@ async function act(action,button){
   }
   if(a==='unlock')mailboxSetup()
   if(a==='backup'&&me&&mailUiAvailable())exportMailboxBackup(me.id,readMailboxBackup())
-  if(a==='lock'){secret=null;const forgotten=forgetDeviceMailbox();mailPage();if(!forgotten)toast('未能删除信箱解锁缓存，请清除该站点的浏览器数据')}
+  if(a==='lock'){
+    cancelOAuthMailboxRestore();secret=null
+    if(orbitCleanMode&&me){
+      const who=me.id,s=session;oauthMailboxLocked=who
+      try{await localOAuthMailbox('delete',who)}catch{if(session===s)toast('未能删除信箱解锁缓存，请清除该站点的浏览器数据')}
+      if(session===s&&me?.id===who&&page==='mail')mailPage()
+    }else{
+      const forgotten=forgetDeviceMailbox();mailPage();if(!forgotten)toast('未能删除信箱解锁缓存，请清除该站点的浏览器数据')
+    }
+  }
   if(a==='thread'){thread=k;localPage=1;mailPage()}
   if(a==='older'){localPage++;mailPage()}
   if(a==='compose'||a==='group')compose(a==='group')
