@@ -1,3 +1,4 @@
+import {gatewayEnabled, gatewayRoute, canonicalMember, serveGateway} from './gateway.mjs';
 // Standalone Pages advanced-mode Worker. Never publish this directory as static files.
 const flowCookie = '__Host-orbit_v2_flow', sessionCookie = '__Host-orbit_v2_session';
 const flowAge = 300, sessionAge = 7 * 86400;
@@ -57,6 +58,10 @@ async function callback(req,env,u) {
     user=await providerJson('https://api.github.com/user',{headers:{Accept:'application/vnd.github+json',Authorization:'Bearer '+token.access_token,'User-Agent':'orbit-oj-auth-v2'}});
   } catch {return badLogin('provider');}
   if(!Number.isSafeInteger(user?.id) || user.id<1 || typeof user.login!=='string' || !/^[a-zA-Z0-9_-]{1,100}$/.test(user.login)) return badLogin('provider');
+  if(gatewayEnabled(env)) {
+    const candidate=await env.DB.prepare('SELECT role FROM orbit_v2_members WHERE github_id=? AND active=1').bind(user.id).first();
+    if(!candidate||!await canonicalMember(env,user.id,candidate.role)) return badLogin('not_invited');
+  }
   const sid=random(), now=seconds();
   // Activation is an explicit operator decision. A GitHub login is not enrollment.
   const insert=env.DB.prepare(`INSERT INTO orbit_v2_sessions(session_hash,github_id,login,expires)
@@ -77,7 +82,12 @@ async function route(req,env,u) {
     h.set('Content-Security-Policy',"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
     return new Response(r.body,{status:r.status,headers:h});
   }
-  const method=({'/auth/start':'GET','/auth/callback':'GET','/api/me':'GET','/auth/logout':'POST'})[p];
+  const preview=p==='/preview';
+  const previewEnabled=gatewayEnabled(env)&&env.ORBIT_PREVIEW_ASSET==='enabled';
+  if(preview&&!previewEnabled) return json(404,{error:'not_found'});
+  if(preview&&!['GET','HEAD'].includes(req.method)) return reply(405,null,{Allow:'GET, HEAD'});
+  if(gatewayRoute(p)&&!gatewayEnabled(env)) return json(404,{error:'not_found'});
+  const method=preview?req.method:gatewayRoute(p)?'GET':({'/auth/start':'GET','/auth/callback':'GET','/api/me':'GET','/auth/logout':'POST'})[p];
   if(!method) return json(404,{error:'not_found'});
   if(req.method!==method) return reply(405,null,{Allow:method});
   if((p==='/auth/start'||p==='/auth/callback')&&(!env.GITHUB_CLIENT_ID||!env.GITHUB_CLIENT_SECRET)) return badLogin('service');
@@ -89,10 +99,26 @@ async function route(req,env,u) {
     if(sid) await env.DB.prepare('DELETE FROM orbit_v2_sessions WHERE session_hash=?').bind(await digest(sid)).run();
     return reply(204,null,{},[cleanedSession(),cookie(flowCookie,'',0)]);
   }
-  if(!sid) return json(401,{error:'signed_out'});
-  const member=await env.DB.prepare(`SELECT s.login,m.role FROM orbit_v2_sessions s JOIN orbit_v2_members m ON m.github_id=s.github_id
+  if(!sid) return preview?redirect('/'):json(401,{error:'signed_out'});
+  const member=await env.DB.prepare(`SELECT s.login,s.github_id,m.role FROM orbit_v2_sessions s JOIN orbit_v2_members m ON m.github_id=s.github_id
     WHERE s.session_hash=? AND s.expires>? AND m.active=1`).bind(await digest(sid),seconds()).first();
-  if(!member || !roles.has(member.role)) return json(401,{error:'signed_out'},[cleanedSession()]);
+  if(!member || !roles.has(member.role)) return preview?redirect('/',[cleanedSession()]):json(401,{error:'signed_out'},[cleanedSession()]);
+  if(preview){
+    if(!await canonicalMember(env,member.github_id,member.role)) return redirect('/');
+    const r=await env.ASSETS.fetch(new Request(u.origin+'/preview.html',{method:req.method}));
+    // The full app already has a generated hash-based script CSP in its HTML.
+    // A second script-src policy here would reject its verified inline bundle.
+    const h=new Headers(r.headers);
+    for(const [k,v] of Object.entries(headers)) h.set(k,v);
+    h.set('Content-Security-Policy',"frame-ancestors 'none'; base-uri 'none'");
+    return new Response(r.body,{status:r.status,headers:h});
+  }
+  if(gatewayRoute(p)) return serveGateway(req,env,u,member);
+  if(gatewayEnabled(env)) {
+    const effective=await canonicalMember(env,member.github_id,member.role);
+    if(!effective) return json(401,{error:'signed_out'});
+    return json(200,{login:member.login,role:effective.role,...(previewEnabled?{readPreview:true}:{})});
+  }
   return json(200,{login:member.login,role:member.role});
 }
 export default {async fetch(req,env) {

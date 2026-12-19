@@ -1,5 +1,6 @@
 const el = id => document.getElementById(id);
 const title = el('title'), subtitle = el('subtitle'), notice = el('notice');
+const openPreview = el('open-preview');
 const signin = el('signin'), retry = el('retry'), signout = el('signout');
 const roles = new Map([['owner','站长'],['admin','管理员'],['member','普通成员']]);
 const messages = new Map([
@@ -21,6 +22,7 @@ function renderGuest() {
   subtitle.textContent = '只用 GitHub 确认身份。无需加入 GitHub 组织，也不用手动创建 Token。';
   signin.hidden = false;
   signout.hidden = true;
+  openPreview.hidden = true;
 }
 async function loadSession(initial = false) {
   retry.hidden = true;
@@ -43,6 +45,7 @@ async function loadSession(initial = false) {
     title.textContent = '登录成功';
     subtitle.textContent = login ? '@' + login + ' · ' + role : role;
     signout.hidden = false;
+    openPreview.hidden = data.readPreview !== true;
     status('试用会话已建立。');
   } catch {
     renderGuest();

@@ -174,7 +174,7 @@ async function loadPaper(){
   const button=box.querySelector('button')
   button.disabled=true;button.textContent='正在读取…'
   try{
-    const buf=await databaseFile(token,paper.file)
+    const buf=await (orbitV2Reader?orbitV2Reader.catalogFile(paper.file):databaseFile(token,paper.file))
     check(await hash(buf)===paper.sha256,'试卷校验失败，请同步题库后重试')
     if(!box.isConnected)return
     const link=URL.createObjectURL(new Blob([buf],{type:'application/pdf'}))
@@ -200,7 +200,7 @@ async function problemContent(x,part){
   if(!value&&me&&x.packet?.[key]){
     el.textContent='正在读取小组题包…'
     try{
-      const raw=await databaseFile(token,x.packet.file)
+      const raw=await (orbitV2Reader?orbitV2Reader.catalogFile(x.packet.file):databaseFile(token,x.packet.file))
       check(await hash(raw)===x.packet.sha256,'小组题包未通过校验')
       const stream=new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))
       const group=await new Response(stream).json()
@@ -210,7 +210,7 @@ async function problemContent(x,part){
     }catch{tip='小组题包暂时不可用，请同步题库。'}
   }
   if(!el.isConnected)return
-  if(!value&&me&&x[key+'File']){
+  if(!value&&me&&!orbitReadPreview&&x[key+'File']){
     el.textContent='正在读取私库…'
     try{value=await content(token,'Database',x[key+'File'],isSol);x[key]=value}
     catch{tip='私库内容暂时不可用。'}

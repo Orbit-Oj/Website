@@ -41,8 +41,11 @@ function showMessage(target,message,feedback=false){
 }
 function showError(target,error){showMessage(target,friendly(error),error?.requestFailure===true)}
 function toast(s,feedback=false){const t=$('#toast');showMessage(t,s,feedback);t.hidden=false;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>t.hidden=true,feedback?12000:4500)}
-const btn=(a,t,i='',cls='')=>`<button type="button" class="btn ${cls}" data-a="${h(a)}">${i?ico(i,16):''}${h(t)}</button>`
-const icon=(a,t,i,cls='')=>`<button type="button" class="icon ${cls}" data-a="${h(a)}" aria-label="${h(t)}" title="${h(t)}">${ico(i)}</button>`
+const orbitUnavailableActions=new Set(['register','archive','remote','postTask','post','postReply','lockTopic','publishRace',
+  'bind','homebind','reviews','approve','reject','roleRequest','edit','import','myHistory','sync','batch','probe'])
+function orbitActionAvailable(a){return !orbitReadPreview||!orbitUnavailableActions.has(String(a).split(':',1)[0])}
+const btn=(a,t,i='',cls='')=>orbitActionAvailable(a)?`<button type="button" class="btn ${cls}" data-a="${h(a)}">${i?ico(i,16):''}${h(t)}</button>`:''
+const icon=(a,t,i,cls='')=>orbitActionAvailable(a)?`<button type="button" class="icon ${cls}" data-a="${h(a)}" aria-label="${h(t)}" title="${h(t)}">${ico(i)}</button>`:''
 const ext=(url,t)=>`<a class="btn" target="_blank" rel="noopener noreferrer" href="${h(url)}">${h(t)} ${ico('out',15)}</a>`
 const pill=(s,c='')=>`<span class="pill ${c}">${h(s)}</span>`
 const label=id=>roster.members.find(m=>m.id===id)?.login||'已移除成员'
@@ -246,6 +249,7 @@ const registrationStatus='https://github.com/Orbit-Oj/Website/issues?q='+encodeU
 const inviteAccept='https://github.com/orgs/Orbit-Oj/invitation'
 const personalTokenUrl='https://github.com/settings/personal-access-tokens/new?name=Orbit-OJ&target_name=Orbit-Oj&expires_in=90&contents=read&issues=write'
 function register(){
+  if(orbitReadPreview){orbitV2Login();return}
   dialog('注册 Orbit OJ',`<p>开放注册：使用本人 GitHub 账号，无需邀请码或站长逐人审核。</p>
   <div class="note">注册申请会公开显示 GitHub 用户名。不要在申请中填写任何 Token、密码或 OJ 凭证。所有已注册成员可以查看组内公开的提交代码和记录，私信正文仍加密。</div>
   <section class="stack"><h3>1. 绑定 GitHub</h3><p class="sub">在 GitHub 登录后，保持预填内容不变，点击 Submit new issue。系统只认实际申请人，自动发送普通成员邀请。</p><div class="actions">${ext(registrationIssue,'使用 GitHub 注册')}</div>
@@ -280,8 +284,27 @@ async function forgetDeviceCredential(){
   const mailRemoved=forgetDeviceMailbox(),legacyRemoved=forgetLegacyCredential()
   try{await localAutomaticCredential('delete');return mailRemoved&&legacyRemoved}catch{return false}
 }
+// Build-only opt-in: the legacy Pages artifact never calls an OAuth endpoint.
+const orbitV2Reader=orbitReadPreview&&location.protocol==='https:'?createOrbitV2Reader({enabled:true,pageUrl:location.href}):null
+let orbitV2Restoring=false
+async function restoreOrbitV2(){
+  if(!orbitV2Reader||orbitV2Restoring||me||modal.open)return
+  const serial=session,active=()=>session===serial&&!modal.open&&!me
+  orbitV2Restoring=true
+  try{
+    const view=await orbitV2Reader.load(sharedCatalog)
+    if(active())await loadSession(view,'',active)
+  }catch(error){
+    if(active()&&error.status!==401)toast(friendly(error))
+  }finally{orbitV2Restoring=false}
+}
+function orbitV2Login(){
+  if(!orbitV2Reader){dialog('新版登录试用','<p>需要在配置了新版登录的 HTTPS 站点打开此预览。</p>');return}
+  dialog('新版 Orbit OJ 登录预览',`<p>使用 GitHub 身份验证，不需要组织邀请或个人令牌。当前只读，可查看已授权题库、评测记录和讨论。</p><div class="actions"><a class="btn primary" href="${h(orbitV2Reader.authStart)}">继续使用 GitHub</a></div>`)
+}
 let autoLoginRun=0,autoLoginPending=null
 async function restoreAutomaticLogin(){
+  if(orbitReadPreview)return restoreOrbitV2()
   if(!globalThis.crypto?.subtle||!globalThis.indexedDB||!navigator.onLine||me||modal.open||autoLoginPending===autoLoginRun)return
   const serial=++autoLoginRun,currentSession=session
   autoLoginPending=serial
@@ -312,6 +335,7 @@ async function restoreAutomaticLogin(){
   }
 }
 function login(useToken=false){
+  if(orbitReadPreview){orbitV2Login();return}
   if(!useToken&&autoLoginPending===autoLoginRun){toast('正在恢复登录，请稍候');return}
   autoLoginRun++
   const saved=savedDeviceCredential()
@@ -386,6 +410,7 @@ function confirmForgetDeviceCredential(){
     async()=>{check(await forgetDeviceCredential(),'无法删除本机凭证，请清除该站点的浏览器数据');login(true);return false},'删除本机凭证')
 }
 function roleRequest(target){
+  check(!orbitReadPreview,'新版登录预览目前只读，暂不能修改成员角色。')
   check(me?.role==='owner','仅服主可管理管理员')
   const selected=member(roster,target)
   check(selected.role!=='owner','不能修改服主角色')
@@ -418,7 +443,7 @@ async function refresh(){
   if(!me)return login()
   const checkSession=session
   try{
-    const v=await signIn(token,sharedCatalog)
+    const v=orbitV2Reader?await orbitV2Reader.load(sharedCatalog):await signIn(token,sharedCatalog)
     if(checkSession!==session)return
     let completed
     for(const [id,item] of pending){
@@ -432,6 +457,7 @@ async function refresh(){
   }catch(e){if([401,403,404].includes(e.status)||e.message.includes('撤销'))logout();throw e}
 }
 async function sendRequest(scope,req){
+  check(!orbitReadPreview,'新版登录预览目前只读，尚未开放此操作。')
   check(me&&token,'请先登录')
   check(scope!=='Mail'||mailAccess,'信箱尚未授权')
   const s=session,name=requestOperation(req)
@@ -493,6 +519,7 @@ async function sendRequest(scope,req){
 }
 
 async function startSync(){
+  if(orbitReadPreview)return
   for(const oj of ['cf','at']){
     if(!me?.links?.[oj])continue
     const slot=oj+':'+me.links[oj].toLowerCase()
@@ -736,6 +763,7 @@ function dataPanel(el){
 
 async function act(action,button){
   const [a,...tail]=action.split(':'),k=tail.join(':')
+  if(!orbitActionAvailable(a)){toast('新版登录预览目前只读。');return}
   if(a==='close')modal.close()
   if(a==='requestFeedback'){modal.close();$('#toast').hidden=true;currentTopic='';tabForum='站务反馈';go('forum');return}
   if(a==='nav'){
@@ -752,7 +780,10 @@ async function act(action,button){
   if(a==='forgetDeviceCredential')confirmForgetDeviceCredential()
   if(a==='register')register()
   if(a==='roleRequest')roleRequest(k)
-  if(a==='logout'){autoLoginRun++;const forgotten=await forgetDeviceCredential();logout();if(!forgotten)toast('未能删除本机凭证，请清除该站点的浏览器数据')}
+  if(a==='logout'){
+    if(orbitV2Reader){await orbitV2Reader.logout();logout();return}
+    autoLoginRun++;const forgotten=await forgetDeviceCredential();logout();if(!forgotten)toast('未能删除本机凭证，请清除该站点的浏览器数据')
+  }
   if(a==='refresh')await refresh()
   if(a==='hide'){filter.hide=!filter.hide;catalog()}
   if(a==='clear'){matchClear();catalog()}

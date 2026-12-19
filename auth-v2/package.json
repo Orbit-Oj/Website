@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
-    "test": "node --test tests/auth.test.mjs",
+    "test": "node --test tests/*.test.mjs",
     "test:browser": "node tests/login-ui.cjs"
   },
   "devDependencies": {

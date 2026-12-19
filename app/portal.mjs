@@ -79,7 +79,7 @@ function routeShell(){
   root.innerHTML=`<div id="shade" data-a="drawer-close"></div>
   <aside id="side" aria-label="侧边导航">
     <div class="bar sidebrand"><button type="button" data-a="nav:home" aria-label="Orbit OJ 主页">${logo}</button>${icon('drawer-close','关闭菜单','close','mobile')}</div>
-    <nav>${['home','bank','lists','contest','logs'].map(nav).join('')}<hr>${['forum','mail'].map(nav).join('')}<hr>${['saved','user'].map(nav).join('')}</nav>
+    <nav>${['home','bank','lists','contest','logs'].map(nav).join('')}<hr>${(orbitReadPreview?['forum']:['forum','mail']).map(nav).join('')}<hr>${['saved','user'].map(nav).join('')}</nav>
     <div class="userbox"><button class="user flex" data-a="nav:user"><span class="avatar">${h(nameMe().slice(0,1).toUpperCase())}</span><span class="grow"><b class="cut">${h(nameMe())}</b><small>${me?roleName[me.role]:'本地模式'}</small></span>${ico('right',17)}</button></div>
   </aside>
   <div class="shell"><header class="mainbar"><div class="bar top">
@@ -89,9 +89,9 @@ function routeShell(){
    <button class="global desktop" data-a="find">${ico('search',16)} 搜索题目 <kbd>Ctrl K</kbd></button>
    ${icon('find','搜索题目','search','mobile')}
    ${update?icon('nav:user','有新版本','dl'):''}
-   ${me?icon('refresh','同步数据','sync')+`<button class="topmail" data-a="nav:mail" aria-label="信箱">${ico('mail',20)}${unread?'<b>'+unread+'</b>':''}</button><button class="avatar" data-a="nav:user">${h(nameMe()[0])}</button>`:btn('login','登录 / 注册','user','primary')}
+   ${me?icon('refresh','同步数据','sync')+(orbitReadPreview?'':`<button class="topmail" data-a="nav:mail" aria-label="信箱">${ico('mail',20)}${unread?'<b>'+unread+'</b>':''}</button>`)+`<button class="avatar" data-a="nav:user">${h(nameMe()[0])}</button>`:btn('login',orbitReadPreview?'登录':'登录 / 注册','user','primary')}
    </div></div></header>
-   <div class="inside"><div id="view"></div></div>
+   <div class="inside">${orbitReadPreview?'<p class="note space">新版 GitHub 登录 · 只读预览。可查看已授权题库、评测记录和讨论；私信与在线写入暂未开放。</p>':''}<div id="view"></div></div>
   </div>`
   drawer(false)
 }
@@ -128,12 +128,12 @@ const bindingHandle=oj=>oj==='lg'?'洛谷数字 UID':oj==='ybt'?'一本通 UID�
 const ybtRecords=uid=>'https://ybt.ssoier.cn/status.php?showname='+encodeURIComponent(uid)
 function bindings(){
   const waiting=Object.values(records.bindings||{}).filter(b=>b.status==='pending'&&me&&elevated(me))
-  return `<section class="panel binds">${heading('绑定 OJ',waiting.length?btn('reviews','待审核 '+waiting.length):ico('link',18))}
+  return `<section class="panel binds">${heading(orbitReadPreview?'OJ 账号':'绑定 OJ',waiting.length?btn('reviews','待审核 '+waiting.length):ico('link',18))}
     ${['cf','at','lg','ybt'].map(oj=>{
       const b=records.bindings?.[me?.id+':'+oj],handle=me?.links?.[oj],pending=b?.status==='pending'
       return `<div class="providerline flex">${platformIcon(oj)}<div class="grow"><strong>${platName[oj]}</strong><small class="cut">${h(handle|| (pending?'待核验 · '+b.handle:b?.status==='rejected'?'申请已驳回':'未绑定'))}</small></div>${btn('bind:'+oj,handle?'管理':pending?'查看':'绑定','',!handle&&!pending?'tint':'')}</div>`
     }).join('')}
-    ${!me?'<small class="footnote">登录小组后可绑定账号。CF 和 AtCoder 支持公开成绩同步。</small>':''}</section>`
+    ${!me&&!orbitReadPreview?'<small class="footnote">登录小组后可绑定账号。CF 和 AtCoder 支持公开成绩同步。</small>':''}</section>`
 }
 function bindingBox(oj){
   check(['cf','at','lg','ybt'].includes(oj))
@@ -394,7 +394,7 @@ function forumPage(){
     $('#view').innerHTML=`<button class="link flex back" data-a="nav:forum">${ico('back')} 返回讨论区</button>
      ${stage(t.title,t.section+' · '+t.replies.length+' 条回复',elevated(me)?btn('lockTopic',t.locked?'解锁':'锁定讨论','lock'):'')}
      <section class="panel">${t.problem&&itemOf(t.problem)?btn('task:'+t.problem,'关联题目 '+t.problem,'book'):''}${entry(t)}${t.replies.map(entry).join('')}</section>
-     ${t.locked?'<p class="note space">话题已锁定</p>':'<textarea class="space" id="postText" maxlength="3000" placeholder="写下你的回复"></textarea><div class="space">'+btn('postReply','回复','sent','primary')+'</div>'}`
+     ${t.locked?'<p class="note space">话题已锁定</p>':orbitReadPreview?'<p class="note space">当前只读预览，暂不能回复。</p>':'<textarea class="space" id="postText" maxlength="3000" placeholder="写下你的回复"></textarea><div class="space">'+btn('postReply','回复','sent','primary')+'</div>'}`
     return
   }
   $('#view').innerHTML=stage('讨论区','和小组成员交流题目、算法与训练安排。',btn('post','发布讨论','plus','primary'))+
@@ -552,7 +552,7 @@ assemble()
 restorePacks()
 render()
 rememberRoute(true)
-if(location.protocol==='https:'&&location.hostname==='orbit-oj.github.io'&&'serviceWorker' in navigator){
+if(!orbitReadPreview&&location.protocol==='https:'&&location.hostname==='orbit-oj.github.io'&&'serviceWorker' in navigator){
   navigator.serviceWorker.register('./sw.js').then(reg=>reg.update()).catch(()=>{})
 }
 if(navigator.onLine)versions().catch(()=>{})
