@@ -65,7 +65,7 @@ const {chromium}=require('playwright-core')
   await nav('mail');await unlocked()
   await p.reload();await signed();await nav('mail');await unlocked()
   await nav('user')
-  await click('logout');assert.equal(await mailEnvelope(),null)
+  await click('logout');await p.locator('#side .userbox b').filter({hasText:'本地访客'}).waitFor({state:'attached'});assert.equal(await mailEnvelope(),null)
   await p.reload();await p.locator('[data-a="login"]').first().waitFor({state:'attached'})
   assert.equal(await p.locator('[data-a="logout"]').count(),0)
   // Legacy vault migration must preserve its existing wrapping key, with no new passphrase.
