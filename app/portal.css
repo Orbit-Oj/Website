@@ -172,3 +172,17 @@ label,form,.actions,.actions>*,.bar>div:not(.ring),.flex>div,.stack>*,#view,.wra
 .story .prose td,.story .prose th{padding:6px 12px;border:1px solid var(--line)}
 html[data-theme=dark] .statement-meta a,html[data-theme=dark] .story .prose a{color:#9fb8ff}
 
+
+.problem-pagination{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.75rem;margin-top:1rem}
+.problem-page-buttons,.problem-page-jump{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:.3rem}
+.problem-page-button,.problem-page-jump input[type=number]{min-block-size:2.5rem;border:1px solid var(--line);border-radius:.5rem;background:var(--panel,#fff);color:inherit;font:inherit;font-size:.875rem}
+.problem-page-button{min-inline-size:2.5rem;padding:.25rem .55rem;cursor:pointer;font-variant-numeric:tabular-nums}
+.problem-page-button:hover:not(:disabled):not([aria-current]){background:var(--line);color:var(--blue)}
+.problem-page-button[aria-current=page]{background:var(--blue);border-color:var(--blue);color:white;font-weight:700}
+.problem-page-button:disabled{opacity:.42;cursor:default}
+.problem-page-button:focus-visible,.problem-page-jump input[type=number]:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.problem-page-gap{padding:0 .2rem;color:var(--sub)}
+.problem-page-jump input[type=number]{width:4.7rem;padding:.25rem .45rem}
+.problem-page-jump .sub{margin-inline-end:.25rem}
+[data-theme=dark] .problem-page-button:not([aria-current=page]),[data-theme=dark] .problem-page-jump input[type=number]{background:#18233a}
+@media(max-width:600px){.problem-pagination{justify-content:center}.problem-page-buttons{inline-size:100%}.problem-page-button,.problem-page-jump input[type=number]{min-height:2.75rem}.problem-page-button{min-inline-size:2rem;padding-inline:.35rem}}

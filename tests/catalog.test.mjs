@@ -78,3 +78,23 @@ test('old AtCoder live IDs and offset contest letters are distinct from URL slug
   assert.equal(tasks.find('ARC059C')[0].id,'arc059_a')
   assert.equal(tasks.find('ARC059E')[0].id,'arc059_c')
 })
+
+test('bank browsing has natural ID order without changing search relevance or catalog input',()=>{
+  const mixed=[
+    ['lg','P4779'],['lg','P10010'],['lg','B2002'],['lg','P1002'],
+    ['cf','CF120A'],['at','abc100_a'],['lg','B2001'],['lg','P1001'],['cf','CF4A10'],
+    ['ybt','YBT10000'],['cf','CF4A2'],['at','abc099_a'],['cf','CF4A'],['ybt','YBT1000'],
+    ['orbit','O1001'],['lg','SP2'],['lg','SP1']
+  ].map(([oj,id])=>({oj,id,title:'Example '+id,tags:[]}))
+  const index=makeSearch(mixed)
+  const ids=list=>list.map(x=>x.id)
+  assert.deepEqual(ids(index.browse('  ')),[
+    'O1001','P1001','P1002','P4779','P10010','B2001','B2002','SP1','SP2',
+    'CF4A','CF4A2','CF4A10','CF120A','abc099_a','abc100_a','YBT1000','YBT10000'
+  ])
+  assert.equal(index.browse(''),index.browse('  '))
+  assert.deepEqual(ids(index.browse('https://www.luogu.com.cn/problem/P1002')),['P1002'])
+  assert.deepEqual(ids(index.browse('CF4')),ids(index.find('CF4')))
+  assert.equal(index.find(''),mixed)
+  assert.equal(mixed[0].id,'P4779')
+})

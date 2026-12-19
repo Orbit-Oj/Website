@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#172449">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Kh0PWrZ1uuCoY/1ViN29WUgtSkBnqgo8naU+93KZ45A='; style-src 'unsafe-inline'; img-src data: https://cdn.luogu.com.cn https://img.atcoder.jp https://atcoder.jp https://codeforces.com https://espresso.codeforces.com https://assets.codeforces.com https://ybt.ssoier.cn; connect-src https://api.github.com https://cdn.luogu.com.cn 'self'; worker-src 'self'; manifest-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-4oAHyVonK2XpOVEy2naEHr69ZgaWLG9lBN2ym1GjpxM='; style-src 'unsafe-inline'; img-src data: https://cdn.luogu.com.cn https://img.atcoder.jp https://atcoder.jp https://codeforces.com https://espresso.codeforces.com https://assets.codeforces.com https://ybt.ssoier.cn; connect-src https://api.github.com https://cdn.luogu.com.cn 'self'; worker-src 'self'; manifest-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none'">
 <title>Orbit OJ · 算法训练</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Ccircle cx='20' cy='20' r='17' fill='%235062ff'/%3E%3Cellipse cx='20' cy='20' rx='19' ry='7' transform='rotate(-25 20 20)' stroke='white' stroke-width='2' fill='none'/%3E%3C/svg%3E">
 <style>*{box-sizing:border-box} :root{font:14px/1.6 Inter,"Segoe UI","PingFang SC","Microsoft Yahei",system-ui,sans-serif;color:#142340;background:#f6f8fc;--blue:#354fe1;--line:#e4e9f1;--sub:#687994;--mint:#11a888}body,h1,h2,h3,p{margin:0}body:has(dialog[open]){overflow:hidden}button,input,textarea,select{font:inherit;color:inherit}button,a,input,select{touch-action:manipulation}button,a{cursor:pointer;transition:background .15s,color .15s}button{border:none;background:none;padding:0}a{text-decoration:none;color:var(--blue)}[hidden]{display:none!important}svg{vertical-align:middle;flex-shrink:0}a:focus-visible,button:focus-visible{outline:3px solid #97a6ff;outline-offset:3px;border-radius:6px}button:disabled{opacity:.55;cursor:progress}h1{font-size:25px;line-height:1.35;letter-spacing:-.7px}h2{font-size:19px;line-height:1.45}h3{font-size:15px}p{line-height:1.85}small,.sub{color:var(--sub);font-size:13px}.tiny{font-size:12px}.mono,code,pre,textarea.code{font-family:ui-monospace,Consolas,monospace}pre{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.8;background:#f3f6fb;padding:14px;border-radius:10px;font-size:13px}summary{cursor:pointer}details{margin:12px 0}.flex,.bar,.actions,.btn,.nav,.brand,.icon,.pill{display:flex;align-items:center;gap:10px}.bar{justify-content:space-between}.actions{flex-wrap:wrap;gap:8px}.wrap{flex-wrap:wrap}.grow{flex:1;min-width:0}.stack{display:grid;gap:16px;align-content:start;min-width:0}.space{margin-top:16px}.panel{background:#fff;border:1px solid var(--line);border-radius:16px;padding:22px;min-width:0}.btn{display:inline-flex;justify-content:center;min-height:39px;background:white;border-radius:9px;border:1px solid #dfe4ed;padding:8px 14px;gap:7px;line-height:1.5;white-space:nowrap;font-weight:550;font-size:13px;color:#304062}.btn:hover,.icon:hover{background:#edf1fe;color:var(--blue)}.primary{background:var(--blue);color:white;border-color:transparent}.primary:hover{color:white;background:#243dc5}.icon{width:34px;height:34px;border-radius:8px;justify-content:center;color:#8391a9}.selected{color:var(--blue);background:#eff2ff}.star.on{color:#ea9a0a}.star.on svg{fill:#ffd677}.link{color:var(--blue);font-weight:550}.pill{display:inline-flex;font-weight:550;border-radius:6px;padding:3px 9px;font-size:12px;line-height:1.5;background:#f0f3f9;color:#586b8c;gap:5px}.green{color:#087b62;background:#e2f7f1}.blue{color:#3f54cc;background:#edf0ff}.amber{color:#a96007;background:#fff2d6}.badge{background:var(--blue);color:white;min-width:18px;border-radius:99px;font-size:11px;padding:0 6px;text-align:center}.iconlabel{color:var(--sub);font-size:12px;letter-spacing:.6px}
@@ -63,6 +63,30 @@ input[type=radio]{accent-color:var(--blue)}
 .chip-lg-gray{--chip-bg:#bfbfbf}.chip-lg-red{--chip-bg:#fe4c61}.chip-lg-orange{--chip-bg:#f39c11}.chip-lg-yellow{--chip-bg:#ffc116}
 .chip-lg-green{--chip-bg:#52c41a}.chip-lg-cyan{--chip-bg:#13c2c2}.chip-lg-blue{--chip-bg:#3498db}.chip-lg-purple{--chip-bg:#9d3dcf}.chip-lg-black{--chip-bg:#0e1d69}
 [data-theme=dark] .chip-lg-black{box-shadow:inset 0 0 0 1px #6574c0}
+
+/* The catalog shares one color per tier between rows and its grouped filter. */
+.problem-chip[data-kind=difficulty]{--chip-fg:#fff;padding:3px 9px;font-size:13px;font-weight:720;line-height:1.55;border-radius:6px;text-shadow:0 1px 2px #121827a0;box-shadow:inset 0 0 0 1px #18203127}
+.bank-diff{position:relative;flex:0 0 auto;margin:0;min-width:132px;color:var(--ink,#18223a)}
+.bank-diff summary{display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;list-style:none;border:1px solid #dbe1ec;border-radius:9px;min-height:42px;padding:7px 12px;background:var(--paper,#fff);font-size:13px;font-weight:550}
+.bank-diff summary::-webkit-details-marker{display:none}
+.bank-diff summary:focus-visible,.bank-diff-choice:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.bank-diff[open] summary{border-color:var(--blue)}
+.bank-diff-chevron{width:7px;height:7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin-bottom:3px;flex-shrink:0}
+.bank-diff[open] .bank-diff-chevron{transform:rotate(225deg);margin-bottom:-3px}
+.bank-diff-panel{position:absolute;z-index:2;inset:calc(100% + 8px) 0 auto auto;width:min(342px,calc(100vw - 32px));max-height:min(420px,55vh);overflow:auto;border:1px solid var(--line);border-radius:13px;background:var(--paper,#fff);box-shadow:0 14px 36px #17285230;padding:10px}
+.bank-diff-group{border-top:1px solid var(--line);margin-top:7px;padding-top:8px}
+.bank-diff-group h2{margin:0 0 5px 5px;color:var(--sub);font-size:12px;font-weight:700}
+.bank-diff-options{display:flex;flex-wrap:wrap;gap:2px 3px}
+.bank-diff-choice{padding:4px;min-height:34px;border:1px solid transparent;border-radius:7px;font-size:13px}
+.bank-diff-choice:hover,.bank-diff-choice[aria-pressed=true]{background:#e8eeff;color:#233c93}
+.bank-diff-choice[aria-pressed=true]{border-color:#aab8f0}
+[data-theme=dark] .bank-diff summary,[data-theme=dark] .bank-diff-panel{background:#18233a;border-color:#485775;color:#e8ecfa}
+[data-theme=dark] .bank-diff-choice:hover,[data-theme=dark] .bank-diff-choice[aria-pressed=true]{background:#293b61;color:#f1f5ff}
+@media(max-width:640px){
+  .bank-diff{min-width:116px;max-width:44%}
+  .bank-diff summary{padding-inline:7px;gap:5px;font-size:12px}
+  .problem-chip[data-kind=difficulty]{font-size:12px;padding:3px 6px}
+}
 
 /* Main navigation and workspace */
 :root{--surface:#fff;--ink:#17243d;--rail:#272b32;--active:#eceef1;--soft:#f5f7fb;--hover:#eff3ff;--edge:clamp(22px,3.3vw,54px);--gap:20px;--sub:#62728a;--blue:#3659df;--line:#e3e8f1;background:#f5f7fb;color:var(--ink)}
@@ -238,6 +262,20 @@ label,form,.actions,.actions>*,.bar>div:not(.ring),.flex>div,.stack>*,#view,.wra
 .story .prose td,.story .prose th{padding:6px 12px;border:1px solid var(--line)}
 html[data-theme=dark] .statement-meta a,html[data-theme=dark] .story .prose a{color:#9fb8ff}
 
+
+.problem-pagination{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.75rem;margin-top:1rem}
+.problem-page-buttons,.problem-page-jump{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:.3rem}
+.problem-page-button,.problem-page-jump input[type=number]{min-block-size:2.5rem;border:1px solid var(--line);border-radius:.5rem;background:var(--panel,#fff);color:inherit;font:inherit;font-size:.875rem}
+.problem-page-button{min-inline-size:2.5rem;padding:.25rem .55rem;cursor:pointer;font-variant-numeric:tabular-nums}
+.problem-page-button:hover:not(:disabled):not([aria-current]){background:var(--line);color:var(--blue)}
+.problem-page-button[aria-current=page]{background:var(--blue);border-color:var(--blue);color:white;font-weight:700}
+.problem-page-button:disabled{opacity:.42;cursor:default}
+.problem-page-button:focus-visible,.problem-page-jump input[type=number]:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.problem-page-gap{padding:0 .2rem;color:var(--sub)}
+.problem-page-jump input[type=number]{width:4.7rem;padding:.25rem .45rem}
+.problem-page-jump .sub{margin-inline-end:.25rem}
+[data-theme=dark] .problem-page-button:not([aria-current=page]),[data-theme=dark] .problem-page-jump input[type=number]{background:#18233a}
+@media(max-width:600px){.problem-pagination{justify-content:center}.problem-page-buttons{inline-size:100%}.problem-page-button,.problem-page-jump input[type=number]{min-height:2.75rem}.problem-page-button{min-inline-size:2rem;padding-inline:.35rem}}
 </style></head>
 <body><main id="root"></main><dialog id="modal"></dialog><div id="toast" role="status" hidden></div>
 <noscript>需要一个启用 JavaScript 的现代浏览器。</noscript>
@@ -944,6 +982,20 @@ function problemKey(value){
     .replace(/^atcoder(?=[a-z])/,'at')
 }
 
+const bankPlatformOrder=new Map(['orbit','lg','cf','at','ybt'].map((oj,i)=>[oj,i]))
+const problemIdCollator=new Intl.Collator('en',{numeric:true,sensitivity:'base'})
+// Keep the main Luogu problem series together, with the beginner series next.
+const luoguSeriesRank=id=>/^P[0-9]/i.test(id)?0:/^B[0-9]/i.test(id)?1:2
+function compareBankProblems(a,b){
+  const platform=(bankPlatformOrder.get(a.oj)??99)-(bankPlatformOrder.get(b.oj)??99)
+  if(platform)return platform
+  if(a.oj==='lg'&&b.oj==='lg'){
+    const series=luoguSeriesRank(a.id)-luoguSeriesRank(b.id)
+    if(series)return series
+  }
+  return problemIdCollator.compare(a.id,b.id)||(a.id<b.id?-1:a.id>b.id?1:0)
+}
+
 // Keep identity separate from search spelling. A contest alias can match multiple distinct tasks.
 function makeSearch(items){
   const exact=new Map(),byId=new Map(),rows=[]
@@ -972,7 +1024,12 @@ function makeSearch(items){
     const hit=exact.get(k)
     return !hit?[]:Array.isArray(hit)?hit:[hit]
   }
-  return {
+  let ordered
+  const search={
+    browse(query){
+      if(fold(query))return search.find(query)
+      return ordered??=items.slice().sort(compareBankProblems)
+    },
     get(id){
       const native=nativeId(fold(id))
       if(native)return native
@@ -999,6 +1056,7 @@ function makeSearch(items){
       return prefix.concat(other)
     }
   }
+  return search
 }
 
 async function inflateCatalog(manifest,load,previous){
@@ -1274,13 +1332,64 @@ function catalog(){
   const heading=fav?'我的收藏':scheme[filter.zone]?.[0]||'题库'
   $('#view').innerHTML=`<div class="page-head bar wrap"><div class="flex"><h1>${h(heading)}</h1><span class="sub" id="total"></span></div><div class="actions">${icon('hide',filter.hide?'显示标签':'隐藏标签','eye',filter.hide?'selected':'')}${btn('pack','导入题包','plus')}</div></div>
   <div class="bar wrap progress-filters"><div class="actions">${[['all','全部'],['todo','未完成'],['draft','有草稿'],['done','已完成']].map(([k,t])=>btn('progressFilter:'+k,t,'',taskFilter===k?'tint':'quiet')).join('')}</div>${btn('clear','重置筛选','sync','quiet')}</div>
-  <section class="filters"><label class="search">${ico('search')}<input id="q" aria-label="搜索题目" placeholder="题号、标题、标签或原题链接" value="${h(filter.q)}"></label>${opts('oj','全部平台',Object.entries(platName))}${opts('tag','算法标签',[...new Set(bank.flatMap(x=>x.tags))].map(t=>[t,t]))}${opts('difficulty','全部难度',[...new Set(bank.map(x=>x.level))].map(t=>[t,t]))}</section><section id="rows"></section>${!me?'<div class="sub space">本地练习提供 '+seeds.length+' 道自编题。登录后可载入小组题库、评测记录和信箱。</div>':''}`
-  for(const key of ['q','oj','tag','difficulty'])$('#'+key).oninput=e=>{filter[key]=e.target.value;localPage=1;rows()}
+  <section class="filters"><label class="search">${ico('search')}<input id="q" aria-label="搜索题目" placeholder="题号、标题、标签或原题链接" value="${h(filter.q)}"></label>${opts('oj','全部平台',Object.entries(platName))}${opts('tag','算法标签',[...new Set(bank.flatMap(x=>x.tags))].map(t=>[t,t]))}${bankDifficultyFilter()}</section><section id="rows"></section>${!me?'<div class="sub space">本地练习提供 '+seeds.length+' 道自编题。登录后可载入小组题库、评测记录和信箱。</div>':''}`
+  for(const key of ['q','oj','tag'])$('#'+key).oninput=e=>{
+    filter[key]=e.target.value
+    if(key==='oj'){
+      if(filter.oj&&filter.difficulty&&!filter.difficulty.startsWith(filter.oj+':'))filter.difficulty=''
+      $('#bank-difficulty').outerHTML=bankDifficultyFilter()
+      bindBankDifficulty()
+    }
+    localPage=1;rows()
+  }
+  bindBankDifficulty()
   rows()
+}
+const bankLevel=x=>String(x.level??'').normalize('NFKC').replace(/[−–]/g,'-').trim()||'暂无评定'
+const bankDifficultyKey=(oj,level)=>oj+':'+level
+const bankDifficultyLabel=x=>x.oj==='at'&&/^[A-Z]$/.test(bankLevel(x))?'题位 '+bankLevel(x):bankLevel(x)
+const bankDifficultyOrder=['lg','cf','at','ybt','orbit']
+const bankDifficultyAlphabet=new Intl.Collator('zh-CN',{numeric:true})
+let bankDifficultyCache
+function bankDifficulties(){
+  if(bankDifficultyCache?.bank===bank)return bankDifficultyCache.groups
+  const groups=new Map(bankDifficultyOrder.map(oj=>[oj,new Set()]))
+  for(const x of bank)groups.get(x.oj)?.add(bankLevel(x))
+  const result=new Map([...groups].map(([oj,levels])=>[oj,[...levels].sort((a,b)=>{
+    if(a==='暂无评定'||b==='暂无评定')return (a==='暂无评定')-(b==='暂无评定')
+    const ai=lgLevels.indexOf(a),bi=lgLevels.indexOf(b)
+    if(ai>=0||bi>=0)return ai<0?1:bi<0?-1:ai-bi
+    return bankDifficultyAlphabet.compare(a,b)
+  })]))
+  bankDifficultyCache={bank,groups:result}
+  return result
+}
+function bankDifficultyFilter(){
+  const groups=[...bankDifficulties()].filter(([oj,levels])=>(!filter.oj||oj===filter.oj)&&levels.length)
+  const selected=groups.flatMap(([oj,levels])=>levels.map(level=>({oj,level}))).find(x=>bankDifficultyKey(x.oj,x.level)===filter.difficulty)
+  const choice=(key,label)=>`<button type="button" class="bank-diff-choice" data-bank-diff="${h(key)}" aria-pressed="${filter.difficulty===key}">${label}</button>`
+  return `<details class="bank-diff" id="bank-difficulty"><summary aria-label="难度筛选${selected?'：'+h(bankDifficultyLabel(selected)):''}">${selected?problemChip(bankDifficultyLabel(selected),problemDifficultyTone(selected),'difficulty'):'<span>全部难度</span>'}<span class="bank-diff-chevron" aria-hidden="true"></span></summary>
+  <div class="bank-diff-panel" aria-label="按平台筛选难度">${choice('','全部难度')}${groups.map(([oj,levels])=>`<section class="bank-diff-group" aria-labelledby="bank-diff-${oj}"><h2 id="bank-diff-${oj}">${h(platName[oj])}</h2><div class="bank-diff-options">${levels.map(level=>choice(bankDifficultyKey(oj,level),problemChip(bankDifficultyLabel({oj,level}),problemDifficultyTone({oj,level}),'difficulty'))).join('')}</div></section>`).join('')}</div></details>`
+}
+function bindBankDifficulty(){
+  const picker=$('#bank-difficulty')
+  picker.addEventListener('keydown',e=>{
+    if(e.key==='Escape'&&picker.open){e.stopPropagation();picker.open=false;picker.querySelector('summary').focus()}
+  })
+  picker.addEventListener('click',e=>{
+    const option=e.target.closest('button[data-bank-diff]')
+    if(!option)return
+    filter.difficulty=option.dataset.bankDiff
+    localPage=1
+    picker.outerHTML=bankDifficultyFilter()
+    bindBankDifficulty()
+    $('#bank-difficulty summary').focus()
+    rows()
+  })
 }
 const problemChip=(label,tone,kind)=>`<span class="problem-chip chip-${tone}" data-kind="${kind}">${h(label)}</span>`
 function problemDifficultyTone(x){
-  const level=x.level.normalize('NFKC').replace(/[−–]/g,'-')
+  const level=bankLevel(x)
   if(x.oj==='cf'&&/^\d+$/.test(level)){
     const n=Number(level)
     return n<1200?'green':n<1600?'teal':n<1900?'blue':n<2100?'purple':n<2400?'orange':'red'
@@ -1321,18 +1430,39 @@ function problemAlgorithmTags(x){
     return problemChip(t,palette[key%palette.length],'algorithm')
   }).join('')
 }
+function problemPageNumbers(current,total){
+  if(total<=7)return Array.from({length:total},(_,i)=>i+1)
+  if(current<=4)return [1,2,3,4,5,null,total]
+  if(current>=total-3)return [1,null,total-4,total-3,total-2,total-1,total]
+  return [1,null,current-1,current,current+1,null,total]
+}
+function problemPagination(current,total){
+  const button=(target,label,aria,disabled=false,active=false)=>`<button type="button" class="problem-page-button" data-a="bankPage:${target}" aria-label="${aria}"${active?' aria-current="page"':''}${disabled?' disabled':''}>${label}</button>`
+  return `<nav class="problem-pagination" aria-label="题库分页"><div class="problem-page-buttons">${button(current-1,'‹','上一页',current===1)}${problemPageNumbers(current,total).map(n=>n===null?'<span class="problem-page-gap" aria-hidden="true">…</span>':button(n,n,'第 '+n+' 页',false,n===current)).join('')}${button(current+1,'›','下一页',current===total)}</div><form class="problem-page-jump"><span class="sub">共 ${total} 页</span><input type="number" name="page" min="1" max="${total}" step="1" required inputmode="numeric" placeholder="${current}" aria-label="跳转页码"><button type="submit" class="problem-page-button">跳转</button></form></nav>`
+}
+function goProblemPage(target){
+  if(!Number.isSafeInteger(target)||target===localPage)return
+  localPage=target
+  rows()
+  const top=$('#total')
+  top.setAttribute('tabindex','-1')
+  top.focus({preventScroll:true})
+  top.scrollIntoView({block:'center'})
+}
 function rows(){
-  const list=taskSearch.find(filter.q).filter(x=>(filter.zone==null||inSection(x,filter.zone))&&
+  const list=taskSearch.browse(filter.q).filter(x=>(filter.zone==null||inSection(x,filter.zone))&&
     (taskFilter==='all'||taskFilter==='done'&&finished(x.id)||taskFilter==='draft'&&progressKeys.has('draft.'+x.id)||taskFilter==='todo'&&!finished(x.id))&&
-    (page!=='saved'||progressKeys.has('fav.'+x.id))&&(!filter.oj||filter.oj===x.oj)&&(!filter.tag||x.tags.includes(filter.tag))&&(!filter.difficulty||filter.difficulty===x.level))
+    (page!=='saved'||progressKeys.has('fav.'+x.id))&&(!filter.oj||filter.oj===x.oj)&&(!filter.tag||x.tags.includes(filter.tag))&&(!filter.difficulty||filter.difficulty===bankDifficultyKey(x.oj,bankLevel(x))))
   $('#total').textContent=list.length+' 道'
-  if(!list.length){$('#rows').innerHTML=blank('search','没有找到题目','试试更换关键词或调整筛选条件。',btn('clear','重置筛选'));return}
-  const size=25
-  localPage=Math.min(localPage,Math.ceil(list.length/size))
+  if(!list.length){localPage=1;$('#rows').innerHTML=blank('search','没有找到题目','试试更换关键词或调整筛选条件。',btn('clear','重置筛选'));return}
+  const size=25,totalPages=Math.ceil(list.length/size)
+  localPage=Math.max(1,Math.min(localPage,totalPages))
   $('#rows').innerHTML=`<div class="table problem-table"><div class="row thead"><span></span><span>题目与标签</span><span>难度</span><span>收藏</span></div>${list.slice((localPage-1)*size,localPage*size).map(x=>{
     const fav=local('fav.'+x.id),done=finished(x.id),work=local('draft.'+x.id)
-    return `<div class="row"><span class="status ${done?'done':work?'work':''}" title="${done?'已完成':work?'有草稿':'未练习'}">${ico(done?'ok':work?'edit':'circle',16)}</span><div class="problem-cell"><button class="name" data-a="task:${h(x.id)}">${h(x.title)}<span class="idx mono">${h(x.id)}　${sourceType(x)}</span></button><div class="problem-tags">${problemChip(platName[x.oj],'slate','origin')}${problemContestTags(x)}${problemAlgorithmTags(x)}</div></div><div class="problem-level">${problemChip(x.oj==='at'&&/^[A-H]$/i.test(x.level)?'题位 '+x.level:x.level,problemDifficultyTone(x),'difficulty')}</div>${icon('fav:'+x.id,fav?'取消收藏':'收藏','star','star '+(fav?'on':''))}</div>`
-  }).join('')}</div>${list.length>size?`<div class="bar space">${btn('prev','上一页')}${localPage} / ${Math.ceil(list.length/size)}${btn('next','下一页')}</div>`:''}`
+    return `<div class="row"><span class="status ${done?'done':work?'work':''}" title="${done?'已完成':work?'有草稿':'未练习'}">${ico(done?'ok':work?'edit':'circle',16)}</span><div class="problem-cell"><button class="name" data-a="task:${h(x.id)}">${h(x.title)}<span class="idx mono">${h(x.id)}　${sourceType(x)}</span></button><div class="problem-tags">${problemChip(platName[x.oj],'slate','origin')}${problemContestTags(x)}${problemAlgorithmTags(x)}</div></div><div class="problem-level">${problemChip(bankDifficultyLabel(x),problemDifficultyTone(x),'difficulty')}</div>${icon('fav:'+x.id,fav?'取消收藏':'收藏','star','star '+(fav?'on':''))}</div>`
+  }).join('')}</div>${totalPages>1?problemPagination(localPage,totalPages):''}`
+  const jump=$('.problem-page-jump')
+  if(jump)jump.onsubmit=e=>{e.preventDefault();goProblemPage(jump.elements.namedItem('page').valueAsNumber)}
 }
 
 let statusLine='',pending=new Map(),session=0
@@ -1675,7 +1805,7 @@ async function act(action,button){
   if(a==='part'){part=k;taskPage()}
   if(a==='fav'){save('fav.'+k,!local('fav.'+k));page==='task'?taskPage():catalog()}
   if(a==='mark'){save('done.'+active,!local('done.'+active));taskPage()}
-  if(a==='prev'||a==='next'){localPage=Math.max(1,localPage+(a==='next'?1:-1));rows();$('#total').scrollIntoView()}
+  if(a==='bankPage'){goProblemPage(Number(k));return}
   if(a==='pack')importPack()
   if(a==='paper')await loadPaper()
   if(a==='openIde'||a==='closeIde'){setIdePanel(a==='openIde');return}
@@ -1770,6 +1900,8 @@ async function act(action,button){
   }
 }
 document.addEventListener('click',async e=>{
+  const difficultyPicker=$('#bank-difficulty[open]')
+  if(difficultyPicker&&!difficultyPicker.contains(e.target))difficultyPicker.open=false
   if(e.target.id==='shade'){drawer(false);return}
   const b=e.target.closest('button[data-a]')
   if(!b||b.disabled)return

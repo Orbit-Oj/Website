@@ -81,13 +81,64 @@ function catalog(){
   const heading=fav?'我的收藏':scheme[filter.zone]?.[0]||'题库'
   $('#view').innerHTML=`<div class="page-head bar wrap"><div class="flex"><h1>${h(heading)}</h1><span class="sub" id="total"></span></div><div class="actions">${icon('hide',filter.hide?'显示标签':'隐藏标签','eye',filter.hide?'selected':'')}${btn('pack','导入题包','plus')}</div></div>
   <div class="bar wrap progress-filters"><div class="actions">${[['all','全部'],['todo','未完成'],['draft','有草稿'],['done','已完成']].map(([k,t])=>btn('progressFilter:'+k,t,'',taskFilter===k?'tint':'quiet')).join('')}</div>${btn('clear','重置筛选','sync','quiet')}</div>
-  <section class="filters"><label class="search">${ico('search')}<input id="q" aria-label="搜索题目" placeholder="题号、标题、标签或原题链接" value="${h(filter.q)}"></label>${opts('oj','全部平台',Object.entries(platName))}${opts('tag','算法标签',[...new Set(bank.flatMap(x=>x.tags))].map(t=>[t,t]))}${opts('difficulty','全部难度',[...new Set(bank.map(x=>x.level))].map(t=>[t,t]))}</section><section id="rows"></section>${!me?'<div class="sub space">本地练习提供 '+seeds.length+' 道自编题。登录后可载入小组题库、评测记录和信箱。</div>':''}`
-  for(const key of ['q','oj','tag','difficulty'])$('#'+key).oninput=e=>{filter[key]=e.target.value;localPage=1;rows()}
+  <section class="filters"><label class="search">${ico('search')}<input id="q" aria-label="搜索题目" placeholder="题号、标题、标签或原题链接" value="${h(filter.q)}"></label>${opts('oj','全部平台',Object.entries(platName))}${opts('tag','算法标签',[...new Set(bank.flatMap(x=>x.tags))].map(t=>[t,t]))}${bankDifficultyFilter()}</section><section id="rows"></section>${!me?'<div class="sub space">本地练习提供 '+seeds.length+' 道自编题。登录后可载入小组题库、评测记录和信箱。</div>':''}`
+  for(const key of ['q','oj','tag'])$('#'+key).oninput=e=>{
+    filter[key]=e.target.value
+    if(key==='oj'){
+      if(filter.oj&&filter.difficulty&&!filter.difficulty.startsWith(filter.oj+':'))filter.difficulty=''
+      $('#bank-difficulty').outerHTML=bankDifficultyFilter()
+      bindBankDifficulty()
+    }
+    localPage=1;rows()
+  }
+  bindBankDifficulty()
   rows()
+}
+const bankLevel=x=>String(x.level??'').normalize('NFKC').replace(/[−–]/g,'-').trim()||'暂无评定'
+const bankDifficultyKey=(oj,level)=>oj+':'+level
+const bankDifficultyLabel=x=>x.oj==='at'&&/^[A-Z]$/.test(bankLevel(x))?'题位 '+bankLevel(x):bankLevel(x)
+const bankDifficultyOrder=['lg','cf','at','ybt','orbit']
+const bankDifficultyAlphabet=new Intl.Collator('zh-CN',{numeric:true})
+let bankDifficultyCache
+function bankDifficulties(){
+  if(bankDifficultyCache?.bank===bank)return bankDifficultyCache.groups
+  const groups=new Map(bankDifficultyOrder.map(oj=>[oj,new Set()]))
+  for(const x of bank)groups.get(x.oj)?.add(bankLevel(x))
+  const result=new Map([...groups].map(([oj,levels])=>[oj,[...levels].sort((a,b)=>{
+    if(a==='暂无评定'||b==='暂无评定')return (a==='暂无评定')-(b==='暂无评定')
+    const ai=lgLevels.indexOf(a),bi=lgLevels.indexOf(b)
+    if(ai>=0||bi>=0)return ai<0?1:bi<0?-1:ai-bi
+    return bankDifficultyAlphabet.compare(a,b)
+  })]))
+  bankDifficultyCache={bank,groups:result}
+  return result
+}
+function bankDifficultyFilter(){
+  const groups=[...bankDifficulties()].filter(([oj,levels])=>(!filter.oj||oj===filter.oj)&&levels.length)
+  const selected=groups.flatMap(([oj,levels])=>levels.map(level=>({oj,level}))).find(x=>bankDifficultyKey(x.oj,x.level)===filter.difficulty)
+  const choice=(key,label)=>`<button type="button" class="bank-diff-choice" data-bank-diff="${h(key)}" aria-pressed="${filter.difficulty===key}">${label}</button>`
+  return `<details class="bank-diff" id="bank-difficulty"><summary aria-label="难度筛选${selected?'：'+h(bankDifficultyLabel(selected)):''}">${selected?problemChip(bankDifficultyLabel(selected),problemDifficultyTone(selected),'difficulty'):'<span>全部难度</span>'}<span class="bank-diff-chevron" aria-hidden="true"></span></summary>
+  <div class="bank-diff-panel" aria-label="按平台筛选难度">${choice('','全部难度')}${groups.map(([oj,levels])=>`<section class="bank-diff-group" aria-labelledby="bank-diff-${oj}"><h2 id="bank-diff-${oj}">${h(platName[oj])}</h2><div class="bank-diff-options">${levels.map(level=>choice(bankDifficultyKey(oj,level),problemChip(bankDifficultyLabel({oj,level}),problemDifficultyTone({oj,level}),'difficulty'))).join('')}</div></section>`).join('')}</div></details>`
+}
+function bindBankDifficulty(){
+  const picker=$('#bank-difficulty')
+  picker.addEventListener('keydown',e=>{
+    if(e.key==='Escape'&&picker.open){e.stopPropagation();picker.open=false;picker.querySelector('summary').focus()}
+  })
+  picker.addEventListener('click',e=>{
+    const option=e.target.closest('button[data-bank-diff]')
+    if(!option)return
+    filter.difficulty=option.dataset.bankDiff
+    localPage=1
+    picker.outerHTML=bankDifficultyFilter()
+    bindBankDifficulty()
+    $('#bank-difficulty summary').focus()
+    rows()
+  })
 }
 const problemChip=(label,tone,kind)=>`<span class="problem-chip chip-${tone}" data-kind="${kind}">${h(label)}</span>`
 function problemDifficultyTone(x){
-  const level=x.level.normalize('NFKC').replace(/[−–]/g,'-')
+  const level=bankLevel(x)
   if(x.oj==='cf'&&/^\d+$/.test(level)){
     const n=Number(level)
     return n<1200?'green':n<1600?'teal':n<1900?'blue':n<2100?'purple':n<2400?'orange':'red'
@@ -128,18 +179,39 @@ function problemAlgorithmTags(x){
     return problemChip(t,palette[key%palette.length],'algorithm')
   }).join('')
 }
+function problemPageNumbers(current,total){
+  if(total<=7)return Array.from({length:total},(_,i)=>i+1)
+  if(current<=4)return [1,2,3,4,5,null,total]
+  if(current>=total-3)return [1,null,total-4,total-3,total-2,total-1,total]
+  return [1,null,current-1,current,current+1,null,total]
+}
+function problemPagination(current,total){
+  const button=(target,label,aria,disabled=false,active=false)=>`<button type="button" class="problem-page-button" data-a="bankPage:${target}" aria-label="${aria}"${active?' aria-current="page"':''}${disabled?' disabled':''}>${label}</button>`
+  return `<nav class="problem-pagination" aria-label="题库分页"><div class="problem-page-buttons">${button(current-1,'‹','上一页',current===1)}${problemPageNumbers(current,total).map(n=>n===null?'<span class="problem-page-gap" aria-hidden="true">…</span>':button(n,n,'第 '+n+' 页',false,n===current)).join('')}${button(current+1,'›','下一页',current===total)}</div><form class="problem-page-jump"><span class="sub">共 ${total} 页</span><input type="number" name="page" min="1" max="${total}" step="1" required inputmode="numeric" placeholder="${current}" aria-label="跳转页码"><button type="submit" class="problem-page-button">跳转</button></form></nav>`
+}
+function goProblemPage(target){
+  if(!Number.isSafeInteger(target)||target===localPage)return
+  localPage=target
+  rows()
+  const top=$('#total')
+  top.setAttribute('tabindex','-1')
+  top.focus({preventScroll:true})
+  top.scrollIntoView({block:'center'})
+}
 function rows(){
-  const list=taskSearch.find(filter.q).filter(x=>(filter.zone==null||inSection(x,filter.zone))&&
+  const list=taskSearch.browse(filter.q).filter(x=>(filter.zone==null||inSection(x,filter.zone))&&
     (taskFilter==='all'||taskFilter==='done'&&finished(x.id)||taskFilter==='draft'&&progressKeys.has('draft.'+x.id)||taskFilter==='todo'&&!finished(x.id))&&
-    (page!=='saved'||progressKeys.has('fav.'+x.id))&&(!filter.oj||filter.oj===x.oj)&&(!filter.tag||x.tags.includes(filter.tag))&&(!filter.difficulty||filter.difficulty===x.level))
+    (page!=='saved'||progressKeys.has('fav.'+x.id))&&(!filter.oj||filter.oj===x.oj)&&(!filter.tag||x.tags.includes(filter.tag))&&(!filter.difficulty||filter.difficulty===bankDifficultyKey(x.oj,bankLevel(x))))
   $('#total').textContent=list.length+' 道'
-  if(!list.length){$('#rows').innerHTML=blank('search','没有找到题目','试试更换关键词或调整筛选条件。',btn('clear','重置筛选'));return}
-  const size=25
-  localPage=Math.min(localPage,Math.ceil(list.length/size))
+  if(!list.length){localPage=1;$('#rows').innerHTML=blank('search','没有找到题目','试试更换关键词或调整筛选条件。',btn('clear','重置筛选'));return}
+  const size=25,totalPages=Math.ceil(list.length/size)
+  localPage=Math.max(1,Math.min(localPage,totalPages))
   $('#rows').innerHTML=`<div class="table problem-table"><div class="row thead"><span></span><span>题目与标签</span><span>难度</span><span>收藏</span></div>${list.slice((localPage-1)*size,localPage*size).map(x=>{
     const fav=local('fav.'+x.id),done=finished(x.id),work=local('draft.'+x.id)
-    return `<div class="row"><span class="status ${done?'done':work?'work':''}" title="${done?'已完成':work?'有草稿':'未练习'}">${ico(done?'ok':work?'edit':'circle',16)}</span><div class="problem-cell"><button class="name" data-a="task:${h(x.id)}">${h(x.title)}<span class="idx mono">${h(x.id)}　${sourceType(x)}</span></button><div class="problem-tags">${problemChip(platName[x.oj],'slate','origin')}${problemContestTags(x)}${problemAlgorithmTags(x)}</div></div><div class="problem-level">${problemChip(x.oj==='at'&&/^[A-H]$/i.test(x.level)?'题位 '+x.level:x.level,problemDifficultyTone(x),'difficulty')}</div>${icon('fav:'+x.id,fav?'取消收藏':'收藏','star','star '+(fav?'on':''))}</div>`
-  }).join('')}</div>${list.length>size?`<div class="bar space">${btn('prev','上一页')}${localPage} / ${Math.ceil(list.length/size)}${btn('next','下一页')}</div>`:''}`
+    return `<div class="row"><span class="status ${done?'done':work?'work':''}" title="${done?'已完成':work?'有草稿':'未练习'}">${ico(done?'ok':work?'edit':'circle',16)}</span><div class="problem-cell"><button class="name" data-a="task:${h(x.id)}">${h(x.title)}<span class="idx mono">${h(x.id)}　${sourceType(x)}</span></button><div class="problem-tags">${problemChip(platName[x.oj],'slate','origin')}${problemContestTags(x)}${problemAlgorithmTags(x)}</div></div><div class="problem-level">${problemChip(bankDifficultyLabel(x),problemDifficultyTone(x),'difficulty')}</div>${icon('fav:'+x.id,fav?'取消收藏':'收藏','star','star '+(fav?'on':''))}</div>`
+  }).join('')}</div>${totalPages>1?problemPagination(localPage,totalPages):''}`
+  const jump=$('.problem-page-jump')
+  if(jump)jump.onsubmit=e=>{e.preventDefault();goProblemPage(jump.elements.namedItem('page').valueAsNumber)}
 }
 
 let statusLine='',pending=new Map(),session=0
@@ -482,7 +554,7 @@ async function act(action,button){
   if(a==='part'){part=k;taskPage()}
   if(a==='fav'){save('fav.'+k,!local('fav.'+k));page==='task'?taskPage():catalog()}
   if(a==='mark'){save('done.'+active,!local('done.'+active));taskPage()}
-  if(a==='prev'||a==='next'){localPage=Math.max(1,localPage+(a==='next'?1:-1));rows();$('#total').scrollIntoView()}
+  if(a==='bankPage'){goProblemPage(Number(k));return}
   if(a==='pack')importPack()
   if(a==='paper')await loadPaper()
   if(a==='openIde'||a==='closeIde'){setIdePanel(a==='openIde');return}
@@ -577,6 +649,8 @@ async function act(action,button){
   }
 }
 document.addEventListener('click',async e=>{
+  const difficultyPicker=$('#bank-difficulty[open]')
+  if(difficultyPicker&&!difficultyPicker.contains(e.target))difficultyPicker.open=false
   if(e.target.id==='shade'){drawer(false);return}
   const b=e.target.closest('button[data-a]')
   if(!b||b.disabled)return

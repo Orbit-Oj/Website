@@ -19,7 +19,11 @@ const assert=require('node:assert/strict')
     {id:'abc350_f',oj:'at',title:'Transpose',level:'F',tags:[]},
     {id:'abc001_1',oj:'at',title:'雪',level:'A',aliases:['abc001_A'],tags:[]}
   ]))
-  const fixture={version:2,count:5,items:[{id:'CF4A',oj:'cf',title:'Watermelon',level:'800',url:'https://codeforces.com/problemset/problem/4/A',tags:['数学']}],
+  const browseFixtures=[
+    ...Array.from({length:196},(_,i)=>({id:'P'+(1196-i),oj:'lg',title:'题库分页测试 '+i,level:i<10?'普及-':'入门',tags:[]})),
+    {id:'B2001',oj:'lg',title:'一本书',level:'入门',tags:[]}
+  ]
+  const fixture={version:2,count:5+browseFixtures.length,items:[{id:'CF4A',oj:'cf',title:'Watermelon',level:'800',url:'https://codeforces.com/problemset/problem/4/A',tags:['数学']},...browseFixtures],
     parts:[{file:'catalog/lg-1.json.gz',count:4,sha256:sha(tmp)}]}
   const manifest=indexDir?JSON.parse(readFileSync(resolve(indexDir,'index.json'))):fixture
   const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/google-chrome',headless:true})
@@ -222,6 +226,32 @@ const assert=require('node:assert/strict')
         await click('nav:bank')
         await within()
         assert.equal(await p.locator('#total').textContent(),(manifest.count+8)+' 道')
+        if(!indexDir&&role==='member'){
+          await p.locator('#bank-difficulty summary').click()
+          assert.deepEqual(await p.locator('.bank-diff-group h2').allTextContents(),['洛谷','Codeforces','AtCoder','Orbit'])
+          assert.equal(await p.locator('[data-bank-diff="lg:入门"] span').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(254, 76, 97)')
+          assert.equal(await p.locator('[data-bank-diff="lg:普及-"] span').evaluate(el=>getComputedStyle(el).color),'rgb(255, 255, 255)')
+          await within()
+          await p.screenshot({path:'orbit-bank-difficulty-'+width+'.png'})
+          await p.locator('[data-bank-diff="lg:入门"]').click()
+          const ids=p.locator('.problem-table button.name')
+          assert.deepEqual((await ids.evaluateAll(a=>a.map(x=>x.dataset.a))).slice(0,3),['task:P1001','task:P1002','task:P1003'])
+          assert.equal(await p.locator('.problem-table [data-kind=origin]').evaluateAll(a=>new Set(a.map(x=>x.textContent)).size),1)
+          await p.getByRole('button',{name:'第 5 页',exact:true}).click()
+          assert.equal(await p.locator('.problem-pagination [aria-current=page]').getAttribute('aria-label'),'第 5 页')
+          assert.equal(await ids.first().getAttribute('data-a'),'task:P1101')
+          await p.getByRole('spinbutton',{name:'跳转页码'}).fill('8')
+          await p.getByRole('button',{name:'跳转',exact:true}).click()
+          assert.equal(await p.locator('.problem-pagination [aria-current=page]').getAttribute('aria-label'),'第 8 页')
+          assert.equal(await ids.first().getAttribute('data-a'),'task:P1176')
+          assert.equal(await p.getByRole('button',{name:'下一页'}).isDisabled(),true)
+          await p.selectOption('#oj','at')
+          await p.locator('#bank-difficulty summary').click()
+          assert.deepEqual(await p.locator('.bank-diff-group h2').allTextContents(),['AtCoder'])
+          await p.keyboard.press('Escape')
+          assert.equal(await p.locator('#bank-difficulty').getAttribute('open'),null)
+          await click('clear')
+        }
         for(const [q,id] of [['LG-P10086','P10086'],['ABC350F','abc350_f'],['AT_abc001_1','abc001_1'],['ABC001A','abc001_1'],['cf 4 a','CF4A'],['https://codeforces.com/problemset/problem/4/A','CF4A']]){
           await p.fill('#q',q)
           assert.equal(await p.locator('.row .name').count(),1)

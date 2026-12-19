@@ -53,3 +53,27 @@ input[type=radio]{accent-color:var(--blue)}
 .chip-lg-gray{--chip-bg:#bfbfbf}.chip-lg-red{--chip-bg:#fe4c61}.chip-lg-orange{--chip-bg:#f39c11}.chip-lg-yellow{--chip-bg:#ffc116}
 .chip-lg-green{--chip-bg:#52c41a}.chip-lg-cyan{--chip-bg:#13c2c2}.chip-lg-blue{--chip-bg:#3498db}.chip-lg-purple{--chip-bg:#9d3dcf}.chip-lg-black{--chip-bg:#0e1d69}
 [data-theme=dark] .chip-lg-black{box-shadow:inset 0 0 0 1px #6574c0}
+
+/* The catalog shares one color per tier between rows and its grouped filter. */
+.problem-chip[data-kind=difficulty]{--chip-fg:#fff;padding:3px 9px;font-size:13px;font-weight:720;line-height:1.55;border-radius:6px;text-shadow:0 1px 2px #121827a0;box-shadow:inset 0 0 0 1px #18203127}
+.bank-diff{position:relative;flex:0 0 auto;margin:0;min-width:132px;color:var(--ink,#18223a)}
+.bank-diff summary{display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;list-style:none;border:1px solid #dbe1ec;border-radius:9px;min-height:42px;padding:7px 12px;background:var(--paper,#fff);font-size:13px;font-weight:550}
+.bank-diff summary::-webkit-details-marker{display:none}
+.bank-diff summary:focus-visible,.bank-diff-choice:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.bank-diff[open] summary{border-color:var(--blue)}
+.bank-diff-chevron{width:7px;height:7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin-bottom:3px;flex-shrink:0}
+.bank-diff[open] .bank-diff-chevron{transform:rotate(225deg);margin-bottom:-3px}
+.bank-diff-panel{position:absolute;z-index:2;inset:calc(100% + 8px) 0 auto auto;width:min(342px,calc(100vw - 32px));max-height:min(420px,55vh);overflow:auto;border:1px solid var(--line);border-radius:13px;background:var(--paper,#fff);box-shadow:0 14px 36px #17285230;padding:10px}
+.bank-diff-group{border-top:1px solid var(--line);margin-top:7px;padding-top:8px}
+.bank-diff-group h2{margin:0 0 5px 5px;color:var(--sub);font-size:12px;font-weight:700}
+.bank-diff-options{display:flex;flex-wrap:wrap;gap:2px 3px}
+.bank-diff-choice{padding:4px;min-height:34px;border:1px solid transparent;border-radius:7px;font-size:13px}
+.bank-diff-choice:hover,.bank-diff-choice[aria-pressed=true]{background:#e8eeff;color:#233c93}
+.bank-diff-choice[aria-pressed=true]{border-color:#aab8f0}
+[data-theme=dark] .bank-diff summary,[data-theme=dark] .bank-diff-panel{background:#18233a;border-color:#485775;color:#e8ecfa}
+[data-theme=dark] .bank-diff-choice:hover,[data-theme=dark] .bank-diff-choice[aria-pressed=true]{background:#293b61;color:#f1f5ff}
+@media(max-width:640px){
+  .bank-diff{min-width:116px;max-width:44%}
+  .bank-diff summary{padding-inline:7px;gap:5px;font-size:12px}
+  .problem-chip[data-kind=difficulty]{font-size:12px;padding:3px 6px}
+}
