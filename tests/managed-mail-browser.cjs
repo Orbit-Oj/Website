@@ -11,7 +11,7 @@ const {chromium}=require('playwright-core')
  try{
   for(const [width,managedMail,mailPreview] of [[360,true,false],[1280,true,true],[360,false,true]]){
    const context=await browser.newContext({viewport:{width,height:820},serviceWorkers:'block'})
-   const sends=[];let old=0,index=0,signedIn=true,deny=false
+   const sends=[],replies=[];let old=0,index=0,signedIn=true,deny=false
    await context.route('https://**/*',async r=>{
     const url=new URL(r.request().url()),path=url.pathname
     if(url.origin!==host)return r.fulfill({status:404,body:''})
@@ -24,7 +24,16 @@ const {chromium}=require('playwright-core')
     if(path==='/api/oj/managed-mail'&&managedMail){
      if(deny)return r.fulfill({status:404,json:{error:'not_found'}})
      if(r.request().method()==='POST'){
-      const payload=r.request().postDataJSON();sends.push(payload)
+      const payload=r.request().postDataJSON()
+      if(payload.thread){
+       replies.push(payload)
+       assert.equal(payload.thread,threadId)
+       assert.equal(payload.text,'inline synthetic')
+       if(replies.length===1)return r.fulfill({status:503,json:{error:'temporary'}})
+       assert.deepEqual(payload,replies[0])
+       return r.fulfill({json:{thread:threadId,id:payload.id}})
+      }
+      sends.push(payload)
       assert.deepEqual(payload.recipients,[peer.id])
       assert.equal(payload.text,text)
       assert.match(payload.id,/^[0-9a-f-]{36}$/)
@@ -36,9 +45,11 @@ const {chromium}=require('playwright-core')
       assert.equal(url.searchParams.get('thread'),threadId)
       const older=url.searchParams.has('before')
       if(older)assert.equal(url.searchParams.get('before'),'9')
-      return r.fulfill({json:{thread,nextBefore:older?null:'9',messages:[{
+      const messages=[{
        id:older?'ec003aa2-a481-4317-a2d9-8022ae096165':msgId,by:me.id,at:date,text:older?'older synthetic':text
-      }]}})
+      }]
+      if(!older&&replies.length>=2)messages.push({id:replies[0].id,by:me.id,at:date,text:'inline synthetic'})
+      return r.fulfill({json:{thread,nextBefore:older?null:'9',messages}})
      }
      index++
      return r.fulfill({json:{threads:sends.length>=2?[thread]:[],recipients:[peer]}})
@@ -72,8 +83,35 @@ const {chromium}=require('playwright-core')
     await p.locator('#view').getByText(text,{exact:true}).waitFor()
     assert.equal(sends.length,2)
     assert.equal(await p.locator('.letter img').count(),0)
+    const reader=p.getByRole('region',{name:'聊天区'})
+    const side=p.getByRole('region',{name:'会话列表'})
+    assert.equal(await reader.isVisible(),true)
+    if(width===360){
+     assert.equal(await side.isVisible(),false)
+     await p.getByRole('button',{name:'‹ 会话',exact:true}).click()
+     assert.equal(await side.isVisible(),true)
+    }else{
+     assert.equal(await side.isVisible(),true)
+     assert.ok((await side.boundingBox()).x<(await reader.boundingBox()).x)
+    }
+    const finder=p.getByRole('searchbox',{name:'搜索会话'})
+    await finder.fill('no such recipient')
+    await p.getByText('没有匹配的会话。',{exact:true}).waitFor()
+    await finder.fill('fixture-peer')
+    await side.getByRole('button',{name:/fixture-peer/}).click()
+    await p.locator('#view').getByText(text,{exact:true}).waitFor()
     await p.getByRole('button',{name:'加载更早消息'}).click()
     await p.getByText('older synthetic',{exact:true}).waitFor()
+    const reply=p.getByRole('textbox',{name:'输入消息'})
+    await reply.fill('inline synthetic')
+    await reader.getByRole('checkbox',{name:/我知道这条消息/}).check()
+    await reply.press('Control+Enter')
+    await p.getByText('发送结果未确认，请重试同一条消息。',{exact:true}).waitFor()
+    assert.equal(replies.length,1)
+    await reader.getByRole('button',{name:'重试发送',exact:true}).click()
+    await p.locator('.mail-chat-feed').getByText('inline synthetic',{exact:true}).waitFor()
+    assert.equal(replies.length,2)
+    assert.equal(await p.getByRole('textbox',{name:'输入消息'}).inputValue(),'')
     assert.ok(!(await p.evaluate(()=>JSON.stringify({...localStorage,...sessionStorage}))).includes('synthetic'))
     if(mailPreview){
      await p.getByRole('button',{name:'旧加密信箱',exact:true}).click()

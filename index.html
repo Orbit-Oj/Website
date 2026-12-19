@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#172449">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-xtgl8rGfKvffCgpxmgmo03Qa2Wupt6kYOCZYLUya+CQ='; style-src 'unsafe-inline'; img-src data: https://avatars.githubusercontent.com/u/ https://cdn.luogu.com.cn https://img.atcoder.jp https://atcoder.jp https://codeforces.com https://espresso.codeforces.com https://assets.codeforces.com https://ybt.ssoier.cn; connect-src https://api.github.com https://cdn.luogu.com.cn 'self'; worker-src 'self'; manifest-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-N53Yeq/ATasLHyBEVxxjXSR/lUj056gzMucMIU0m44g='; style-src 'unsafe-inline'; img-src data: https://avatars.githubusercontent.com/u/ https://cdn.luogu.com.cn https://img.atcoder.jp https://atcoder.jp https://codeforces.com https://espresso.codeforces.com https://assets.codeforces.com https://ybt.ssoier.cn; connect-src https://api.github.com https://cdn.luogu.com.cn 'self'; worker-src 'self'; manifest-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none'">
 <title>Orbit OJ · 算法训练</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Ccircle cx='20' cy='20' r='17' fill='%235062ff'/%3E%3Cellipse cx='20' cy='20' rx='19' ry='7' transform='rotate(-25 20 20)' stroke='white' stroke-width='2' fill='none'/%3E%3C/svg%3E">
 <style>*{box-sizing:border-box} :root{font:14px/1.6 Inter,"Segoe UI","PingFang SC","Microsoft Yahei",system-ui,sans-serif;color:#142340;background:#f6f8fc;--blue:#354fe1;--line:#e4e9f1;--sub:#687994;--mint:#11a888}body,h1,h2,h3,p{margin:0}body:has(dialog[open]){overflow:hidden}button,input,textarea,select{font:inherit;color:inherit}button,a,input,select{touch-action:manipulation}button,a{cursor:pointer;transition:background .15s,color .15s}button{border:none;background:none;padding:0}a{text-decoration:none;color:var(--blue)}[hidden]{display:none!important}svg{vertical-align:middle;flex-shrink:0}a:focus-visible,button:focus-visible{outline:3px solid #97a6ff;outline-offset:3px;border-radius:6px}button:disabled{opacity:.55;cursor:progress}h1{font-size:25px;line-height:1.35;letter-spacing:-.7px}h2{font-size:19px;line-height:1.45}h3{font-size:15px}p{line-height:1.85}small,.sub{color:var(--sub);font-size:13px}.tiny{font-size:12px}.mono,code,pre,textarea.code{font-family:ui-monospace,Consolas,monospace}pre{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.8;background:#f3f6fb;padding:14px;border-radius:10px;font-size:13px}summary{cursor:pointer}details{margin:12px 0}.flex,.bar,.actions,.btn,.nav,.brand,.icon,.pill{display:flex;align-items:center;gap:10px}.bar{justify-content:space-between}.actions{flex-wrap:wrap;gap:8px}.wrap{flex-wrap:wrap}.grow{flex:1;min-width:0}.stack{display:grid;gap:16px;align-content:start;min-width:0}.space{margin-top:16px}.panel{background:#fff;border:1px solid var(--line);border-radius:16px;padding:22px;min-width:0}.btn{display:inline-flex;justify-content:center;min-height:39px;background:white;border-radius:9px;border:1px solid #dfe4ed;padding:8px 14px;gap:7px;line-height:1.5;white-space:nowrap;font-weight:550;font-size:13px;color:#304062}.btn:hover,.icon:hover{background:#edf1fe;color:var(--blue)}.primary{background:var(--blue);color:white;border-color:transparent}.primary:hover{color:white;background:#243dc5}.icon{width:34px;height:34px;border-radius:8px;justify-content:center;color:#8391a9}.selected{color:var(--blue);background:#eff2ff}.star.on{color:#ea9a0a}.star.on svg{fill:#ffd677}.link{color:var(--blue);font-weight:550}.pill{display:inline-flex;font-weight:550;border-radius:6px;padding:3px 9px;font-size:12px;line-height:1.5;background:#f0f3f9;color:#586b8c;gap:5px}.green{color:#087b62;background:#e2f7f1}.blue{color:#3f54cc;background:#edf0ff}.amber{color:#a96007;background:#fff2d6}.badge{background:var(--blue);color:white;min-width:18px;border-radius:99px;font-size:11px;padding:0 6px;text-align:center}.iconlabel{color:var(--sub);font-size:12px;letter-spacing:.6px}
@@ -319,6 +319,67 @@ html[data-theme=dark] .statement-meta a,html[data-theme=dark] .story .prose a{co
 @media(max-width:480px){.admin-row .actions{width:100%;flex-wrap:wrap}}
 
 .statement-plaintext{white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* Managed mail: a conversation rail and a persistent, independently scrolling chat. */
+.inside:has(.mail-chat-title) #orbit-catalog-status{display:none}
+.mail-chat-title{margin-bottom:10px}
+.mail-chat-privacy{color:var(--sub);font-size:12px;line-height:1.55;margin:0 0 13px}
+.mail-chat-frame{--chat-canvas:#f1f2f3;--chat-list:#f8f8f8;--chat-line:#dfe3e5;--chat-on:#e7edeb;--chat-green:#91ec91;--chat-send:#087b4e;--chat-bubble:#fff;display:grid;grid-template-columns:minmax(216px,.52fr) minmax(0,1.48fr);border:1px solid var(--chat-line);border-radius:13px;overflow:hidden;background:var(--surface);height:clamp(450px,calc(100dvh - 220px),840px);min-width:0}
+.mail-chat-sidebar,.mail-chat-room{display:grid;min-width:0;min-height:0}
+.mail-chat-sidebar{grid-template-rows:auto minmax(0,1fr);background:var(--chat-list);border-inline-end:1px solid var(--chat-line)}
+.mail-chat-room{grid-template-rows:auto minmax(0,1fr) auto;background:var(--chat-canvas)}
+.mail-chat-list-head{padding:13px 14px 12px;display:grid;gap:8px}
+.mail-chat-list-head h2,.mail-chat-room-head h2{font-size:15px;font-weight:680}
+.mail-chat-list-head input[type=search]{padding:5px 9px;min-height:34px;background:var(--surface);border-color:var(--chat-line)}
+.mail-chat-list,.mail-chat-feed{overflow:auto;overscroll-behavior:contain;min-height:0;scrollbar-gutter:stable}
+.mail-chat-choice{display:grid;grid-template-columns:38px minmax(0,1fr) auto;align-items:center;gap:9px;width:100%;text-align:left;padding:10px 13px;min-height:60px;border-inline-start:3px solid transparent}
+.mail-chat-choice:hover,.mail-chat-choice[aria-pressed=true]{background:var(--chat-on)}
+.mail-chat-choice[aria-pressed=true]{border-inline-start-color:var(--chat-send)}
+.mail-chat-choice:focus-visible,.mail-chat-feed:focus-visible{outline-offset:-3px}
+.mail-chat-avatar{display:grid;place-items:center;align-self:start;width:36px;height:36px;border-radius:7px;background:#e1e8ec;color:#354858;font-size:15px;font-weight:650;flex:none}
+.mail-chat-avatar.own{background:#d2ebdc;color:#225b42}
+.mail-chat-choice-copy{min-width:0}
+.mail-chat-choice-copy b,.mail-chat-choice-copy small{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.mail-chat-choice time{align-self:start;font-size:10px;color:var(--sub);white-space:nowrap}
+.mail-chat-list-empty{padding:18px 14px;color:var(--sub);font-size:13px}
+.mail-chat-room-head{display:flex;align-items:center;gap:12px;min-height:53px;padding:8px 16px;border-bottom:1px solid var(--chat-line);background:var(--chat-canvas)}
+.mail-chat-room-head small{margin-inline-start:auto;white-space:nowrap}
+.mail-chat-back{display:none}
+.mail-chat-feed{padding:12px clamp(12px,3vw,25px)}
+.mail-chat-feed .blank{background:transparent}
+.mail-chat-stamp,.mail-chat-older{text-align:center;color:var(--sub);font-size:11px;margin-block:6px 14px}
+.mail-chat-line{display:flex;gap:9px;align-items:start;margin-block:8px 14px}
+.mail-chat-line.mine{flex-direction:row-reverse}
+.mail-chat-line .letter{margin:0;min-width:0;max-width:min(82%,500px)}
+.mail-chat-line .letter p{padding:8px 11px;background:var(--chat-bubble);color:var(--ink);border-radius:2px 8px 8px 8px;line-height:1.55}
+.mail-chat-line.mine .letter p{background:var(--chat-green);color:#15311c;border-radius:8px 2px 8px 8px}
+.mail-chat-line .letter small{line-height:1.2;display:block;margin-bottom:5px}
+.mail-chat-composer{display:grid;gap:7px;background:var(--surface);border-top:1px solid var(--chat-line);padding:9px 14px;min-width:0}
+.mail-chat-composer textarea{min-height:68px;height:68px;padding:6px 4px;border:0;background:transparent;resize:none;color:var(--ink)}
+.mail-chat-composer textarea:focus{box-shadow:none;outline:2px solid color-mix(in srgb,var(--chat-send) 45%,transparent);outline-offset:0}
+.mail-chat-sendbar{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mail-chat-sendbar label{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--sub)}
+.mail-chat-sendbar input{flex:none;accent-color:var(--chat-send)}
+.mail-chat-send{margin-inline-start:auto;min-width:67px;padding:6px 13px;border-radius:6px;background:var(--chat-send);color:white;white-space:nowrap}
+.mail-chat-send:hover{background:#0b6943}
+.mail-chat-error{font-size:12px;color:#b43e30}
+[data-theme=dark] .mail-chat-frame{--chat-canvas:#20262a;--chat-list:#242b31;--chat-line:#3e454a;--chat-on:#34423d;--chat-green:#89d58f;--chat-bubble:#303940;--chat-send:#137d54}
+[data-theme=dark] .mail-chat-composer textarea{background:transparent}
+[data-theme=dark] .mail-chat-line .letter p{background:var(--chat-bubble)}
+[data-theme=dark] .mail-chat-line.mine .letter p{background:var(--chat-green);color:#17301d}
+[data-theme=dark] .mail-chat-error{color:#ffb4a5}
+@media(max-width:820px){
+  .mail-chat-frame{grid-template-columns:minmax(0,1fr);height:clamp(355px,calc(100dvh - 239px),860px);border-radius:11px}
+  .mail-chat-sidebar{border-inline-end:0}
+  .mail-chat-room,.mail-chat-frame.has-conversation .mail-chat-sidebar{display:none}
+  .mail-chat-frame.has-conversation .mail-chat-room{display:grid}
+  .mail-chat-back{display:inline-flex;min-height:36px;white-space:nowrap;align-items:center;color:var(--chat-send);font-weight:650}
+  .mail-chat-room-head{min-height:46px;padding:5px 10px}
+  .mail-chat-list-head{padding:11px}
+  .mail-chat-composer{padding:7px 9px}
+  .mail-chat-composer textarea{height:59px;min-height:59px}
+  .mail-chat-feed{padding-inline:10px}
+}
 </style></head>
 <body><main id="root"><div class="shell" id="orbit-splash"><div class="inside"><h1>Orbit OJ</h1><p role="status">正在打开题库…</p></div></div></main><dialog id="modal"></dialog><div id="toast" role="status" hidden></div>
 <noscript>需要一个启用 JavaScript 的现代浏览器。</noscript>
@@ -4077,7 +4138,7 @@ async function memberPermissionsAction(a,id){
 // Managed, opt-in mailbox. All messages and in-flight drafts stay in memory only.
 let managedMail
 function resetManagedMail(){
-  managedMail={pane:'new',index:null,indexPhase:'idle',selected:null,detail:null,detailPhase:'idle',olderPhase:'idle',readRun:0,attempt:null}
+  managedMail={pane:'new',index:null,indexPhase:'idle',selected:null,detail:null,detailPhase:'idle',olderPhase:'idle',readRun:0,attempt:null,search:'',drafts:Object.create(null),inlineError:'',inlineConsent:false,inlineAllowed:false,jump:false,prepended:false}
 }
 resetManagedMail()
 const managedMailAvailable=()=>!!(orbitCleanMode&&me&&orbitActiveCaps?.managedMail===true&&!orbitManagedMailDisabled())
@@ -4088,30 +4149,91 @@ const managedMailName=id=>managedMail.index?.recipients.find(p=>p.id===id)?.logi
 const managedMailTitle=t=>t.participantIds.filter(id=>id!==me.id).map(managedMailName).join('、')
 const managedMailShows=()=>page==='mail'&&managedMailSelected()
 const managedMailPaint=()=>{if(managedMailShows()&&!modal.open)managedMailPage()}
+function managedMailAvatar(name,style=''){
+  const first=Array.from(String(name||'?').trim())[0]||'?'
+  return '<span class="mail-chat-avatar '+style+'" aria-hidden="true">'+h(first.toUpperCase())+'</span>'
+}
+function managedChatListTime(value){
+  const date=new Date(value),today=new Date()
+  if(!Number.isFinite(date.getTime()))return ''
+  return date.toDateString()===today.toDateString()
+    ?date.toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false})
+    :date.toLocaleDateString('zh-CN',{month:'numeric',day:'numeric'})
+}
+function managedThreadList(m){
+  const key=String(m.search||'').trim().toLocaleLowerCase()
+  const rows=m.index.threads.filter(t=>!key||managedMailTitle(t).toLocaleLowerCase().includes(key))
+  return rows.length?rows.map(t=>{
+    const title=managedMailTitle(t)
+    return '<button type="button" class="mail-chat-choice" aria-pressed="'+(t.id===m.selected)+'" data-a="managedMailThread:'+h(t.id)+'">'+managedMailAvatar(title)+
+      '<span class="mail-chat-choice-copy"><b title="'+h(title)+'">'+h(title)+'</b><small>'+h(t.participantIds.length>2?'群聊':'私信')+'</small></span><time datetime="'+h(t.updatedAt)+'" title="'+h(time(t.updatedAt))+'">'+h(managedChatListTime(t.updatedAt))+'</time></button>'
+  }).join(''):'<p class="mail-chat-list-empty">'+(key?'没有匹配的会话。':'暂无会话。点「写消息」开始聊天。')+'</p>'
+}
+function managedInlineComposer(m,t){
+  const pending=m.attempt?.payload
+  const retry=pending?.thread===t.id, busy=m.attempt?.busy===true
+  const other=!!pending&&!retry
+  const hasDraft=retry?pending.text:typeof m.drafts[t.id]==='string'?m.drafts[t.id]:''
+  const notice=m.inlineError?'<p class="mail-chat-error" role="status">'+h(m.inlineError)+'</p>':''
+  if(other)return '<div class="mail-chat-composer">'+notice+'<small>有一条消息的发送结果尚未确认，请先确认该条消息。</small></div>'
+  return '<form class="mail-chat-composer" id="mail-chat-reply" data-chat-thread="'+h(t.id)+'"><textarea name="inlineReply" aria-label="输入消息" placeholder="输入消息…" maxlength="4096" autocomplete="off" required'+(retry||busy?' readonly':'')+'>'+h(hasDraft)+'</textarea>'+notice+
+    '<div class="mail-chat-sendbar">'+(!m.inlineConsent?'<label><input type="checkbox" name="inlinePrivacy"'+(m.inlineAllowed?' checked':'')+' required> 我知道这条消息不是端到端加密</label>':'<small>Ctrl + Enter 发送</small>')+'<button class="mail-chat-send" type="submit"'+(busy?' disabled':'')+'>'+(busy?'发送中…':retry?'重试发送':'发送')+'</button></div></form>'
+}
 function managedMailPage(){
-  const m=managedMail
+  const m=managedMail, view=$('#view')
+  const priorFeed=view.querySelector('.mail-chat-feed'), oldHeight=priorFeed?.scrollHeight??0, oldTop=priorFeed?.scrollTop??0
+  const priorThread=view.querySelector('.mail-chat-room')?.dataset.chatThread
+  const focused=document.activeElement?.getAttribute('name')
+  const selection=focused==='inlineReply'?[document.activeElement.selectionStart,document.activeElement.selectionEnd]:null
   const unavailable=m.indexPhase==='blocked'
   const loading=m.indexPhase==='loading'||m.indexPhase==='idle'
-  const header='<div class="page-head bar wrap"><h1>新版信箱</h1><div class="actions">'+(managedLegacyMailAvailable()?btn('managedMailLegacy','旧加密信箱','lock'):'')+(!loading?btn('managedMailRefresh','刷新新版信箱','sync'):'')+(!unavailable&&m.index?(m.attempt?btn('managedMailCompose',m.attempt.busy?'发送处理中':'重新确认发送','sent'):btn('managedMailCompose','写消息','edit','primary')):'')+'</div></div><p class="note space">'+managedMailDisclaimer+'</p>'
+  const header='<div class="page-head bar wrap mail-chat-title"><h1>新版信箱</h1><div class="actions">'+(managedLegacyMailAvailable()?btn('managedMailLegacy','旧加密信箱','lock'):'')+(!loading?btn('managedMailRefresh','刷新新版信箱','sync'):'')+(!unavailable&&m.index?(m.attempt?btn('managedMailCompose',m.attempt.busy?'发送处理中':'重新确认发送','sent'):btn('managedMailCompose','写消息','edit','primary')):'')+'</div></div><p class="mail-chat-privacy">'+managedMailDisclaimer+'</p>'
   let body=''
   if(unavailable)body=blank('lock','新版信箱暂不可用','没有访问权限，或功能暂未开通。'+(managedLegacyMailAvailable()?'仍可打开旧加密信箱。':''))
   else if(!m.index)body=loading?'<p role="status">正在读取新版信箱…</p>':blank('mail','暂时读不到新版信箱','网络或服务暂不可用。',btn('managedMailRefresh','重试读取','sync'))
   else{
     const t=m.detail?.thread
-    const details=m.detailPhase==='loading'?'<p role="status">正在读取消息…</p>':
+    const activeThread=t||m.index.threads.find(x=>x.id===m.selected)
+    const name=activeThread?managedMailTitle(activeThread):'选择会话'
+    const display=m.detailPhase==='loading'?'<p class="mail-chat-list-empty" role="status">正在读取消息…</p>':
       m.detailPhase==='error'?blank('mail','暂时读不到消息','可以重试这一会话。',btn('managedMailThread:'+m.selected,'重试读取','sync')):
       m.detailPhase==='blocked'?blank('lock','此会话不可用','会话可能不存在，或你已无权打开。'):
-      t?'<h3 class="wrapany">'+h(managedMailTitle(t))+'</h3><div class="thread space">'+
-        (m.detail.nextBefore?(m.olderPhase==='loading'?'<small role="status">正在读取更早消息…</small>':btn('managedMailOlder',m.olderPhase==='error'?'重试更早消息':'加载更早消息','sync')):'')+
-        (m.detail.messages.length?m.detail.messages.map(a=>'<div class="letter '+(a.by===me.id?'mine':'')+'"><small>'+h(managedMailName(a.by))+' · '+h(time(a.at))+'</small><p class="wrapany">'+h(a.text)+'</p></div>').join(''):'<p class="sub">还没有消息。</p>')+
-        '</div><div class="actions space">'+btn('managedMailCompose:'+t.id,m.attempt?'重新确认发送':'回复','sent','primary')+'</div>':
-        blank('mail','选择会话','打开会话可以查看最近消息。')
+      t?(m.detail.nextBefore?'<div class="mail-chat-older">'+(m.olderPhase==='loading'?'<small role="status">正在读取更早消息…</small>':btn('managedMailOlder',m.olderPhase==='error'?'重试更早消息':'加载更早消息','sync'))+'</div>':'')+
+        (m.detail.messages.length?m.detail.messages.map((a,i,all)=>{
+          const own=a.by===me.id, sender=managedMailName(a.by)
+          const separated=!i||Math.abs(Date.parse(a.at)-Date.parse(all[i-1].at))>=300000
+          return (separated?'<div class="mail-chat-stamp">'+h(time(a.at))+'</div>':'')+'<div class="mail-chat-line'+(own?' mine':'')+'">'+managedMailAvatar(sender,own?'own':'')+
+            '<div class="letter '+(own?'mine':'')+'">'+(!own&&t.participantIds.length>2?'<small>'+h(sender)+'</small>':'')+'<p>'+h(a.text)+'</p></div></div>'
+        }).join(''):'<p class="mail-chat-list-empty">还没有消息。</p>'):
+        blank('mail','选择会话','从左侧选择会话，或写一条新消息。')
     body=(m.indexPhase==='error'?'<p class="note space" role="status">刷新失败，暂时无法确认是否有新消息。 '+btn('managedMailRefresh','重新读取','sync')+'</p>':'')+
-      '<div class="split space"><section class="panel"><h3>会话</h3>'+
-      (m.index.threads.length?m.index.threads.map(t=>'<button type="button" class="choice '+(t.id===m.selected?'selected':'')+'" data-a="managedMailThread:'+h(t.id)+'"><b>'+h(managedMailTitle(t))+'</b><small>'+h(time(t.updatedAt))+'</small></button>').join(''):'<p class="sub">还没有会话。</p>')+
-      '</section><section class="panel">'+details+'</section></div>'
+      '<div class="mail-chat-frame'+(m.selected?' has-conversation':'')+'"><section class="mail-chat-sidebar" aria-label="会话列表"><div class="mail-chat-list-head"><h2>会话</h2><input name="chatSearch" type="search" aria-label="搜索会话" placeholder="搜索会话" value="'+h(m.search)+'"></div><div class="mail-chat-list" id="mail-chat-threads">'+managedThreadList(m)+'</div></section>'+
+      '<section class="mail-chat-room" aria-label="聊天区" data-chat-thread="'+h(m.selected||'')+'"><header class="mail-chat-room-head">'+(m.selected?'<button type="button" class="mail-chat-back" data-a="managedMailBack">‹ 会话</button>':'')+'<h2 class="wrapany">'+h(name)+'</h2><small>'+(activeThread?.participantIds.length>2?activeThread.participantIds.length+' 人':'')+'</small></header>'+
+      '<div class="mail-chat-feed" aria-label="聊天记录" tabindex="0">'+display+'</div>'+(t&&m.detailPhase==='ready'?managedInlineComposer(m,t):'')+'</section></div>'
   }
-  $('#view').innerHTML=header+body
+  view.innerHTML=header+body
+  const finder=view.querySelector('[name="chatSearch"]')
+  if(finder){
+    finder.oninput=()=>{m.search=finder.value;view.querySelector('#mail-chat-threads').innerHTML=managedThreadList(m)}
+    if(focused==='chatSearch')finder.focus({preventScroll:true})
+  }
+  const reply=view.querySelector('#mail-chat-reply')
+  if(reply){
+    const field=reply.elements.inlineReply, consent=reply.elements.inlinePrivacy
+    field.oninput=()=>{m.drafts[reply.dataset.chatThread]=field.value}
+    if(consent)consent.onchange=()=>{m.inlineAllowed=consent.checked}
+    field.onkeydown=e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter'&&!e.isComposing){e.preventDefault();reply.requestSubmit()}}
+    reply.onsubmit=e=>{e.preventDefault();void sendInlineManagedMail(reply)}
+    if(selection&&priorThread===reply.dataset.chatThread&&!field.readOnly){
+      field.focus({preventScroll:true});field.setSelectionRange(...selection)
+    }
+  }
+  const feed=view.querySelector('.mail-chat-feed')
+  if(feed){
+    if(m.prepended&&priorThread===m.selected){feed.scrollTop=Math.max(0,oldTop+feed.scrollHeight-oldHeight);m.prepended=false}
+    else if(m.jump&&m.detailPhase==='ready'){feed.scrollTop=feed.scrollHeight;m.jump=false}
+    else if(priorThread===m.selected&&priorFeed)feed.scrollTop=oldTop
+  }
   if(m.indexPhase==='idle')void refreshManagedMail()
 }
 async function refreshManagedMail({paint=true}={}){
@@ -4125,11 +4247,12 @@ async function refreshManagedMail({paint=true}={}){
     if(!active())return
     m.index=index
     m.indexPhase='ready'
+    if(!m.selected&&index.threads.length&&managedMailShows()&&matchMedia('(min-width:821px)').matches)void openManagedMailThread(index.threads[0].id)
   }catch(e){
     if(!active())return
     if(e.status===401){logout();return}
     if(e.status===403||e.status===404){
-      m.indexPhase='blocked';m.index=null;m.detail=null;m.selected=null;m.detailPhase='idle';m.readRun++
+      m.indexPhase='blocked';m.index=null;m.detail=null;m.selected=null;m.detailPhase='idle';m.readRun++;m.drafts=Object.create(null)
       if(!m.attempt?.busy)m.attempt=null
     }else m.indexPhase='error'
   }finally{if(active())managedMailPaint()}
@@ -4138,7 +4261,7 @@ async function openManagedMailThread(id){
   if(!managedMailAvailable()||!isId(id))return
   const m=managedMail,who=me.id,serial=session,run=++m.readRun
   const active=()=>session===serial&&me?.id===who&&managedMail===m&&m.readRun===run&&managedMailAvailable()
-  m.selected=id;m.detail=null;m.detailPhase='loading';m.olderPhase='idle'
+  m.selected=id;m.detail=null;m.detailPhase='loading';m.olderPhase='idle';m.inlineError='';m.jump=true;m.prepended=false
   managedMailPaint()
   try{
     const detail=await orbitV2Reader.managedRead(id,who)
@@ -4161,6 +4284,7 @@ async function loadOlderManagedMail(){
     if(!active())return
     const newer=new Set(prior.messages.map(x=>x.id))
     m.detail={...prior,nextBefore:earlier.nextBefore,messages:earlier.messages.filter(x=>!newer.has(x.id)).concat(prior.messages)}
+    m.prepended=true
     m.olderPhase='idle'
   }catch(e){
     if(!active())return
@@ -4172,6 +4296,54 @@ async function loadOlderManagedMail(){
 async function refreshSelectedManagedMail(){
   const selected=managedMail.selected
   await Promise.all([refreshManagedMail(),...(selected?[openManagedMailThread(selected)]:[])])
+}
+async function dispatchManagedMail(m,attempt,active){
+  attempt.busy=true
+  try{
+    const result=await orbitV2Reader.managedSend(attempt.payload)
+    if(!active())return
+    if(attempt.payload.thread)delete m.drafts[attempt.payload.thread]
+    m.attempt=null
+    m.inlineError=''
+    void refreshManagedMail({paint:false})
+    void openManagedMailThread(result.thread)
+    toast('消息已发送。')
+  }catch(e){
+    if(!active())return
+    if(e.status===401){logout();return}
+    if([400,403,404,409].includes(e.status)){
+      m.attempt=null
+      if(e.status===403||e.status===404){
+        if(attempt.payload.thread)delete m.drafts[attempt.payload.thread]
+        m.detail=null;m.selected=null;m.detailPhase='idle';m.readRun++
+        void refreshManagedMail({paint:false})
+      }
+      throw Error(e.status===403||e.status===404?'未能发送：会话或信箱不可用。':'未能发送：消息请求不符合要求。')
+    }
+    throw Error(e.status===429?'发送太频繁，稍后可重试同一条消息。':'发送结果未确认，请重试同一条消息。')
+  }finally{attempt.busy=false}
+}
+async function sendInlineManagedMail(form){
+  const m=managedMail,who=me?.id,serial=session,thread=form.dataset.chatThread
+  const active=()=>session===serial&&me?.id===who&&managedMail===m&&managedMailAvailable()
+  if(!active()||!managedMailShows()||m.selected!==thread||m.detail?.thread.id!==thread||m.attempt?.busy)return
+  const pending=m.attempt
+  if(pending&&pending.payload.thread!==thread)return
+  const data=new FormData(form)
+  if(!m.inlineConsent&&!data.has('inlinePrivacy'))return
+  const text=pending?.payload.text||String(data.get('inlineReply')||'').trim()
+  if(!text||new TextEncoder().encode(text).length>4096){
+    m.inlineError='消息不能为空，且不能超过 4096 字节。';managedMailPaint();return
+  }
+  m.inlineConsent=true
+  m.inlineAllowed=true
+  m.inlineError=''
+  const attempt=pending||(m.attempt={payload:{id:uuid(),thread,text},busy:false})
+  const send=dispatchManagedMail(m,attempt,active)
+  managedMailPaint()
+  try{await send}
+  catch(e){if(active())m.inlineError=e.message}
+  finally{if(active())managedMailPaint()}
 }
 function composeManagedMail(selected){
   if(!managedMailShows()||!managedMail.index)return
@@ -4199,31 +4371,17 @@ function composeManagedMail(selected){
         check(thread||recipients.length>=1&&recipients.length<=7&&new Set(recipients).size===recipients.length&&recipients.every(id=>m.index.recipients.some(p=>p.id===id)),'请选择 1–7 位收件人')
         attempt=m.attempt={payload:{id:uuid(),...(thread?{thread}:{recipients}),text},busy:false}
       }
-      attempt.busy=true
-      try{
-        const result=await orbitV2Reader.managedSend(attempt.payload)
+      try{await dispatchManagedMail(m,attempt,active)}
+      catch(e){
         if(!active())return
-        m.attempt=null
-        void refreshManagedMail({paint:false})
-        void openManagedMailThread(result.thread)
-        toast('消息已发送。')
-      }catch(e){
-        if(!active())return
-        if(e.status===401){logout();return}
-        if([400,403,404,409].includes(e.status)){
-          m.attempt=null
-          if(e.status===403||e.status===404){
-            m.detail=null;m.selected=null;m.detailPhase='idle';m.readRun++
-            void refreshManagedMail({paint:false})
-          }
-          throw Error(e.status===403||e.status===404?'未能发送：会话或信箱不可用。':'未能发送：消息请求不符合要求。')
-        }
         // Uncertain results must retry the exact same payload and UUID.
-        const area=modal.querySelector('textarea[name="managedText"]')
-        if(area){area.value=attempt.payload.text;area.readOnly=true}
-        for(const input of modal.querySelectorAll('input[name="managedTo"]'))input.disabled=true
-        throw Error(e.status===429?'发送太频繁，稍后可重试同一条消息。':'发送结果未确认，请重试同一条消息。')
-      }finally{attempt.busy=false}
+        if(m.attempt===attempt){
+          const area=modal.querySelector('textarea[name="managedText"]')
+          if(area){area.value=attempt.payload.text;area.readOnly=true}
+          for(const input of modal.querySelectorAll('input[name="managedTo"]'))input.disabled=true
+        }
+        throw e
+      }
     },prior?'重试发送原消息':'发送到新版信箱')
 }
 async function managedMailAction(a,id){
@@ -4238,6 +4396,12 @@ async function managedMailAction(a,id){
   }else if(managedMailSelected()){
     if(a==='managedMailRefresh')await refreshSelectedManagedMail()
     if(a==='managedMailThread')await openManagedMailThread(id)
+    if(a==='managedMailBack'){
+      const m=managedMail
+      m.selected=null;m.detail=null;m.detailPhase='idle';m.readRun++;m.inlineError=''
+      managedMailPage()
+      $('#mail-chat-threads button')?.focus({preventScroll:true})
+    }
     if(a==='managedMailOlder')await loadOlderManagedMail()
     if(a==='managedMailCompose')composeManagedMail(id)
   }
