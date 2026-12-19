@@ -32,3 +32,66 @@ function ownHistory(oj){
     await sendRequest('Submissions',request('ownImport',{oj,rows}))
   },'导入本人记录')
 }
+
+function atSubmitTarget(item){
+  if(item?.oj!=='at'||typeof item.url!=='string')return null
+  let u
+  try{u=new URL(item.url)}catch{return null}
+  const ids=/^\/contests\/([A-Za-z0-9_-]{1,70})\/tasks\/([A-Za-z0-9_-]{1,70})\/?$/.exec(u.pathname)
+  if(u.origin!=='https://atcoder.jp'||u.username||u.password||!ids)return null
+  const url=new URL('/contests/'+ids[1]+'/submit','https://atcoder.jp')
+  url.searchParams.set('taskScreenName',ids[2])
+  return {url:url.href,contest:ids[1],task:ids[2]}
+}
+function atcoderHandoffLink(item){
+  const at=orbitReadPreview?atSubmitTarget(item):null
+  return at?`<a class="btn primary" data-at-open="true" target="_blank" rel="noopener noreferrer" href="${h(at.url)}">${ico('out',15)} 复制并去 AtCoder 提交</a>`:problemSubmitLink(item)
+}
+const atResultKey='pending-atcoder-result'
+let atResultRun=false
+const atResultReady=()=>!!(orbitV2Reader&&me?.links?.at&&orbitActiveCaps?.atResults===true)
+function activeAtResult(){
+  const p=local(atResultKey),sec=Math.floor(Date.now()/1000)
+  return p&&p.handle===me?.links?.at&&typeof p.task==='string'&&typeof p.contest==='string'&&Number.isSafeInteger(p.since)&&p.since>=sec-86400&&p.since<=sec?p:null
+}
+function atResultButton(){
+  return atResultReady()&&activeAtResult()?btn('atSync','同步刚才的 AtCoder 提交','sync'):''
+}
+document.addEventListener('click',event=>{
+  const link=event.target.closest?.('a[data-at-open]')
+  if(!link||!orbitReadPreview)return
+  const at=atSubmitTarget(itemOf(active)), code=$('#code')
+  if(!at||at.url!==link.href||!code)return
+  if(atResultReady())save(atResultKey,{task:at.task,contest:at.contest,handle:me.links.at,since:Math.floor(Date.now()/1000),auto:false})
+  if(navigator.clipboard?.writeText){
+    void navigator.clipboard.writeText(code.value).then(()=>toast('代码已复制，请在 AtCoder 原站粘贴并提交'),()=>toast('未能自动复制，可返回点击「复制代码」'))
+  }else toast('当前浏览器不支持自动复制，可返回点击「复制代码」')
+  if(atResultReady())setTimeout(()=>{if(atResultReady()&&page==='task')render()},0)
+})
+async function syncAtResult(auto=false){
+  const pending=activeAtResult()
+  if(!pending||!atResultReady()||atResultRun)return
+  if(auto&&(pending.auto||Date.now()/1000-pending.since<8))return
+  const live=session,who=me.id,handle=me.links.at, current=()=>session===live&&me?.id===who&&me?.links?.at===handle
+  if(auto)save(atResultKey,{...pending,auto:true})
+  atResultRun=true
+  try{
+    const hit=await orbitV2Reader.atcoderResult({id:uuid(),task:pending.task,contest:pending.contest,since:pending.since})
+    if(!current())return
+    if(hit.count>0){
+      const updated=await orbitV2Reader.records()
+      if(!current())return
+      records=updated
+      if(!hit.pending&&activeAtResult()?.since===pending.since)save(atResultKey,null)
+      render()
+    }
+    toast(hit.summary)
+  }catch(error){
+    if(current()&&!auto)toast(error.status===502?'暂未读到 AtCoder 的公开结果，请稍后同步。':friendly(error))
+  }finally{atResultRun=false}
+}
+function maybeSyncReturnedAtCoder(){
+  if(document.visibilityState==='visible')void syncAtResult(true)
+}
+window.addEventListener('focus',maybeSyncReturnedAtCoder)
+document.addEventListener('visibilitychange',maybeSyncReturnedAtCoder)

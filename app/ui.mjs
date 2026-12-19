@@ -502,6 +502,7 @@ async function loadSession(v,cred,stillValid=()=>modal.open){
   if(changed){setPrefs();currentList=contestId=currentTopic='';taskReturn='bank'}
   if(changed||v.bank!==sharedCatalog){sharedCatalog=v.bank;assemble()}
   render()
+  if(orbitReadPreview&&v.capabilities?.atResults)queueMicrotask(maybeSyncReturnedAtCoder)
   if(changed)rememberRoute(true)
   return true
 }
@@ -727,9 +728,9 @@ function taskPage(){
   <div class="ide-launch"><button type="button" class="btn primary" data-a="openIde" aria-controls="taskIdePanel" aria-expanded="${idePanelOpen}">${idePanelOpen?'跳到 IDE':'打开 IDE'}</button></div>
   <section id="taskIdePanel" aria-label="C++17 本地 IDE" class="panel stack editor-panel"${idePanelOpen?'':' hidden'}><div class="bar wrap"><h3>${ico('code')}　C++17</h3><span class="sub" id="autosave">本机草稿</span><div class="actions">${icon('toStory','返回题面','up','mobile')}<button type="button" class="icon" data-a="editorTheme" aria-label="编辑器浅色背景" aria-pressed="${editMode==='light'}" title="${editorThemeAction(editMode)}">${ico(editMode==='light'?'moon':'sun')}</button>${icon('downloadCode','下载 .cpp 文件','dl')}${btn('closeIde','收起 IDE','','quiet')}</div></div>
   <div class="editor" data-editor-theme="${editMode}"><div class="gutter mono" aria-hidden="true"></div><textarea class="code" data-task="${h(active)}" wrap="off" aria-label="C++17 代码" spellcheck="false" autocorrect="off" autocapitalize="off" id="code">${h(draft)}</textarea></div>
-  <div class="actions">${btn('copy','复制代码')}${problemSubmitLink(x)}${['cf','at','ybt'].includes(x.oj)?btn('remote','提交评测','next','primary'):''}${btn('archive','归档代码','dl','primary')}</div>
+  <div class="actions">${btn('copy','复制代码')}${atcoderHandoffLink(x)}${x.oj==='at'?atResultButton():''}${['cf','ybt'].includes(x.oj)||!orbitReadPreview&&x.oj==='at'?btn('remote','提交评测','next','primary'):''}${btn('archive','归档代码','dl','primary')}</div>
   ${ideMarkup(x.id,x.detail)}
-  <div class="note">归档后代码对登录且获邀的小组成员可见，普通成员无法修改。归档不会触发评测。${x.oj==='orbit'?'本题用于离线练习。':x.oj==='lg'?'点击去洛谷提交，原站评测。':'提交评测使用本机浏览器助手；原站评测，提交前核对本人账号。'}</div></section></div>`
+  <div class="note">归档后代码对登录且获邀的小组成员可见，普通成员无法修改。归档不会触发评测。${x.oj==='orbit'?'本题用于离线练习。':x.oj==='lg'?'点击去洛谷提交，原站评测。':x.oj==='at'&&orbitReadPreview?'代码仍在 AtCoder 原站提交。已绑定的账号可在返回后同步公开判定和分数。':'提交评测使用本机浏览器助手；原站评测，提交前核对本人账号。'}</div></section></div>`
   const area=$('#code')
   area.style.fontSize=prefs().font+'px';area.style.tabSize=prefs().indent
   const gutter=$('.gutter')
@@ -752,7 +753,7 @@ function taskPage(){
 }
 function logPage(){
   const entries=Object.values(records.records).sort((a,b)=>Date.parse(b.time)-Date.parse(a.time))
-  $('#view').innerHTML=`<div class="bar wrap"><h1>评测记录</h1><div class="actions">${me&&elevated(me)?btn('import','导入用户记录','plus','primary'):''}${me?btn('refresh','刷新','sync'):''}</div></div>
+  $('#view').innerHTML=`<div class="bar wrap"><h1>评测记录</h1><div class="actions">${atResultButton()}${me&&elevated(me)?btn('import','导入用户记录','plus','primary'):''}${me?btn('refresh','刷新','sync'):''}</div></div>
   <p class="sub space">${me?'代码向所有已注册成员开放。外站成绩与本地归档分开标注。':'登录后可查看组内代码和已同步的原站记录。'}</p>
   ${statusLine||pending.size?'<div class="note space">'+requestStatusMarkup()+'</div>':''}
   ${entries.length?`<div class="filters space recfilter">
@@ -970,6 +971,7 @@ async function act(action,button){
     try{await navigator.clipboard.writeText($('#code').value);toast('代码已复制')}
     catch{$('#code').select();toast('代码已选中，请手动复制')}
   }
+  if(a==='atSync')return syncAtResult()
   if(a==='remote')return submitRemote()
   if(a==='myHistory')return ownHistory(k)
   if(a==='archive'){

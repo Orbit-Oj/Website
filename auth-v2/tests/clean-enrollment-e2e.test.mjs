@@ -9,7 +9,7 @@ import {request} from '../../lib/core.mjs';
 const origin='https://fresh-orbit.test';
 const cookie=(r,key)=>(r.headers.getSetCookie().find(s=>s.startsWith(key+'='))??'').split(';')[0];
 const endpoint='/api/oj/enrollment';
-const sub='/api/oj/submissions', luogu='/api/oj/luogu-practice';
+const sub='/api/oj/submissions', luogu='/api/oj/luogu-practice', at='/api/oj/atcoder-results';
 const authority={
   members:[
     {id:'41',login:'fixture-owner',role:'owner',links:{cf:'legacy-link-must-not-migrate'}},
@@ -28,7 +28,7 @@ const sha=v=>createHash('sha256').update(v).digest('base64url');
 
 test('fresh durable Orbit Worker: verified identity, explicit owner approval, fresh data, moderator and revocation gates',async t=>{
   const {privateKey}=generateKeyPairSync('rsa',{modulusLength:2048});
-  const challenge=new Map(), upstream=[];
+  const challenge=new Map(), upstream=[], atNow=Math.floor(Date.now()/1000);
   const mf=new Miniflare({
     modules:true,
     modulesRoot:fileURLToPath(new URL('../..',import.meta.url)),
@@ -72,6 +72,12 @@ test('fresh durable Orbit Worker: verified identity, explicit owner approval, fr
           repositories:repositories.map(r=>({full_name:'Orbit-Oj/'+r,private:true}))});
       }
       assert.equal(req.method,'GET');
+      if(u.origin==='https://kenkoooo.com'&&u.pathname==='/atcoder/atcoder-api/v3/user/submissions'){
+        assert.equal(u.searchParams.get('user'),'fixture_at');assert.equal(Number(u.searchParams.get('from_second')),atNow-10);
+        assert.equal(req.method,'GET');assert.equal(req.headers.get('Cookie'),null);assert.equal(req.headers.get('Authorization'),null);
+        const row={id:123456,epoch_second:atNow,problem_id:'abc350_f',contest_id:'abc350',user_id:'fixture_at',language:'C++ 17',point:550,result:'AC',source:'must not store'};
+        return Response.json([row,{...row,id:123457,user_id:'someone_else'},{...row,id:123458,problem_id:'abc350_a'},{...row,id:123459,epoch_second:atNow-30}]);
+      }
       if(u.href==='https://www.luogu.com.cn/user/1579929/practice'){
         assert.equal(req.headers.get('Cookie'),null);assert.equal(req.headers.get('Authorization'),null);
         const pic={status:200,data:{user:{uid:1579929,unrelated:'do not import'},passed:[{pid:'P1001',name:'do not import'}],submitted:[{pid:'B2001'}]}};
@@ -84,7 +90,7 @@ test('fresh durable Orbit Worker: verified identity, explicit owner approval, fr
   });
   t.after(()=>mf.dispose());
   const db=await mf.getD1Database('DB');
-  for(const name of ['0001_auth.sql','0002_submissions_limits.sql','0003_isolated_preview.sql','0004_clean_durable.sql','0005_enrollment.sql','0007_luogu_practice.sql']){
+  for(const name of ['0001_auth.sql','0002_submissions_limits.sql','0003_isolated_preview.sql','0004_clean_durable.sql','0005_enrollment.sql','0006_cf_practice.sql','0007_luogu_practice.sql']){
     const sql=(await readFile(new URL('../migrations/'+name,import.meta.url),'utf8')).replace(/^--.*$/gm,'');
     // Keep trigger blocks intact, including their internal semicolons.
     for(const stmt of sql.match(/\s*(?:CREATE\s+TRIGGER[\s\S]+?\nEND\s*;|[^;]+;)/gi)??[])await db.prepare(stmt.trim()).run();
@@ -181,6 +187,22 @@ test('fresh durable Orbit Worker: verified identity, explicit owner approval, fr
   assert.deepEqual((await api('/api/oj/records',activated.sid)).body.practice['42:lg'].passed,['P1001']);
   assert.deepEqual((await api('/api/oj/records',own.sid)).body.practice,{});
 
+  const atClick={id:request('fixture',{}).id,task:'abc350_f',contest:'abc350',since:atNow-10};
+  assert.equal((await api(at,activated.sid,atClick)).status,403);
+  const ba=request('bind',{oj:'at',handle:'fixture_at'});
+  assert.equal((await api(sub,activated.sid,ba)).status,200);
+  assert.equal((await api(sub,own.sid,request('review',{ticket:ba.id,accept:true}))).status,200);
+  const saved=await api(at,activated.sid,atClick);
+  assert.equal(saved.status,200);assert.equal(saved.body.count,1);assert.equal(saved.body.pending,false);
+  assert.equal((await api(at,activated.sid,atClick)).status,200);
+  assert.equal((await api(at,activated.sid,{...atClick,task:'abc350_a'})).status,409);
+  assert.equal(upstream.filter(([,host])=>host==='https://kenkoooo.com').length,1);
+  const myRecords=(await api('/api/oj/records',activated.sid)).body.records;
+  assert.deepEqual(Object.keys(myRecords),['at-123456']);
+  assert.equal(myRecords['at-123456'].score,550);assert.equal(myRecords['at-123456'].result,'AC');
+  assert.equal(myRecords['at-123456'].url,'https://atcoder.jp/contests/abc350/submissions/123456');
+  assert.equal(myRecords['at-123456'].source,undefined);
+  assert.deepEqual((await api('/api/oj/records',own.sid)).body.records,{});
   const second=await login('renamed');
   assert.equal(second.where,'/');
   assert.notEqual(second.sid,activated.sid);
