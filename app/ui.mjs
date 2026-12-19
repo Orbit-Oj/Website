@@ -32,7 +32,13 @@ const roleName={owner:'站长',admin:'管理员',member:'成员'}
 const storeKey=k=>'orbit.1.'+(me?.id||'guest')+'.'+k
 function local(k,fallback=null){try{return JSON.parse(localStorage.getItem(storeKey(k)))??fallback}catch{return fallback}}
 function save(k,v){try{localStorage.setItem(storeKey(k),JSON.stringify(v));trackProgress(k,v);return true}catch{toast('浏览器本地空间不足，请先导出备份');return false}}
-function toast(s){const t=$('#toast');t.textContent=s;t.hidden=false;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>t.hidden=true,4500)}
+function feedbackButton(){return btn('requestFeedback','前往站务反馈','','request-feedback')}
+function showMessage(target,message,feedback=false){
+  target.textContent=message
+  if(feedback)target.insertAdjacentHTML('beforeend',feedbackButton())
+}
+function showError(target,error){showMessage(target,friendly(error),error?.requestFailure===true)}
+function toast(s,feedback=false){const t=$('#toast');showMessage(t,s,feedback);t.hidden=false;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>t.hidden=true,feedback?12000:4500)}
 const btn=(a,t,i='',cls='')=>`<button type="button" class="btn ${cls}" data-a="${h(a)}">${i?ico(i,16):''}${h(t)}</button>`
 const icon=(a,t,i,cls='')=>`<button type="button" class="icon ${cls}" data-a="${h(a)}" aria-label="${h(t)}" title="${h(t)}">${ico(i)}</button>`
 const ext=(url,t)=>`<a class="btn" target="_blank" rel="noopener noreferrer" href="${h(url)}">${h(t)} ${ico('out',15)}</a>`
@@ -49,7 +55,7 @@ function dialog(title,html,submit,go='确认'){
     const f=ev.currentTarget,button=f.querySelector('[type=submit]')
     button.disabled=true;const before=button.textContent;button.textContent='处理中…'
     try{const keep=await submit(new FormData(f));if(keep!==false&&modal.contains(f))modal.close()}
-    catch(e){f.querySelector('.warn').textContent=friendly(e)}
+    catch(e){showError(f.querySelector('.warn'),e)}
     finally{button.disabled=false;button.textContent=before}
   }
 }
@@ -214,7 +220,25 @@ function rows(){
   if(jump)jump.onsubmit=e=>{e.preventDefault();goProblemPage(jump.elements.namedItem('page').valueAsNumber)}
 }
 
-let statusLine='',pending=new Map(),session=0
+let statusLine='',statusFailed=false,pending=new Map(),session=0
+const operationNames={
+  record:'代码归档',edit:'记录修订',practiceList:'练习列表导入',ownImport:'历史记录导入',
+  import:'成绩导入',sync:'成绩同步',bind:'绑定申请',review:'绑定审核',unlink:'解除绑定',
+  topic:'发布讨论',reply:'回复讨论',lockTopic:'讨论锁定状态更新',event:'发布比赛',
+  key:'信箱公钥登记',send:'发送私信',read:'同步已读进度',probe:'写入自检'
+}
+function requestOperation(req){return operationNames[req.op]||'请求'}
+function requestFailure(name){return name+'操作执行失败，可以通过以下渠道反馈：讨论区 → 站务反馈'}
+function setRequestStatus(message,failed=false,notify=true){
+  statusLine=message;statusFailed=failed
+  if(notify)toast(message,failed)
+}
+function requestStatusMarkup(){
+  const active=[...new Set([...pending.values()].map(item=>item.name))]
+  const waiting=active.filter(name=>statusLine!==name+'执行中…')
+  const current=waiting.length?'正在执行：'+waiting.join('、'):''
+  return [statusLine||(current?'':'还没有操作状态'),current].filter(Boolean).map(x=>'<p class="sub">'+h(x)+'</p>').join('')+(statusFailed?feedbackButton():'')
+}
 const registrationIssue='https://github.com/Orbit-Oj/Website/issues/new?'+new URLSearchParams({title:'[Orbit] register v1',body:'orbit.registration.v1'}).toString()
 const registrationStatus='https://github.com/Orbit-Oj/Website/issues?q='+encodeURIComponent('is:issue author:@me "[Orbit] register v1"')
 const inviteAccept='https://github.com/orgs/Orbit-Oj/invitation'
@@ -254,15 +278,17 @@ async function forgetDeviceCredential(){
   const mailRemoved=forgetDeviceMailbox(),legacyRemoved=forgetLegacyCredential()
   try{await localAutomaticCredential('delete');return mailRemoved&&legacyRemoved}catch{return false}
 }
-let autoLoginRun=0
+let autoLoginRun=0,autoLoginPending=null
 async function restoreAutomaticLogin(){
-  if(!globalThis.crypto?.subtle||!globalThis.indexedDB||!navigator.onLine||me||modal.open)return
+  if(!globalThis.crypto?.subtle||!globalThis.indexedDB||!navigator.onLine||me||modal.open||autoLoginPending===autoLoginRun)return
   const serial=++autoLoginRun,currentSession=session
+  autoLoginPending=serial
   const active=()=>serial===autoLoginRun&&currentSession===session&&!modal.open
   let stored
   try{
     stored=await localAutomaticCredential()
     if(!stored||!active())return
+    toast('正在恢复登录…')
     const credential=await readAutomaticCredential(stored)
     if(!active())return
     const view=await signIn(credential)
@@ -276,9 +302,15 @@ async function restoreAutomaticLogin(){
       await forgetDeviceCredential()
       if(active())toast('已保存的 GitHub Token 已失效，请重新登录')
     }else if(active())toast('暂时无法自动登录，可稍后重试或手动登录')
+  }finally{
+    if(autoLoginPending===serial){
+      autoLoginPending=null
+      if(active()&&me&&page==='mail')mailPage()
+    }
   }
 }
 function login(useToken=false){
+  if(!useToken&&autoLoginPending===autoLoginRun){toast('正在恢复登录，请稍候');return}
   autoLoginRun++
   const saved=savedDeviceCredential()
   let form
@@ -321,12 +353,26 @@ function login(useToken=false){
     await finish(temp,async()=>{
       deviceRememberKey=null
       if(!remember)return await forgetDeviceCredential()?'':'未能清除旧的本机凭证'
+      const current=session,who=me.id
+      const stillCurrent=()=>session===current&&me?.id===who&&pendingForm()
       try{
-        const record=await makeAutomaticCredential(temp)
-        await localAutomaticCredential('write',record)
+        // Reconnecting with the same verified token keeps its existing Mail wrapping key.
+        let prior,reusable=false
+        try{
+          prior=await localAutomaticCredential()
+          reusable=!!prior&&await readAutomaticCredential(prior)===temp
+        }catch{/* Invalid data is never reused. */}
+        if(!stillCurrent())return
+        const record=reusable?prior:await makeAutomaticCredential(temp)
+        if(!stillCurrent())return
+        if(!reusable){
+          await localAutomaticCredential('write',record)
+          if(!stillCurrent())return
+          forgetDeviceMailbox()
+        }
         forgetLegacyCredential()
-        forgetDeviceMailbox()
         deviceRememberKey=record.key
+        await resumeRememberedMailbox()
         return '已记住此设备'
       }catch{return '浏览器无法保存，仅本次登录'}
     })
@@ -362,7 +408,7 @@ async function loadSession(v,cred,stillValid=()=>modal.open){
 }
 function logout(){
   session++;autoLoginRun++;secret=null;deviceRememberKey=null;token='';me=null;mailAccess=false;mail=empty('Mail');records=empty('Submissions');roster={members:[]}
-  pending.clear();modal.close();modal.innerHTML='';sharedCatalog=null;localHeaders=[];assemble();restorePacks();active='';part='';thread='';statusLine=''
+  pending.clear();modal.close();modal.innerHTML='';sharedCatalog=null;localHeaders=[];assemble();restorePacks();active='';part='';thread='';statusLine='';statusFailed=false
   currentList=currentTopic=contestId='';tabForum='全部';profileTab='overview';taskReturn='bank'
   setPrefs();matchClear();page='home';localPage=1;rememberRoute(true);render();window.scrollTo(0,0)
 }
@@ -372,46 +418,78 @@ async function refresh(){
   try{
     const v=await signIn(token,sharedCatalog)
     if(checkSession!==session)return
-    for(const id of pending.keys())if(v.mail.done[id]||v.records.done[id])pending.delete(id)
-    await loadSession(v,token);toast('小组记录和信箱已刷新')
+    let completed
+    for(const [id,item] of pending){
+      const receipt=v.mail.done[id]||v.records.done[id]
+      if(receipt){pending.delete(id);if(item.op!=='read')completed=receipt.summary}
+    }
+    if(completed)setRequestStatus(completed,false,false)
+    await loadSession(v,token)
+    if(!secret)await resumeRememberedMailbox()
+    if(checkSession===session&&me)toast(completed||'小组记录和信箱已刷新')
   }catch(e){if([401,403,404].includes(e.status)||e.message.includes('撤销'))logout();throw e}
 }
 async function sendRequest(scope,req){
   check(me&&token,'请先登录')
   check(scope!=='Mail'||mailAccess,'信箱尚未授权')
-  const s=session, ticket=await enqueue(token,scope,req)
+  const s=session,name=requestOperation(req)
+  if(req.op!=='read')setRequestStatus(name+'执行中…')
+  let ticket,uncertain
+  try{ticket=await enqueue(token,scope,req)}catch(e){
+    if(s!==session)return
+    if(e?.status>=400&&e.status<500&&e.status!==408){
+      const message=requestFailure(name)
+      setRequestStatus(message,true,false)
+      throw Object.assign(new Error(message),{requestFailure:true})
+    }
+    uncertain=name+'执行结果尚未确认，请刷新核对，不要重复提交。'
+  }
   if(s!==session)return
-  pending.set(req.id,{scope,ticket,bindingTicket:req.op==='review'?req.p.ticket:null})
-  toast('请求 #'+ticket+' 已排队，可继续练习')
+  pending.set(req.id,{scope,ticket,name,op:req.op,bindingTicket:req.op==='review'?req.p.ticket:null})
+  function acceptReceipt(latest){
+    const receipt=latest.done[req.id]
+    if(!receipt)return false
+    pending.delete(req.id)
+    if(scope==='Mail'){
+      if(Object.keys(latest.done).length>=Object.keys(mail.done).length)mail=latest
+    }else if(Object.keys(latest.done).length>=Object.keys(records.done).length)records=latest
+    if(scope==='Submissions')me.links=linksFor(member(roster,me.id),records)
+    if(req.op!=='read')setRequestStatus(receipt.summary,false,false)
+    if(!modal.open&&!document.body.classList.contains('drawer-open')&&['logs','user','mail','home','contest','forum'].includes(page)
+      &&!$('#letterText')?.value&&!$('#settings')&&!$('#postText')?.value&&!$('#topicSearch')?.value&&!$('#findRecord')?.value&&!$('#recOJ')?.value&&!$('#recResult')?.value&&!$('#recUser')?.value)render()
+    if(req.op!=='read')toast(receipt.summary)
+    return true
+  }
   async function poll(i){
     if(session!==s||!pending.has(req.id))return
     try{
       const latest=await content(token,scope,'data/state.json')
-      if(session!==s)return
-      const ok=latest.done[req.id]
-      if(ok){
-        pending.delete(req.id)
-        if(scope==='Mail'){
-          if(Object.keys(latest.done).length>=Object.keys(mail.done).length)mail=latest
-        }else if(Object.keys(latest.done).length>=Object.keys(records.done).length)records=latest
-        if(scope==='Submissions')me.links=linksFor(member(roster,me.id),records)
-        statusLine=ok.summary
-        if(!modal.open&&!document.body.classList.contains('drawer-open')&&['logs','user','mail','home','contest','forum'].includes(page)
-          &&!$('#letterText')?.value&&!$('#settings')&&!$('#postText')?.value&&!$('#topicSearch')?.value&&!$('#findRecord')?.value&&!$('#recOJ')?.value&&!$('#recResult')?.value&&!$('#recUser')?.value)render()
-        if(req.op!=='read')toast(ok.summary)
+      if(session!==s||acceptReceipt(latest))return
+      if(ticket!=null&&i>=2){
+        const issue=await api(token,'/repos/Orbit-Oj/'+scope+'/issues/'+ticket)
+        if(session!==s)return
+        if(issue.state==='closed'&&i>=3){
+          const finalState=await content(token,scope,'data/state.json')
+          if(session!==s||acceptReceipt(finalState))return
+          pending.delete(req.id)
+          setRequestStatus(requestFailure(name),true)
+          if(page==='logs'&&!modal.open)logPage()
+          return
+        }
+      }
+    }catch(e){
+      if(e.status===401){
+        if(session===s){logout();setRequestStatus(name+'执行结果尚未确认，请重新登录后刷新核对。')}
         return
       }
-      if(i>=2){
-        const issue=await api(token,'/repos/Orbit-Oj/'+scope+'/issues/'+ticket)
-        if(s!==session)return
-        if(issue.state==='closed'&&i>=3){pending.delete(req.id);statusLine='请求未入库，请检查权限或刷新后核对';toast(statusLine);return}
-      }
-    }catch(e){if([401,403,404].includes(e.status)){if(session===s)logout();return}}
+    }
     if(i<11)setTimeout(()=>poll(i+1),Math.min(15000,4000+2000*i))
-    else if(session===s){statusLine='请求仍未确认，可稍后手动刷新';toast(statusLine)}
+    else if(session===s)setRequestStatus(name+'执行结果尚未确认，可稍后手动刷新。')
   }
   setTimeout(()=>poll(0),4500)
+  if(uncertain){setRequestStatus(uncertain,false,false);throw new Error(uncertain)}
 }
+
 async function startSync(){
   for(const oj of ['cf','at']){
     if(!me?.links?.[oj])continue
@@ -419,7 +497,7 @@ async function startSync(){
     const prev=records.sync[slot]
     if(prev&&Date.now()-Date.parse(prev.at)<300000)continue
     try{await sendRequest('Submissions',request('sync',{oj,cursor:oj==='at'&&prev&&!prev.next?Math.max(0,Math.floor(Date.parse(prev.at)/1000)-86400):0}))}
-    catch(e){toast(friendly(e))}
+    catch(e){toast(friendly(e),e?.requestFailure===true)}
   }
 }
 // Refresh an idle mailbox without destroying drafts or polling in hidden tabs.
@@ -491,7 +569,7 @@ function logPage(){
   const entries=Object.values(records.records).sort((a,b)=>Date.parse(b.time)-Date.parse(a.time))
   $('#view').innerHTML=`<div class="bar wrap"><h1>评测记录</h1><div class="actions">${me&&elevated(me)?btn('import','导入用户记录','plus','primary'):''}${me?btn('refresh','刷新','sync'):''}</div></div>
   <p class="sub space">${me?'代码向所有已注册成员开放。外站成绩与本地归档分开标注。':'登录后可查看组内代码和已同步的原站记录。'}</p>
-  ${statusLine||pending.size?'<div class="note space">'+h(statusLine)+' 待确认 '+pending.size+' 项</div>':''}
+  ${statusLine||pending.size?'<div class="note space">'+requestStatusMarkup()+'</div>':''}
   ${entries.length?`<div class="filters space recfilter">
     <label class="search">${ico('search')}<input type="search" aria-label="筛选评测记录" id="findRecord" placeholder="用户名、题号或语言"></label>
     <select id="recUser" aria-label="记录范围">${options([['','所有成员'],['self','只看自己']],'')}</select>
@@ -527,7 +605,7 @@ function importDialog(){
       p.rows.forEach(x=>normalize(oj,handle,x))
     }else check(!['lg','ybt'].includes(oj),'请添加'+platName[oj]+'历史记录 JSON')
     await sendRequest('Submissions',request('import',p));logPage()
-  },'加入同步队列')
+  },'执行导入')
 }
 
 function mailboxSetup(){
@@ -575,6 +653,9 @@ function mailPage(){
   const my=me?.id
   $('#view').innerHTML=`<div class="bar wrap"><h1>站内信</h1><div class="actions">${my?btn('refresh','刷新','sync'):''}${secret&&mail.keys[my]?icon('lock','锁定信箱并忘记本机解锁','lock')+btn('group','建群','plus')+btn('compose','写私信','edit','primary'):''}</div></div><div class="space" id="box"></div>`
   if(!my){$('#box').innerHTML=blank('lock','登录后打开信箱','与小组成员交换消息，或创建加密群聊。',btn('login','成员登录','lock','primary'));return}
+  if(!secret&&autoLoginPending===autoLoginRun){
+    $('#box').innerHTML=blank('mail','正在恢复信箱','如果本机已保存加密解锁信息，将自动打开。');return
+  }
   if(!secret||!mail.keys[my]){
     const awaiting=secret&&!mail.keys[my]
     $('#box').innerHTML=blank('mail',awaiting?'正在等待公钥入库':mail.keys[my]?'解锁你的信箱':'开通加密信箱','消息正文仅由收件成员的设备解密。请妥善保存个人密钥备份。',awaiting?btn('refresh','刷新进度'):btn('unlock',mail.keys[my]?'解锁信箱':'生成个人密钥','lock','primary'))
@@ -635,12 +716,13 @@ function dataPanel(el){
    <small>${update?'可更新至 v'+h(update.version):allReleases.length?'当前已是最新版本':'还没有可用的公开版本信息'}</small>
    <div class="actions">${btn('versions','检查更新','sync')}${ext('https://github.com/Orbit-Oj/Releases/releases','所有版本')}</div>
    ${allReleases.slice(0,5).map((v,n)=>`<details><summary>v${h(v.version)}</summary><p>${h(v.notes)}</p>${v.files.map((f,i)=>`<div class="actions space">${ext(f.url,f.name)}${btn('verify:'+n+':'+i,'校验文件')}</div>`).join('')}</details>`).join('')}</div>
-   <section class="panel"><h3>待确认请求</h3><p class="sub">${h(statusLine||'通过私有仓库队列处理，请勿重复提交。')}</p>${[...pending.values()].map(({scope,ticket})=>ext('https://github.com/Orbit-Oj/'+scope+'/issues/'+ticket,scope+' #'+ticket)).join('')}${me?.role==='owner'?'<div class="space actions">'+btn('probe:Mail','信箱写入自检')+btn('probe:Submissions','记录写入自检')+'</div>':''}</section></div></div>`
+   <section class="panel"><h3>操作状态</h3>${requestStatusMarkup()}${me?.role==='owner'?'<div class="space actions">'+btn('probe:Mail','信箱写入自检')+btn('probe:Submissions','记录写入自检')+'</div>':''}</section></div></div>`
 }
 
 async function act(action,button){
   const [a,...tail]=action.split(':'),k=tail.join(':')
   if(a==='close')modal.close()
+  if(a==='requestFeedback'){modal.close();$('#toast').hidden=true;currentTopic='';tabForum='站务反馈';go('forum');return}
   if(a==='nav'){
     if(k==='bank'||k==='saved')matchClear()
     if(k==='lists')currentList=''
@@ -764,7 +846,7 @@ document.addEventListener('click',async e=>{
   const b=e.target.closest('button[data-a]')
   if(!b||b.disabled)return
   b.disabled=true
-  try{await act(b.dataset.a,b)}catch(err){if(modal.open)modal.querySelector('.warn').textContent=friendly(err);else toast(friendly(err))}
+  try{await act(b.dataset.a,b)}catch(err){if(modal.open)showError(modal.querySelector('.warn'),err);else toast(friendly(err),err?.requestFailure===true)}
   finally{b.disabled=false}
 })
 modal.addEventListener('close',()=>{if(!modal.open)modal.innerHTML=''})

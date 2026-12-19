@@ -205,3 +205,6 @@ html[data-theme=dark] .statement-meta a,html[data-theme=dark] .story .prose a{co
 .story .prose img{max-width:100%;height:auto}
 .story .prose hr{border:0;border-top:1px solid var(--line);margin:.9em 0}
 [data-theme=dark] .story .prose blockquote,[data-theme=dark] .story .prose :not(pre)>code{background:#243150}
+
+.request-feedback.btn{color:inherit;background:transparent;border:0;text-decoration:underline;text-underline-offset:.2em;font:inherit;padding:.25rem .4rem;min-height:2rem;margin-inline-start:.35rem}
+.request-feedback.btn:hover,.request-feedback.btn:focus-visible{background:color-mix(in srgb,currentColor 12%,transparent)}

@@ -374,7 +374,7 @@ function topicLine(t){
 }
 function writeTopic(forTask=''){
   if(!me)return login()
-  dialog('发布讨论',`<label>板块<select name="section">${options(sections.map(x=>[x,x]),forTask?'题目讨论':'算法交流')}</select></label>
+  dialog('发布讨论',`<label>板块<select name="section">${options(sections.map(x=>[x,x]),forTask?'题目讨论':sections.includes(tabForum)?tabForum:'算法交流')}</select></label>
     <label>关联题目<input type="search" id="topicQuery" placeholder="搜索题号或标题" value="${h(forTask)}"><select name="problem" id="topicProblem"></select></label>
     <label>标题<input name="title" required maxlength="60"></label><label>内容<textarea name="text" maxlength="5000" required placeholder="请清楚描述思路或疑问"></textarea></label>
     <small>仅小组成员可见，内容会写入私有提交库。请勿发布尚未结束比赛的解法或个人凭据。</small>`,
@@ -559,4 +559,8 @@ if(navigator.onLine)versions().catch(()=>{})
 
 
 
-restoreAutomaticLogin()
+// A restored document does not run its startup script again.
+window.addEventListener('pageshow',event=>{if(event.persisted)void restoreAutomaticLogin()})
+window.addEventListener('online',()=>void restoreAutomaticLogin())
+modal.addEventListener('close',()=>{if(!me)void restoreAutomaticLogin()})
+void restoreAutomaticLogin()
