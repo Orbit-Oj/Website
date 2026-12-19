@@ -1,0 +1,175 @@
+import {isId, member} from '../../lib/core.mjs';
+
+// Clean-write storage: normalized D1 tables, actor-scoped mail snapshots and replay receipts.
+// A request-local instance receives only the verified internal session data from the Worker.
+const kinds={Submissions:['records','done','sync','bindings','events','topics','practice'],Mail:['keys','threads','done']};
+const writes={Submissions:new Set(['record','bind','review','unlink']),Mail:new Set(['key','send','read'])};
+const roleNames=['member','admin','owner'];
+const idSyntax=/^[1-9]\d{0,15}$/;
+const headSyntax=/^[a-f0-9]{40}$/;
+const threadSyntax=/^[dg]-[a-f0-9-]{3,48}$/;
+const encoder=new TextEncoder();
+const plain=x=>x!==null&&typeof x==='object'&&Object.getPrototypeOf(x)===Object.prototype;
+const serial=x=>JSON.stringify(x);
+const revision=()=>Array.from(crypto.getRandomValues(new Uint8Array(20)),b=>b.toString(16).padStart(2,'0')).join('');
+const safeId=x=>typeof x==='string'&&idSyntax.test(x)&&Number.isSafeInteger(Number(x));
+const safeKey=x=>typeof x==='string'&&/^[A-Za-z0-9:_-]{1,160}$/.test(x)&&!['__proto__','constructor','prototype'].includes(x);
+const restrictedRole=(a,b)=>roleNames.includes(a)&&roleNames.includes(b)?roleNames[Math.min(roleNames.indexOf(a),roleNames.indexOf(b))]:null;
+const check=(val)=>{if(!val)throw Error('Clean durable state unavailable');};
+function isPath(scope,p,ticket) {
+  if(p==='audit/'+ticket+'.json')return true;
+  if(scope==='Submissions')return p.startsWith('code/')&&p.endsWith('.txt')&&isId(p.slice(5,-4));
+  if(p==='mail/letters/'+ticket+'.json')return true;
+  // The HTTP API derives these links from normalized indexes; no aggregate duplicate is stored.
+  return /^mail\/users\/[1-9]\d{0,15}\/(?:[1-9]\d{0,15}|g-[a-f0-9-]{36})\/index\.json$/.test(p);
+}
+const guard='EXISTS(SELECT 1 FROM orbit_v2_live_heads WHERE scope=? AND revision=?)';
+
+export function createD1DurableStorage({db,readRoster,mailGrants,session}) {
+  const actor=String(session?.github_id??'');
+  const sessionHash=session?.session_hash;
+  const sessionRole=session?.role;
+  const sessionOK=()=>safeId(actor)&&typeof sessionHash==='string'&&/^[a-zA-Z0-9_-]{43}$/.test(sessionHash)&&roleNames.includes(sessionRole);
+  const prepare=(q,...values)=>db.prepare(q).bind(...values);
+  let baseline;
+  async function snapshot(scope,intent={}) {
+    check(Object.hasOwn(kinds,scope)&&sessionOK());
+    const request=intent?.request, narrow=!!request&&isId(request.id)&&writes[scope].has(request.op);
+    const receipt=narrow?request.id:null, archive=scope==='Submissions'&&isId(intent?.archiveId)?'orbit-'+intent.archiveId:null;
+    const requestedThread=intent.thread??request?.p?.thread??'';
+    const thread=scope==='Mail'?(threadSyntax.test(requestedThread)?requestedThread:(narrow?'':null)):null;
+    // This batch pins authorization and data to one SQL snapshot. Pending content stays private.
+    const auth=prepare(`SELECT m.role FROM orbit_v2_members m JOIN orbit_v2_sessions s ON s.github_id=m.github_id
+      WHERE m.github_id=? AND m.active=1 AND s.session_hash=? AND s.expires>unixepoch()`,Number(actor),sessionHash);
+    const head=prepare('SELECT revision FROM orbit_v2_live_heads WHERE scope=?',scope);
+    const itemQuery='SELECT kind,key,payload FROM orbit_v2_live_items WHERE scope=? AND ';
+    const items=scope==='Mail'?
+      prepare(itemQuery+`(kind='keys' OR (kind='done' AND ? IS NULL AND owner=?) OR (kind='done' AND key=?) OR (kind='threads' AND
+        key IN (SELECT thread FROM orbit_v2_live_memberships WHERE github_id=? AND (? IS NULL OR thread=?))))`,scope,receipt,actor,receipt,actor,thread,thread):
+      (archive?prepare(itemQuery+"kind='records' AND key=?",scope,archive):narrow?prepare(itemQuery+`((kind='done' AND key=?) OR (kind='records' AND key=?) OR (kind='bindings' AND ?<>'record'))`,scope,receipt,'orbit-'+receipt,request.op):
+        prepare(itemQuery+`kind<>'done'`,scope));
+    const msgs=scope==='Mail'?prepare(`SELECT x.thread,x.id,x.author,x.time,x.seq FROM orbit_v2_live_memberships m
+       JOIN orbit_v2_live_messages x ON x.thread=m.thread WHERE m.github_id=? AND (? IS NULL OR m.thread=?) ORDER BY x.thread,x.seq`,actor,thread,thread):null;
+    const [result,raw,grants]=await Promise.all([db.batch(msgs?[auth,head,items,msgs]:[auth,head,items]),readRoster(),scope==='Mail'?mailGrants():[]]);
+    const authRole=restrictedRole(sessionRole,result[0].results[0]?.role), current=result[1].results[0]?.revision;
+    check(authRole&&headSyntax.test(current)&&Array.isArray(raw?.members)&&Array.isArray(grants));
+    const roster={members:raw.members.filter(m=>m&&safeId(m.id)&&m.active!==0&&m.active!==false)
+      .map(m=>m.id===actor?{...m,role:restrictedRole(authRole,m.role)}:m)};
+    const caller=member(roster,actor);
+    // Recipients and their public keys must be both enrolled in OAuth and explicitly granted Mail.
+    let allowed=[];
+    if(scope==='Mail') {
+      const valid=grants.filter(safeId);
+      if(valid.length) {
+        const enrolled=await prepare(`SELECT CAST(github_id AS TEXT) AS id FROM orbit_v2_members WHERE active=1 AND github_id IN
+          (SELECT CAST(value AS INTEGER) FROM json_each(?))`,serial(valid)).all();
+        allowed=enrolled.results.map(x=>x.id).filter(id=>{try {return !!member(roster,id);}catch{return false;}});
+      }
+      check(allowed.includes(actor));
+    }
+    const state=Object.fromEntries(kinds[scope].map(k=>[k,{}]));
+    for(const {kind,key,payload} of result[2].results) {
+      check(Object.hasOwn(state,kind)&&safeKey(key));
+      if(scope==='Mail'&&kind==='keys'&&!allowed.includes(key))continue;
+      state[kind][key]=JSON.parse(payload);
+      if(kind==='threads')state[kind][key].messages=[];
+    }
+    for(const m of result[3]?.results??[]){
+      check(Object.hasOwn(state.threads,m.thread));
+      state.threads[m.thread].messages.push({id:m.id,by:m.author,at:m.time,seq:m.seq});
+    }
+    baseline={scope,head:current,state:structuredClone(state),actorRole:caller.role,authRole:result[0].results[0].role,allowed};
+    return {head:current,state,roster,mailAllowedIds:allowed};
+  }
+  async function compareAndWrite(scope,head,files) {
+    const old=baseline;
+    check(old?.scope===scope&&old.head===head&&headSyntax.test(head)&&plain(files)&&typeof files['data/state.json']==='string');
+    const paths=Object.keys(files).filter(p=>p!=='data/state.json'), tickets=paths.filter(p=>p.startsWith('audit/'));
+    check(tickets.length===1&&paths.length<=48);
+    const ticket=tickets[0].slice(6,-5);check(isId(ticket)&&paths.every(p=>isPath(scope,p,ticket)&&typeof files[p]==='string'));
+    const audit=JSON.parse(files[tickets[0]]), {op}=audit;
+    check(audit.actor===actor&&writes[scope].has(op));
+    const state=JSON.parse(files['data/state.json']);check(plain(state)&&plain(state.done)&&Object.hasOwn(state.done,ticket)&&state.done[ticket].actor===actor);
+    const authorizedKinds=scope==='Mail'?(op==='key'?['done','keys']:['done','threads']):(op==='record'?['done','records']:['done','bindings']);
+    const next=revision(), statements=[];
+    const append=(q,...b)=>statements.push(prepare(q,...b));
+    const recipients=[];
+    for(const k of kinds[scope]){
+      const before=old.state[k],after=state[k];check(plain(before)&&plain(after));
+      check(Object.keys(before).every(key=>Object.hasOwn(after,key)));
+      for(const [key,value] of Object.entries(after)){
+        check(safeKey(key));
+        const prior=Object.hasOwn(before,key)?before[key]:null;
+        let payload=serial(value), previous=serial(prior), owner='';
+        if(payload===previous)continue;
+        check(authorizedKinds.includes(k));
+        if(k==='done'){check(key===ticket&&prior===null&&value.actor===actor&&value.op===op);owner=actor;}
+        if(k==='keys'){check(key===actor&&prior===null&&typeof value==='string');owner=actor;}
+        if(k==='records'){check(key==='orbit-'+ticket&&prior===null&&value.by===actor&&value.source==='code/'+ticket+'.txt');owner=actor;}
+        if(k==='threads'){
+          const ids=value.ids;
+          check(threadSyntax.test(key)&&Array.isArray(ids)&&ids.includes(actor)&&ids.length>=2&&ids.length<=16&&ids.every(safeId)&&new Set(ids).size===ids.length);
+          check(!prior||serial(prior.ids)===serial(ids));
+          for(const who of ids)if(!prior)append(`INSERT INTO orbit_v2_live_memberships(thread,github_id) SELECT ?,? WHERE ${guard}`,key,who,scope,next);
+          const oldMessages=prior?.messages??[];
+          check(Array.isArray(value.messages)&&oldMessages.every((m,i)=>serial(value.messages[i])===serial(m)));
+          const changed=value.messages.slice(oldMessages.length);
+          check(changed.length===(op==='send'?1:0));
+          if(op==='send'){
+            check(ids.every(w=>old.allowed.includes(w)));recipients.push(...ids);
+            const m=changed[0];check(m.id===ticket&&m.by===actor&&m.seq===oldMessages.length+1&&typeof m.at==='string');
+            append(`INSERT INTO orbit_v2_live_messages(thread,seq,id,author,time) SELECT ?,?,?,?,? WHERE ${guard}`,key,m.seq,m.id,m.by,m.at,scope,next);
+          }
+          payload=serial({ids,read:value.read});previous=prior?serial({ids:prior.ids,read:prior.read}):'null';
+          if(payload===previous)continue;
+        }
+        check(typeof payload==='string'&&encoder.encode(payload).length<=131072);
+        append(`INSERT INTO orbit_v2_live_items(scope,kind,key,owner,payload) SELECT ?,?,?,?,? WHERE ${guard}
+          ON CONFLICT(scope,kind,key) DO UPDATE SET owner=excluded.owner,payload=excluded.payload`,scope,k,key,owner,payload,scope,next);
+      }
+    }
+    check(op!=='send'||recipients.length>=2&&recipients.length<=16);
+    check(op!=='review'||['admin','owner'].includes(old.actorRole));
+    for(const p of paths.filter(p=>!p.startsWith('mail/users/'))){
+      check(encoder.encode(files[p]).length<=131072);
+      if(scope==='Submissions'&&p.startsWith('code/'))check(op==='record'&&p==='code/'+ticket+'.txt');
+      if(scope==='Mail'&&p.startsWith('mail/letters/'))check(op==='send');
+      append(`INSERT INTO orbit_v2_live_files(scope,path,data) SELECT ?,?,? WHERE ${guard}`,scope,p,files[p],scope,next);
+    }
+    check(statements.length>0&&statements.length<=48);
+    // The just-minted revision guards every data statement. A stale base or revoked/expired actor
+    // changes no rows; a late SQL constraint failure rolls back the full batch, including the CAS.
+    const gate=prepare(`UPDATE orbit_v2_live_heads SET revision=? WHERE scope=? AND revision=?
+      AND EXISTS(SELECT 1 FROM orbit_v2_sessions s JOIN orbit_v2_members m ON m.github_id=s.github_id
+        WHERE s.session_hash=? AND s.github_id=? AND s.expires>unixepoch() AND m.active=1 AND m.role=?)
+      AND NOT EXISTS(SELECT 1 FROM json_each(?) j WHERE NOT EXISTS(
+        SELECT 1 FROM orbit_v2_members m WHERE m.github_id=CAST(j.value AS INTEGER) AND m.active=1))`,next,scope,head,sessionHash,Number(actor),old.authRole,serial(recipients));
+    const result=await db.batch([gate,...statements]);
+    return result[0].meta.changes===1;
+  }
+  async function readMailLetter(head,id) {
+    check(sessionOK()&&headSyntax.test(head)&&isId(id)&&baseline?.head===head&&baseline.scope==='Mail'&&baseline.allowed.includes(actor));
+    const r=await prepare(`SELECT f.data FROM orbit_v2_live_files f JOIN orbit_v2_live_messages x ON x.id=?
+      JOIN orbit_v2_live_memberships p ON p.thread=x.thread AND p.github_id=?
+      WHERE f.scope='Mail' AND f.path=? AND ${guard} AND EXISTS
+       (SELECT 1 FROM orbit_v2_sessions s JOIN orbit_v2_members m ON m.github_id=s.github_id
+        WHERE s.session_hash=? AND s.github_id=? AND s.expires>unixepoch() AND m.active=1)`,id,actor,'mail/letters/'+id+'.json','Mail',head,sessionHash,Number(actor)).first();
+    check(r&&(await mailGrants()).includes(actor));
+    const b=JSON.parse(r.data), wrapped=plain(b.wrapped)&&Object.hasOwn(b.wrapped,actor)?b.wrapped[actor]:null;
+    check(typeof wrapped==='string'&&typeof b.body==='string'&&typeof b.iv==='string');
+    return {wrapped:{[actor]:wrapped},body:b.body,iv:b.iv};
+  }
+  async function readArchiveSource(head,id) {
+    check(sessionOK()&&headSyntax.test(head)&&isId(id)&&baseline?.head===head&&baseline.scope==='Submissions');
+    const path='code/'+id+'.txt', key='orbit-'+id;
+    const r=await prepare(`SELECT f.data FROM orbit_v2_live_files f JOIN orbit_v2_live_items i
+      ON i.scope=f.scope AND i.kind='records' AND i.key=?
+      WHERE f.scope='Submissions' AND f.path=? AND json_extract(i.payload,'$.source')=f.path
+       AND json_extract(i.payload,'$.oj')='orbit' AND
+       (json_extract(i.payload,'$.visibility')='group' OR i.owner=?) AND ${guard} AND EXISTS
+       (SELECT 1 FROM orbit_v2_sessions s JOIN orbit_v2_members m ON m.github_id=s.github_id
+        WHERE s.session_hash=? AND s.github_id=? AND s.expires>unixepoch() AND m.active=1)`,key,path,actor,'Submissions',head,sessionHash,Number(actor)).first();
+    check(r&&typeof r.data==='string');return r.data;
+  }
+  return {snapshot,compareAndWrite,readMailLetter,readArchiveSource};
+}

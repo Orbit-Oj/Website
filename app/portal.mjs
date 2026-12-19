@@ -79,7 +79,7 @@ function routeShell(){
   root.innerHTML=`<div id="shade" data-a="drawer-close"></div>
   <aside id="side" aria-label="侧边导航">
     <div class="bar sidebrand"><button type="button" data-a="nav:home" aria-label="Orbit OJ 主页">${logo}</button>${icon('drawer-close','关闭菜单','close','mobile')}</div>
-    <nav>${['home','bank','lists','contest','logs'].map(nav).join('')}<hr>${['forum','mail'].map(nav).join('')}<hr>${['saved','user'].map(nav).join('')}</nav>
+    <nav>${['home','bank','lists','contest','logs'].map(nav).join('')}<hr>${(mailUiAvailable()?['forum','mail']:['forum']).map(nav).join('')}<hr>${['saved','user'].map(nav).join('')}</nav>
     <div class="userbox"><button class="user flex" data-a="nav:user"><span class="avatar">${h(nameMe().slice(0,1).toUpperCase())}</span><span class="grow"><b class="cut">${h(nameMe())}</b><small>${me?roleName[me.role]:'访客模式'}</small></span>${ico('right',17)}</button></div>
   </aside>
   <div class="shell"><header class="mainbar"><div class="bar top">
@@ -89,9 +89,9 @@ function routeShell(){
    <button class="global desktop" data-a="find">${ico('search',16)} 搜索题目 <kbd>Ctrl K</kbd></button>
    ${icon('find','搜索题目','search','mobile')}
    ${update?icon('nav:user','有新版本','dl'):''}
-   ${me?icon('refresh','同步数据','sync')+`<button class="topmail" data-a="nav:mail" aria-label="信箱">${ico('mail',20)}${unread?'<b>'+unread+'</b>':''}</button><button class="avatar" data-a="nav:user">${h(nameMe()[0])}</button>`:btn('login','登录 / 注册','user','primary')}
+   ${me?icon('refresh','同步数据','sync')+(!mailUiAvailable()?'':`<button class="topmail" data-a="nav:mail" aria-label="信箱">${ico('mail',20)}${unread?'<b>'+unread+'</b>':''}</button>`)+`<button class="avatar" data-a="nav:user">${h(nameMe()[0])}</button>`:btn('login',orbitReadPreview?'登录':'登录 / 注册','user','primary')}
    </div></div></header>
-   <div class="inside"><div id="view"></div></div>
+   <div class="inside">${orbitReadPreview?'<p class="note space">新版 GitHub 登录 · '+(orbitCleanMode?'新数据独立保存。支持代码归档、OJ 绑定申请与审核。':orbitV2CanSubmit()?'写入联调。支持代码归档、OJ 绑定申请与审核。':mailUiAvailable()?'信箱联调。可查看已授权题库、评测记录和讨论。':'只读预览。可查看已授权题库、评测记录和讨论；私信与在线写入暂未开放。')+(mailUiAvailable()?(orbitCleanMode?' 新版信箱不继承旧信件。':' 联调信箱与正式数据隔离。'):'')+'</p>':''}<div id="view"></div></div>
   </div>`
   drawer(false)
 }
@@ -128,12 +128,12 @@ const bindingHandle=oj=>oj==='lg'?'洛谷数字 UID':oj==='ybt'?'一本通 UID�
 const ybtRecords=uid=>'https://ybt.ssoier.cn/status.php?showname='+encodeURIComponent(uid)
 function bindings(){
   const waiting=Object.values(records.bindings||{}).filter(b=>b.status==='pending'&&me&&elevated(me))
-  return `<section class="panel binds">${heading('绑定 OJ',waiting.length?btn('reviews','待审核 '+waiting.length):ico('link',18))}
+  return `<section class="panel binds">${heading(orbitReadPreview&&!orbitV2CanSubmit()?'OJ 账号':'绑定 OJ',waiting.length?btn('reviews','待审核 '+waiting.length):ico('link',18))}
     ${['cf','at','lg','ybt'].map(oj=>{
       const b=records.bindings?.[me?.id+':'+oj],handle=me?.links?.[oj],pending=b?.status==='pending'
       return `<div class="providerline flex">${platformIcon(oj)}<div class="grow"><strong>${platName[oj]}</strong><small class="cut">${h(handle|| (pending?'待核验 · '+b.handle:b?.status==='rejected'?'申请已驳回':'未绑定'))}</small></div>${btn('bind:'+oj,handle?'管理':pending?'查看':'绑定','',!handle&&!pending?'tint':'')}</div>`
     }).join('')}
-    ${!me?'<small class="footnote">登录小组后可绑定账号。CF 和 AtCoder 支持公开成绩同步。</small>':''}</section>`
+    ${!me&&!orbitReadPreview?'<small class="footnote">登录小组后可绑定账号。CF 和 AtCoder 支持公开成绩同步。</small>':''}</section>`
 }
 function bindingBox(oj){
   check(['cf','at','lg','ybt'].includes(oj))
@@ -183,7 +183,7 @@ function homePage(){
      <section class="panel stats">${heading('训练进度',more('nav:user','个人中心'))}${profileNumbers()}</section>
      ${bindings()}
      <section class="panel">${heading('比赛',more('nav:contest','全部比赛'))}${ev?`<h3>${h(ev.title)}</h3><p class="sub">${eventStatus(ev)} · ${ev.duration} 分钟</p><div class="space">${btn('race:'+ev.id,'进入比赛','bars')}</div>`:`<div class="flex"><span class="zoneicon" style="--zone:#bd7712">${ico('cup',22)}</span><div><h3>个人限时练习</h3><small>自选题目与时长</small></div></div><div class="space">${btn('startRace','创建限时练习','clock','wide')}</div>`}</section>
-     <section class="panel">${heading('快捷入口')}<div class="stack quicklist">${[['nav:saved','我的收藏','star'],['nav:logs','评测记录','chart'],['nav:mail','站内信','mail']].map(([a,t,i])=>`<button class="bar" data-a="${a}"><span class="flex">${ico(i,17)}${t}</span>${ico('right',14)}</button>`).join('')}</div></section>
+     <section class="panel">${heading('快捷入口')}<div class="stack quicklist">${[['nav:saved','我的收藏','star'],['nav:logs','评测记录','chart'],...(mailUiAvailable()?[['nav:mail','站内信','mail']]:[])].map(([a,t,i])=>`<button class="bar" data-a="${a}"><span class="flex">${ico(i,17)}${t}</span>${ico('right',14)}</button>`).join('')}</div></section>
    </div></div>`
 }
 function personalLists(){return local('lists',[])}
@@ -394,7 +394,7 @@ function forumPage(){
     $('#view').innerHTML=`<button class="link flex back" data-a="nav:forum">${ico('back')} 返回讨论区</button>
      ${stage(t.title,t.section+' · '+t.replies.length+' 条回复',elevated(me)?btn('lockTopic',t.locked?'解锁':'锁定讨论','lock'):'')}
      <section class="panel">${t.problem&&itemOf(t.problem)?btn('task:'+t.problem,'关联题目 '+t.problem,'book'):''}${entry(t)}${t.replies.map(entry).join('')}</section>
-     ${t.locked?'<p class="note space">话题已锁定</p>':'<textarea class="space" id="postText" maxlength="3000" placeholder="写下你的回复"></textarea><div class="space">'+btn('postReply','回复','sent','primary')+'</div>'}`
+     ${t.locked?'<p class="note space">话题已锁定</p>':orbitReadPreview?'<p class="note space">当前只读预览，暂不能回复。</p>':'<textarea class="space" id="postText" maxlength="3000" placeholder="写下你的回复"></textarea><div class="space">'+btn('postReply','回复','sent','primary')+'</div>'}`
     return
   }
   $('#view').innerHTML=stage('讨论区','和小组成员交流题目、算法与训练安排。',btn('post','发布讨论','plus','primary'))+
@@ -424,7 +424,7 @@ function profilePage(){
     const drafts=bank.filter(x=>progressKeys.has('draft.'+x.id))
     el.innerHTML=`<div class="dash"><div class="stack"><section class="panel"><div class="flex">
       <span class="avatar big-avatar">${h(nameMe()[0])}</span><div class="grow"><h2 class="wrapany">${h(nameMe())}</h2><small>${me?'@'+h(me.login)+' · '+roleName[me.role]:'仅保存在当前浏览器'}</small></div>
-      ${icon('profile:prefs','个人设置','sliders')}</div><div class="actions space">${btn('nav:saved','我的收藏','star')}${btn('nav:mail','站内信','mail')}${btn('homebind','管理 OJ 绑定','link')}${!me?btn('login','登录账号','user','primary'):''}</div></section>
+      ${icon('profile:prefs','个人设置','sliders')}</div><div class="actions space">${btn('nav:saved','我的收藏','star')}${mailUiAvailable()?btn('nav:mail','站内信','mail'):''}${btn('homebind','管理 OJ 绑定','link')}${!me?btn('login','登录账号','user','primary'):''}</div></section>
       <section class="panel">${heading('代码草稿',pill(drafts.length+' 份'))}${drafts.map((x,i)=>taskLine(x.id,i)).join('')||'<small>在题目页写下的代码将自动保存在本机。</small>'}</section></div>
       <section class="panel">${heading('我的进度')}${profileNumbers()}<div class="space">${scheme.slice(0,7).map(([name,_,color],i)=>{
         const list=bank.filter(x=>inSection(x,i)),done=list.filter(x=>finished(x.id)).length
@@ -550,10 +550,10 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(pre
 setPrefs()
 assemble()
 restorePacks()
-restorePublicCatalog()
+if(!orbitReadPreview)restorePublicCatalog()
 render()
 rememberRoute(true)
-if(location.protocol==='https:'&&location.hostname==='orbit-oj.github.io'&&'serviceWorker' in navigator){
+if(!orbitReadPreview&&location.protocol==='https:'&&location.hostname==='orbit-oj.github.io'&&'serviceWorker' in navigator){
   navigator.serviceWorker.register('./sw.js').then(reg=>reg.update()).catch(()=>{})
 }
 if(navigator.onLine)versions().catch(()=>{})

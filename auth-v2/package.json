@@ -1,0 +1,15 @@
+{
+  "name": "orbit-oj-auth-v2-pilot",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "test:browser": "node tests/login-ui.cjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.27.3",
+    "miniflare": "4.20260730.0",
+    "playwright-core": "1.56.1"
+  }
+}
