@@ -46,6 +46,8 @@
 ```sh
 node build.mjs
 node --test tests/*.test.mjs
+# 可选，在本地已有小组私库时验证所有原题号、网址与别名
+node tests/verify-local.mjs ../Database
 ```
 
 可选的浏览器用例位于 tests/browser.cjs，使用 Playwright Core 与 Chrome，模拟 GitHub API，不需要真实账号。社区与账号审核命令由 Submissions 私库的 lib/core.mjs 处理，修改协议时需同步部署。Mail 仓库仅处理信箱命令。

@@ -64,3 +64,17 @@ test('streamed Luogu samples, NDJSON, JSONL and Orbit JSON with no privileged fi
   await assert.rejects(Array.fromAsync(packRows(new Blob([zip.subarray(0,-3)]).stream(),'damaged.ndjson.gz')))
   await assert.rejects(Array.fromAsync(packRows(new Blob([input+'\nINVALID']).stream(),'broken.jsonl')))
 })
+
+test('old AtCoder live IDs and offset contest letters are distinct from URL slugs',()=>{
+  const tasks=makeSearch([
+    {...rows[3],id:'atcoder13live_a',aliases:[]},
+    {...rows[3],id:'arc059_c',aliases:['arc059_E']},
+    {...rows[3],id:'arc059_a',aliases:['arc059_C']}
+  ])
+  assert.equal(tasks.find('atcoder13live_a')[0].id,'atcoder13live_a')
+  assert.equal(tasks.find('ATCODER13LIVEA')[0].id,'atcoder13live_a')
+  assert.equal(tasks.find('AT_arc059_c')[0].id,'arc059_c')
+  assert.equal(tasks.find('https://atcoder.jp/contests/arc059/tasks/arc059_c')[0].id,'arc059_c')
+  assert.equal(tasks.find('ARC059C')[0].id,'arc059_a')
+  assert.equal(tasks.find('ARC059E')[0].id,'arc059_c')
+})
