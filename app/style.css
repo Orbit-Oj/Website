@@ -28,3 +28,22 @@ input[type=radio]{accent-color:var(--blue)}
   .task-split>.ide-launch{grid-row:1}
   .task-split.ide-open>.ide-launch{display:flex}
 }
+
+/* Problem bank: keep badges compact, readable, and visible on mobile. */
+.problem-table .row{grid-template-columns:30px minmax(0,1fr) minmax(6.5rem,.22fr) 36px}
+.problem-cell,.problem-level{min-width:0}
+.problem-tags{display:flex;align-items:center;gap:4px 5px;flex-wrap:wrap;margin-top:6px}
+.problem-chip{display:inline-block;max-width:100%;border-radius:4px;padding:2px 7px;font-size:11px;font-weight:650;line-height:1.55;overflow-wrap:anywhere;color:var(--chip-fg,#fff);background:var(--chip-bg,#53637b);vertical-align:middle}
+.chip-slate{--chip-bg:#526177}.chip-red{--chip-bg:#c5293e}.chip-orange{--chip-bg:#aa4109}.chip-gold{--chip-bg:#825900}.chip-green{--chip-bg:#177244}.chip-teal{--chip-bg:#006d70}.chip-blue{--chip-bg:#2858b0}.chip-purple{--chip-bg:#7441b2}.chip-wine{--chip-bg:#7d2c70}
+.chip-plum{--chip-bg:#ecdaf7;--chip-fg:#552078}.chip-cyan{--chip-bg:#d6eef4;--chip-fg:#104d65}.chip-leaf{--chip-bg:#d9efdf;--chip-fg:#215538}.chip-sand{--chip-bg:#ffe8cb;--chip-fg:#704011}
+.problem-chip[data-kind=algorithm].chip-blue{--chip-bg:#e1ebff;--chip-fg:#224687}
+[data-theme=dark] .problem-chip[data-kind=algorithm].chip-blue{--chip-bg:#293f6d;--chip-fg:#d7e4ff}
+[data-theme=dark] .chip-plum{--chip-bg:#482d57;--chip-fg:#f1dafa}
+[data-theme=dark] .chip-cyan{--chip-bg:#234354;--chip-fg:#c3edf8}
+[data-theme=dark] .chip-leaf{--chip-bg:#254a38;--chip-fg:#cdf2d9}
+[data-theme=dark] .chip-sand{--chip-bg:#4e372a;--chip-fg:#ffe1b4}
+@media(max-width:820px){
+  .problem-table .row{grid-template-columns:18px minmax(0,1fr) minmax(52px,.34fr) 29px;gap:7px}
+  .problem-chip{padding:2px 5px}
+  .problem-tags{gap:3px 4px;margin-top:5px}
+}

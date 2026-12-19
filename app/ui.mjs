@@ -85,6 +85,48 @@ function catalog(){
   for(const key of ['q','oj','tag','difficulty'])$('#'+key).oninput=e=>{filter[key]=e.target.value;localPage=1;rows()}
   rows()
 }
+const problemChip=(label,tone,kind)=>`<span class="problem-chip chip-${tone}" data-kind="${kind}">${h(label)}</span>`
+function problemDifficultyTone(x){
+  const level=x.level.normalize('NFKC').replace(/[−–]/g,'-')
+  if(x.oj==='cf'&&/^\d+$/.test(level)){
+    const n=Number(level)
+    return n<1200?'green':n<1600?'teal':n<1900?'blue':n<2100?'purple':n<2400?'orange':'red'
+  }
+  if(x.oj==='at'&&/^[A-H]$/i.test(level))return 'slate'
+  return ({'入门':'red','普及-':'orange','普及':'gold','普及+/提高-':'green','提高':'teal','提高+/省选-':'blue','省选/NOI-':'purple','NOI/NOI+/CTS':'wine'})[level]||'slate'
+}
+const problemYearLabel=t=>/^(?:19|20)\d{2}年?$/.test(t)
+function problemContestLabel(t){
+  const m=t.trim().match(/^(NOIP|NOI|CSP[-‐‑– ]?[JS]|USACO|IOI|APIO|CTSC|CEOI|JOI|THUPC|ICPC)\s*[-‐‑– ]?\s*((?:19|20)\d{2})?\s*年?\s*(提高组|普及组|入门组)?$/i)
+  if(!m)return null
+  return {name:m[1].toUpperCase().replace(/^CSP[-‐‑– ]?([JS])$/,'CSP-$1'),year:m[2],division:m[3]}
+}
+function problemContestTags(x){
+  const result=[],bracket=x.title.match(/^[\[【]([^\]】]{1,60})[\]】]/)?.[1]||''
+  const fromTitle=problemContestLabel(bracket)
+  const fromTags=x.tags.map(problemContestLabel).filter(Boolean)
+  const published=fromTags.find(t=>t.division)||fromTags[0]||fromTitle
+  const year=published?.year||(fromTitle?.name===published?.name?fromTitle?.year:'')||x.tags.find(problemYearLabel)?.replace(/年$/,'')
+  if(published)result.push(problemChip(published.name+(published.division?' '+published.division:''),'teal','contest'))
+  else if(x.oj==='cf'){
+    const m=x.url?.match(/^https:\/\/codeforces\.com\/(?:problemset\/problem\/|contest\/)(\d+)\//)||x.id.match(/^CF(\d+)[A-Z]/i)
+    if(m)result.push(problemChip('CF #'+m[1],'teal','contest'))
+  }else if(x.oj==='at'){
+    const m=x.url?.match(/^https:\/\/atcoder\.jp\/contests\/([\w.-]{1,28})\/tasks\//)
+    if(m)result.push(problemChip(m[1].toUpperCase(),'teal','contest'))
+  }
+  if(year)result.push(problemChip(year,'blue','year'))
+  return result.join('')
+}
+function problemAlgorithmTags(x){
+  if(filter.hide)return ''
+  const palette=['blue','plum','cyan','leaf','sand']
+  return x.tags.filter(t=>!problemYearLabel(t)&&!problemContestLabel(t)).slice(0,4).map(t=>{
+    let key=0
+    for(const c of t)key=(key*31+c.codePointAt(0))>>>0
+    return problemChip(t,palette[key%palette.length],'algorithm')
+  }).join('')
+}
 function rows(){
   const list=taskSearch.find(filter.q).filter(x=>(filter.zone==null||inSection(x,filter.zone))&&
     (taskFilter==='all'||taskFilter==='done'&&finished(x.id)||taskFilter==='draft'&&progressKeys.has('draft.'+x.id)||taskFilter==='todo'&&!finished(x.id))&&
@@ -93,9 +135,9 @@ function rows(){
   if(!list.length){$('#rows').innerHTML=blank('search','没有找到题目','试试更换关键词或调整筛选条件。',btn('clear','重置筛选'));return}
   const size=25
   localPage=Math.min(localPage,Math.ceil(list.length/size))
-  $('#rows').innerHTML=`<div class="table"><div class="row thead"><span></span><span>题目</span><span>难度</span><span class="provider">来源</span><span class="tagset">算法标签</span><span>收藏</span></div>${list.slice((localPage-1)*size,localPage*size).map(x=>{
+  $('#rows').innerHTML=`<div class="table problem-table"><div class="row thead"><span></span><span>题目与标签</span><span>难度</span><span>收藏</span></div>${list.slice((localPage-1)*size,localPage*size).map(x=>{
     const fav=local('fav.'+x.id),done=finished(x.id),work=local('draft.'+x.id)
-    return `<div class="row"><span class="status ${done?'done':work?'work':''}" title="${done?'已完成':work?'有草稿':'未练习'}">${ico(done?'ok':work?'edit':'circle',16)}</span><button class="name" data-a="task:${h(x.id)}">${h(x.title)}<span class="idx mono">${h(x.id)}　${sourceType(x)}</span></button><span>${pill(x.level,['入门','普及-','800','A'].includes(x.level)?'green':['提高','2300','F'].includes(x.level)?'amber':'blue')}</span><span class="provider">${platName[x.oj]}</span><div class="tagset">${filter.hide?'—':x.tags.slice(0,3).map(t=>pill(t)).join('')}</div>${icon('fav:'+x.id,fav?'取消收藏':'收藏','star','star '+(fav?'on':''))}</div>`
+    return `<div class="row"><span class="status ${done?'done':work?'work':''}" title="${done?'已完成':work?'有草稿':'未练习'}">${ico(done?'ok':work?'edit':'circle',16)}</span><div class="problem-cell"><button class="name" data-a="task:${h(x.id)}">${h(x.title)}<span class="idx mono">${h(x.id)}　${sourceType(x)}</span></button><div class="problem-tags">${problemChip(platName[x.oj],'slate','origin')}${problemContestTags(x)}${problemAlgorithmTags(x)}</div></div><div class="problem-level">${problemChip(x.oj==='at'&&/^[A-H]$/i.test(x.level)?'题位 '+x.level:x.level,problemDifficultyTone(x),'difficulty')}</div>${icon('fav:'+x.id,fav?'取消收藏':'收藏','star','star '+(fav?'on':''))}</div>`
   }).join('')}</div>${list.length>size?`<div class="bar space">${btn('prev','上一页')}${localPage} / ${Math.ceil(list.length/size)}${btn('next','下一页')}</div>`:''}`
 }
 

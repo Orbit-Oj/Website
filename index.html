@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#172449">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-GwXXqugPMfCrEHDzUon0cyeMoXojsCpIo0JuF+LFoBQ='; style-src 'unsafe-inline'; img-src data:; connect-src https://api.github.com https://cdn.luogu.com.cn 'self'; worker-src 'self'; manifest-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-8nVMQuj0ngWrCvDAK32415bvZWsvIeKIvJ6HOT+FK5c='; style-src 'unsafe-inline'; img-src data:; connect-src https://api.github.com https://cdn.luogu.com.cn 'self'; worker-src 'self'; manifest-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none'">
 <title>Orbit OJ · 算法训练</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Ccircle cx='20' cy='20' r='17' fill='%235062ff'/%3E%3Cellipse cx='20' cy='20' rx='19' ry='7' transform='rotate(-25 20 20)' stroke='white' stroke-width='2' fill='none'/%3E%3C/svg%3E">
 <style>*{box-sizing:border-box} :root{font:14px/1.6 Inter,"Segoe UI","PingFang SC","Microsoft Yahei",system-ui,sans-serif;color:#142340;background:#f6f8fc;--blue:#354fe1;--line:#e4e9f1;--sub:#687994;--mint:#11a888}body,h1,h2,h3,p{margin:0}body:has(dialog[open]){overflow:hidden}button,input,textarea,select{font:inherit;color:inherit}button,a,input,select{touch-action:manipulation}button,a{cursor:pointer;transition:background .15s,color .15s}button{border:none;background:none;padding:0}a{text-decoration:none;color:var(--blue)}[hidden]{display:none!important}svg{vertical-align:middle;flex-shrink:0}a:focus-visible,button:focus-visible{outline:3px solid #97a6ff;outline-offset:3px;border-radius:6px}button:disabled{opacity:.55;cursor:progress}h1{font-size:25px;line-height:1.35;letter-spacing:-.7px}h2{font-size:19px;line-height:1.45}h3{font-size:15px}p{line-height:1.85}small,.sub{color:var(--sub);font-size:13px}.tiny{font-size:12px}.mono,code,pre,textarea.code{font-family:ui-monospace,Consolas,monospace}pre{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.8;background:#f3f6fb;padding:14px;border-radius:10px;font-size:13px}summary{cursor:pointer}details{margin:12px 0}.flex,.bar,.actions,.btn,.nav,.brand,.icon,.pill{display:flex;align-items:center;gap:10px}.bar{justify-content:space-between}.actions{flex-wrap:wrap;gap:8px}.wrap{flex-wrap:wrap}.grow{flex:1;min-width:0}.stack{display:grid;gap:16px;align-content:start;min-width:0}.space{margin-top:16px}.panel{background:#fff;border:1px solid var(--line);border-radius:16px;padding:22px;min-width:0}.btn{display:inline-flex;justify-content:center;min-height:39px;background:white;border-radius:9px;border:1px solid #dfe4ed;padding:8px 14px;gap:7px;line-height:1.5;white-space:nowrap;font-weight:550;font-size:13px;color:#304062}.btn:hover,.icon:hover{background:#edf1fe;color:var(--blue)}.primary{background:var(--blue);color:white;border-color:transparent}.primary:hover{color:white;background:#243dc5}.icon{width:34px;height:34px;border-radius:8px;justify-content:center;color:#8391a9}.selected{color:var(--blue);background:#eff2ff}.star.on{color:#ea9a0a}.star.on svg{fill:#ffd677}.link{color:var(--blue);font-weight:550}.pill{display:inline-flex;font-weight:550;border-radius:6px;padding:3px 9px;font-size:12px;line-height:1.5;background:#f0f3f9;color:#586b8c;gap:5px}.green{color:#087b62;background:#e2f7f1}.blue{color:#3f54cc;background:#edf0ff}.amber{color:#a96007;background:#fff2d6}.badge{background:var(--blue);color:white;min-width:18px;border-radius:99px;font-size:11px;padding:0 6px;text-align:center}.iconlabel{color:var(--sub);font-size:12px;letter-spacing:.6px}
@@ -37,6 +37,25 @@ input[type=radio]{accent-color:var(--blue)}
   .task-split,.task-split.ide-open{grid-template-columns:minmax(0,1fr)}
   .task-split>.ide-launch{grid-row:1}
   .task-split.ide-open>.ide-launch{display:flex}
+}
+
+/* Problem bank: keep badges compact, readable, and visible on mobile. */
+.problem-table .row{grid-template-columns:30px minmax(0,1fr) minmax(6.5rem,.22fr) 36px}
+.problem-cell,.problem-level{min-width:0}
+.problem-tags{display:flex;align-items:center;gap:4px 5px;flex-wrap:wrap;margin-top:6px}
+.problem-chip{display:inline-block;max-width:100%;border-radius:4px;padding:2px 7px;font-size:11px;font-weight:650;line-height:1.55;overflow-wrap:anywhere;color:var(--chip-fg,#fff);background:var(--chip-bg,#53637b);vertical-align:middle}
+.chip-slate{--chip-bg:#526177}.chip-red{--chip-bg:#c5293e}.chip-orange{--chip-bg:#aa4109}.chip-gold{--chip-bg:#825900}.chip-green{--chip-bg:#177244}.chip-teal{--chip-bg:#006d70}.chip-blue{--chip-bg:#2858b0}.chip-purple{--chip-bg:#7441b2}.chip-wine{--chip-bg:#7d2c70}
+.chip-plum{--chip-bg:#ecdaf7;--chip-fg:#552078}.chip-cyan{--chip-bg:#d6eef4;--chip-fg:#104d65}.chip-leaf{--chip-bg:#d9efdf;--chip-fg:#215538}.chip-sand{--chip-bg:#ffe8cb;--chip-fg:#704011}
+.problem-chip[data-kind=algorithm].chip-blue{--chip-bg:#e1ebff;--chip-fg:#224687}
+[data-theme=dark] .problem-chip[data-kind=algorithm].chip-blue{--chip-bg:#293f6d;--chip-fg:#d7e4ff}
+[data-theme=dark] .chip-plum{--chip-bg:#482d57;--chip-fg:#f1dafa}
+[data-theme=dark] .chip-cyan{--chip-bg:#234354;--chip-fg:#c3edf8}
+[data-theme=dark] .chip-leaf{--chip-bg:#254a38;--chip-fg:#cdf2d9}
+[data-theme=dark] .chip-sand{--chip-bg:#4e372a;--chip-fg:#ffe1b4}
+@media(max-width:820px){
+  .problem-table .row{grid-template-columns:18px minmax(0,1fr) minmax(52px,.34fr) 29px;gap:7px}
+  .problem-chip{padding:2px 5px}
+  .problem-tags{gap:3px 4px;margin-top:5px}
 }
 
 /* Main navigation and workspace */
@@ -1125,6 +1144,48 @@ function catalog(){
   for(const key of ['q','oj','tag','difficulty'])$('#'+key).oninput=e=>{filter[key]=e.target.value;localPage=1;rows()}
   rows()
 }
+const problemChip=(label,tone,kind)=>`<span class="problem-chip chip-${tone}" data-kind="${kind}">${h(label)}</span>`
+function problemDifficultyTone(x){
+  const level=x.level.normalize('NFKC').replace(/[−–]/g,'-')
+  if(x.oj==='cf'&&/^\d+$/.test(level)){
+    const n=Number(level)
+    return n<1200?'green':n<1600?'teal':n<1900?'blue':n<2100?'purple':n<2400?'orange':'red'
+  }
+  if(x.oj==='at'&&/^[A-H]$/i.test(level))return 'slate'
+  return ({'入门':'red','普及-':'orange','普及':'gold','普及+/提高-':'green','提高':'teal','提高+/省选-':'blue','省选/NOI-':'purple','NOI/NOI+/CTS':'wine'})[level]||'slate'
+}
+const problemYearLabel=t=>/^(?:19|20)\d{2}年?$/.test(t)
+function problemContestLabel(t){
+  const m=t.trim().match(/^(NOIP|NOI|CSP[-‐‑– ]?[JS]|USACO|IOI|APIO|CTSC|CEOI|JOI|THUPC|ICPC)\s*[-‐‑– ]?\s*((?:19|20)\d{2})?\s*年?\s*(提高组|普及组|入门组)?$/i)
+  if(!m)return null
+  return {name:m[1].toUpperCase().replace(/^CSP[-‐‑– ]?([JS])$/,'CSP-$1'),year:m[2],division:m[3]}
+}
+function problemContestTags(x){
+  const result=[],bracket=x.title.match(/^[\[【]([^\]】]{1,60})[\]】]/)?.[1]||''
+  const fromTitle=problemContestLabel(bracket)
+  const fromTags=x.tags.map(problemContestLabel).filter(Boolean)
+  const published=fromTags.find(t=>t.division)||fromTags[0]||fromTitle
+  const year=published?.year||(fromTitle?.name===published?.name?fromTitle?.year:'')||x.tags.find(problemYearLabel)?.replace(/年$/,'')
+  if(published)result.push(problemChip(published.name+(published.division?' '+published.division:''),'teal','contest'))
+  else if(x.oj==='cf'){
+    const m=x.url?.match(/^https:\/\/codeforces\.com\/(?:problemset\/problem\/|contest\/)(\d+)\//)||x.id.match(/^CF(\d+)[A-Z]/i)
+    if(m)result.push(problemChip('CF #'+m[1],'teal','contest'))
+  }else if(x.oj==='at'){
+    const m=x.url?.match(/^https:\/\/atcoder\.jp\/contests\/([\w.-]{1,28})\/tasks\//)
+    if(m)result.push(problemChip(m[1].toUpperCase(),'teal','contest'))
+  }
+  if(year)result.push(problemChip(year,'blue','year'))
+  return result.join('')
+}
+function problemAlgorithmTags(x){
+  if(filter.hide)return ''
+  const palette=['blue','plum','cyan','leaf','sand']
+  return x.tags.filter(t=>!problemYearLabel(t)&&!problemContestLabel(t)).slice(0,4).map(t=>{
+    let key=0
+    for(const c of t)key=(key*31+c.codePointAt(0))>>>0
+    return problemChip(t,palette[key%palette.length],'algorithm')
+  }).join('')
+}
 function rows(){
   const list=taskSearch.find(filter.q).filter(x=>(filter.zone==null||inSection(x,filter.zone))&&
     (taskFilter==='all'||taskFilter==='done'&&finished(x.id)||taskFilter==='draft'&&progressKeys.has('draft.'+x.id)||taskFilter==='todo'&&!finished(x.id))&&
@@ -1133,9 +1194,9 @@ function rows(){
   if(!list.length){$('#rows').innerHTML=blank('search','没有找到题目','试试更换关键词或调整筛选条件。',btn('clear','重置筛选'));return}
   const size=25
   localPage=Math.min(localPage,Math.ceil(list.length/size))
-  $('#rows').innerHTML=`<div class="table"><div class="row thead"><span></span><span>题目</span><span>难度</span><span class="provider">来源</span><span class="tagset">算法标签</span><span>收藏</span></div>${list.slice((localPage-1)*size,localPage*size).map(x=>{
+  $('#rows').innerHTML=`<div class="table problem-table"><div class="row thead"><span></span><span>题目与标签</span><span>难度</span><span>收藏</span></div>${list.slice((localPage-1)*size,localPage*size).map(x=>{
     const fav=local('fav.'+x.id),done=finished(x.id),work=local('draft.'+x.id)
-    return `<div class="row"><span class="status ${done?'done':work?'work':''}" title="${done?'已完成':work?'有草稿':'未练习'}">${ico(done?'ok':work?'edit':'circle',16)}</span><button class="name" data-a="task:${h(x.id)}">${h(x.title)}<span class="idx mono">${h(x.id)}　${sourceType(x)}</span></button><span>${pill(x.level,['入门','普及-','800','A'].includes(x.level)?'green':['提高','2300','F'].includes(x.level)?'amber':'blue')}</span><span class="provider">${platName[x.oj]}</span><div class="tagset">${filter.hide?'—':x.tags.slice(0,3).map(t=>pill(t)).join('')}</div>${icon('fav:'+x.id,fav?'取消收藏':'收藏','star','star '+(fav?'on':''))}</div>`
+    return `<div class="row"><span class="status ${done?'done':work?'work':''}" title="${done?'已完成':work?'有草稿':'未练习'}">${ico(done?'ok':work?'edit':'circle',16)}</span><div class="problem-cell"><button class="name" data-a="task:${h(x.id)}">${h(x.title)}<span class="idx mono">${h(x.id)}　${sourceType(x)}</span></button><div class="problem-tags">${problemChip(platName[x.oj],'slate','origin')}${problemContestTags(x)}${problemAlgorithmTags(x)}</div></div><div class="problem-level">${problemChip(x.oj==='at'&&/^[A-H]$/i.test(x.level)?'题位 '+x.level:x.level,problemDifficultyTone(x),'difficulty')}</div>${icon('fav:'+x.id,fav?'取消收藏':'收藏','star','star '+(fav?'on':''))}</div>`
   }).join('')}</div>${list.length>size?`<div class="bar space">${btn('prev','上一页')}${localPage} / ${Math.ceil(list.length/size)}${btn('next','下一页')}</div>`:''}`
 }
 
