@@ -1,4 +1,7 @@
 const {chromium}=require('playwright-core')
+const {gzipSync}=require('node:zlib')
+const {createHash}=require('node:crypto')
+const {readFileSync}=require('node:fs')
 const {pathToFileURL}=require('node:url')
 const {resolve}=require('node:path')
 const assert=require('node:assert/strict')
@@ -6,6 +9,19 @@ const assert=require('node:assert/strict')
   const {applyRequest,empty}=await import('../lib/core.mjs')
   const {makeMailbox}=await import('../lib/mail.mjs')
   const fixtureKey=(await makeMailbox('225','test fixture only')).pub
+  const indexDir=process.env.ORBIT_BANK
+  const testPaper=Buffer.from('%PDF-1.4\n%fixture')
+  const sha=body=>createHash('sha256').update(body).digest('hex')
+  const bodyPack=gzipSync(JSON.stringify({P10086:{detail:{body:'small example',samples:[['in','out']]}}}))
+  const tmp=gzipSync(JSON.stringify([
+    {id:'P10086',oj:'lg',title:'口算比赛',level:'普及',tags:['数学'],packet:{file:'catalog/text/lg-ff.json.gz',sha256:sha(bodyPack),detail:true,solution:false}},
+    {id:'P14638',oj:'lg',title:'序列询问',level:'NOI/NOI+/CTS',tags:['分治'],paper:{file:'problems/ccf/NOIP2025.pdf',page:12,sha256:sha(testPaper),source:'https://noi.ccf.org.cn/zxzy/lnzl/jszl/2025-12-15/854083.shtml'}},
+    {id:'abc350_f',oj:'at',title:'Transpose',level:'F',tags:[]},
+    {id:'abc001_1',oj:'at',title:'雪',level:'A',aliases:['abc001_A'],tags:[]}
+  ]))
+  const fixture={version:2,count:5,items:[{id:'CF4A',oj:'cf',title:'Watermelon',level:'800',url:'https://codeforces.com/problemset/problem/4/A',tags:['数学']}],
+    parts:[{file:'catalog/lg-1.json.gz',count:4,sha256:sha(tmp)}]}
+  const manifest=indexDir?JSON.parse(readFileSync(resolve(indexDir,'index.json'))):fixture
   const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/google-chrome',headless:true})
   try{
     for(const width of [1280,360]){
@@ -41,7 +57,14 @@ const assert=require('node:assert/strict')
         else if(!file)json={private:true,full_name:'Orbit-Oj/'+repo,permissions:{push:false}}
         else if(repo==='Releases')json={schema:1,versions:[]}
         else if(repo==='Users')json=users()
-        else if(repo==='Database')json={items:[{id:'CF4A',oj:'cf',title:'Watermelon',level:'800',url:'https://codeforces.com/problemset/problem/4/A',tags:['数学']}]}
+        else if(repo==='Database'){
+          if(file==='index.json')json=manifest
+          else{
+            assert.match(file,/^(catalog\/(cf|lg|at)-\d+\.json\.gz|catalog\/text\/(lg|cf|at)-[0-9a-f]{2}\.json\.gz|problems\/ccf\/NOIP2025\.pdf)$/)
+            const body=indexDir?readFileSync(resolve(indexDir,file)):file.endsWith('.pdf')?testPaper:file.includes('text/')?bodyPack:tmp
+            return route.fulfill({headers,body,contentType:'application/octet-stream'})
+          }
+        }
         else if(repo==='Mail')json=file.startsWith('mail/letters/')?JSON.parse(letters[file]):mailbox
         else json=file.startsWith('code/')?letters[file]:submissions
         return route.fulfill({headers,json})
@@ -154,7 +177,26 @@ const assert=require('node:assert/strict')
           await click('refresh')
           await p.locator('#view .taskline').first().waitFor()
         }
-        await click('nav:bank');await p.fill('#q','CF4A');await click('task:CF4A')
+        await click('nav:bank')
+        await within()
+        assert.equal(await p.locator('#total').textContent(),(manifest.count+8)+' 道')
+        for(const [q,id] of [['LG-P10086','P10086'],['ABC350F','abc350_f'],['AT_abc001_1','abc001_1'],['ABC001A','abc001_1'],['cf 4 a','CF4A'],['https://codeforces.com/problemset/problem/4/A','CF4A']]){
+          await p.fill('#q',q)
+          assert.equal(await p.locator('.row .name').count(),1)
+          assert.equal(await p.locator('.row .name').getAttribute('data-a'),'task:'+id)
+        }
+        await p.fill('#q','P10086');await click('task:P10086')
+        if(!indexDir||process.env.CHECK_TEXT){
+          await p.locator('#body pre').first().waitFor()
+          assert.equal(await p.locator('#body pre').count(),indexDir?4:2)
+        }else await p.getByText('当前仅收录题目索引').waitFor()
+        await click('taskBack')
+        await p.fill('#q','P14638');await click('task:P14638')
+        await click('paper')
+        await p.locator('#paperActions a[download]').waitFor()
+        assert.match(await p.locator('#paperActions a').first().getAttribute('href'),/#page=12$/)
+        await click('taskBack')
+        await p.fill('#q','CF4A');await click('task:CF4A')
         await p.fill('#code','int main(){}')
         if(role==='member')await p.screenshot({path:'orbit-task-'+width+'.png'})
         await click('archive');await p.locator('dialog button[type=submit]').click()
@@ -195,6 +237,37 @@ const assert=require('node:assert/strict')
       }
       await click('nav:bank')
       assert.equal(await p.locator('.row .name').count(),8)
+      const testPack=gzipSync(JSON.stringify({pid:'P10086',title:'口算练习',tags:['数学'],difficulty:3,description:'<b>plain</b>',samples:[['a','A'],['b','B']]}))
+      const pack=process.env.ORBIT_PACK||{name:'test.ndjson.gz',mimeType:'application/gzip',buffer:testPack}
+      await click('pack')
+      await p.setInputFiles('dialog input[type=file]',pack)
+      await p.click('dialog button[type=submit]')
+      try{await p.locator('dialog').waitFor({state:'hidden',timeout:process.env.ORBIT_PACK?100000:8500})}
+      catch(e){console.log((await p.locator('dialog').innerText()).slice(-160));throw e}
+      await p.fill('#q','洛谷P10086')
+      await click('task:P10086')
+      await p.locator('#body pre').first().waitFor()
+      assert.equal(await p.locator('#body pre').count(),4)
+      if(!process.env.ORBIT_PACK)assert.match(await p.locator('#body').innerText(),/<b>plain<\/b>/)
+      await within()
+      if(indexDir)await p.screenshot({path:'orbit-pack-'+width+'.png'})
+      await p.reload();await click('nav:bank')
+      await p.waitForFunction(()=>parseInt(document.querySelector('#total').textContent)>8)
+      await p.fill('#q','P10086')
+      await click('task:P10086')
+      await p.locator('#body pre').first().waitFor()
+      assert.equal(await p.locator('#body pre').count(),4)
+      if(!process.env.ORBIT_PACK){
+        await click('nav:bank');await click('pack')
+        const broken=Buffer.from(JSON.stringify({pid:'P10086',title:'bad',tags:[],difficulty:1,description:'bad data'})+'\n{')
+        await p.setInputFiles('dialog input[type=file]',{name:'broken.jsonl',mimeType:'text/plain',buffer:broken})
+        await p.click('dialog button[type=submit]')
+        await p.locator('dialog .warn').waitFor()
+        await click('close')
+        await p.fill('#q','P10086');await click('task:P10086')
+        await p.locator('#body pre').first().waitFor()
+        assert.equal(await p.locator('#body pre').count(),4)
+      }
       assert.deepEqual(errors,[])
       console.log(width,'px OK')
       await p.close()

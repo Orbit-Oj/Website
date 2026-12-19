@@ -1,0 +1,66 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {gzipSync} from 'node:zlib'
+import {hash} from '../lib/core.mjs'
+import {normalizeProblem} from '../lib/github.mjs'
+import {packRows,makeSearch,inflateCatalog} from '../lib/catalog.mjs'
+
+const rows=[
+  {oj:'cf',id:'CF4A1',level:'900',title:'More',tags:[]},
+  {oj:'cf',id:'CF4A',level:'800',title:'Watermelon',tags:['数学']},
+  {oj:'lg',id:'P10086',level:'普及',title:'口算比赛',tags:['数学']},
+  {oj:'at',id:'abc350_f',level:'F',title:'Transpose',tags:[],aliases:['adt_all_20240723_2_I']},
+  {oj:'at',id:'abc001_1',level:'A',title:'Snow',tags:[],aliases:['abc001_A']},
+  {oj:'lg',id:'B2001',level:'入门',title:'More',tags:[]}]
+const tasks=makeSearch(rows)
+test('native IDs, alternate spellings and URLs resolve to canonical IDs',()=>{
+  for(const [id,list] of Object.entries({
+    CF4A:['ＣＦ４Ａ','cf 4 a','cf-4A','4a','codeforces#P4A','https://codeforces.com/contest/4/problem/A?locale=en','https://codeforces.com/problemset/problem/4/A'],
+    P10086:['p10086','洛谷 P10086','LG-P10086','luogu#P10086','https://www.luogu.com.cn/problem/P10086'],
+    B2001:['lgB2001'],
+    abc350_f:['AT_abc350_f','ABC350F','AT ABC350 F','atcoder abc350 f','adt_all_20240723_2_I','https://atcoder.jp/contests/abc350/tasks/abc350_f'],
+    abc001_1:['abc001a','AT_abc001_1','abc001_1'],
+    CF4A1:['cf 4 A1']
+  })){
+    for(const text of list){
+      assert.equal(tasks.get(text).id,id)
+      assert.deepEqual(tasks.find(text).map(t=>t.id),[id])
+    }
+  }
+  assert.equal(tasks.find('数学').length,2)
+  assert.equal(tasks.find('more').length,2)
+  assert.equal(tasks.find('CF4').length,2)
+  assert.equal(tasks.find('unknown task').length,0)
+  assert.equal(tasks.find('口算')[0].id,'P10086')
+})
+
+test('ambiguous aliases keep both records and never silently bind a result',()=>{
+  const index=makeSearch(rows.slice(3,5).map(x=>({...x,aliases:['round_a']})))
+  assert.equal(index.get('round_a'),undefined)
+  assert.equal(index.find('round_a').length,2)
+})
+test('private parts are count-checked, digest-checked and reused only for the same manifest',async()=>{
+  const raw=gzipSync(JSON.stringify(rows.slice(1)))
+  const part={file:'catalog/lg-1.json.gz',sha256:await hash(raw),count:rows.length-1}
+  const manifest={version:2,count:rows.length,items:rows.slice(0,1),parts:[part]}
+  const first=await inflateCatalog(manifest,async()=>raw)
+  assert.deepEqual(first.items,rows)
+  assert.equal(await inflateCatalog(manifest,()=>assert.fail(),first),first)
+  await assert.rejects(inflateCatalog(manifest,async()=>Buffer.from('truncated')))
+  await assert.rejects(inflateCatalog({...manifest,count:77},async()=>raw,first))
+  await assert.rejects(inflateCatalog({...manifest,parts:[{...part,file:'../bad'}]},()=>raw))
+  assert.throws(()=>normalizeProblem({...rows[0],paper:{file:'bad',page:0,source:'javascript:alert(1)'}}))
+})
+test('streamed Luogu samples, NDJSON, JSONL and Orbit JSON with no privileged file references',async()=>{
+  const original={pid:'P10086',tags:['数学'],difficulty:3,title:'口算',description:'<script>unsafe</script>',samples:[['1','2'],['3','4']]}
+  const input=[original,{...rows[4],detailFile:'problems/secret.json'}].map(x=>JSON.stringify(x)).join('\r\n')
+  const zip=gzipSync(input)
+  const data=await Array.fromAsync(packRows(new Blob([zip]).stream(),'example.ndjson.gz'))
+  assert.equal(data[0].detail.samples.length,2)
+  assert.equal(data[0].level,'普及')
+  assert.equal(data[1].detailFile,undefined)
+  assert.equal((await Array.fromAsync(packRows(new Blob([input]).stream(),'tasks.jsonl'))).length,2)
+  assert.equal((await Array.fromAsync(packRows(new Blob([JSON.stringify({items:rows})]).stream(),'tasks.json'))).length,6)
+  await assert.rejects(Array.fromAsync(packRows(new Blob([zip.subarray(0,-3)]).stream(),'damaged.ndjson.gz')))
+  await assert.rejects(Array.fromAsync(packRows(new Blob([input+'\nINVALID']).stream(),'broken.jsonl')))
+})

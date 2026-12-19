@@ -1,5 +1,5 @@
 // Static, dependency-free workbench. Plain content is escaped before HTML rendering.
-const VERSION='0.2.0', $=s=>document.querySelector(s), root=$('#root'),modal=$('#modal')
+const VERSION='0.3.0', $=s=>document.querySelector(s), root=$('#root'),modal=$('#modal')
 const h=s=>String(s??'').replace(/[<>"'&]/g,c=>({'<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','&':'&amp;'}[c]))
 const paths={
  book:'M4 5a2 2 0 012-2h14v18H6a2 2 0 010-4h14M4 5v14M9 3v7l2-1.6L13 10V3',
@@ -31,7 +31,7 @@ const pages={home:['home','主页'],bank:['book','题库'],lists:['list','训练
 const roleName={owner:'站长',admin:'管理员',member:'成员'}
 const storeKey=k=>'orbit.1.'+(me?.id||'guest')+'.'+k
 function local(k,fallback=null){try{return JSON.parse(localStorage.getItem(storeKey(k)))??fallback}catch{return fallback}}
-function save(k,v){try{localStorage.setItem(storeKey(k),JSON.stringify(v));return true}catch{toast('浏览器本地空间不足，请先导出备份');return false}}
+function save(k,v){try{localStorage.setItem(storeKey(k),JSON.stringify(v));trackProgress(k,v);return true}catch{toast('浏览器本地空间不足，请先导出备份');return false}}
 function toast(s){const t=$('#toast');t.textContent=s;t.hidden=false;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>t.hidden=true,4500)}
 const btn=(a,t,i='',cls='')=>`<button type="button" class="btn ${cls}" data-a="${h(a)}">${i?ico(i,16):''}${h(t)}</button>`
 const icon=(a,t,i,cls='')=>`<button type="button" class="icon ${cls}" data-a="${h(a)}" aria-label="${h(t)}" title="${h(t)}">${ico(i)}</button>`
@@ -80,33 +80,25 @@ function catalog(){
   const heading=fav?'我的收藏':scheme[filter.zone]?.[0]||'题库'
   $('#view').innerHTML=`<div class="page-head bar wrap"><div class="flex"><h1>${h(heading)}</h1><span class="sub" id="total"></span></div><div class="actions">${icon('hide',filter.hide?'显示标签':'隐藏标签','eye',filter.hide?'selected':'')}${btn('pack','导入题包','plus')}</div></div>
   <div class="bar wrap progress-filters"><div class="actions">${[['all','全部'],['todo','未完成'],['draft','有草稿'],['done','已完成']].map(([k,t])=>btn('progressFilter:'+k,t,'',taskFilter===k?'tint':'quiet')).join('')}</div>${btn('clear','重置筛选','sync','quiet')}</div>
-  <section class="filters"><label class="search">${ico('search')}<input id="q" aria-label="搜索题目" placeholder="搜索题号、标题或标签" value="${h(filter.q)}"></label>${opts('oj','全部平台',Object.entries(platName))}${opts('tag','算法标签',[...new Set(bank.flatMap(x=>x.tags))].map(t=>[t,t]))}${opts('difficulty','全部难度',[...new Set(bank.map(x=>x.level))].map(t=>[t,t]))}</section><section id="rows"></section>${!me?'<div class="sub space">本地练习提供 '+seeds.length+' 道自编题。登录后可载入小组题库、评测记录和信箱。</div>':''}`
+  <section class="filters"><label class="search">${ico('search')}<input id="q" aria-label="搜索题目" placeholder="题号、标题、标签或原题链接" value="${h(filter.q)}"></label>${opts('oj','全部平台',Object.entries(platName))}${opts('tag','算法标签',[...new Set(bank.flatMap(x=>x.tags))].map(t=>[t,t]))}${opts('difficulty','全部难度',[...new Set(bank.map(x=>x.level))].map(t=>[t,t]))}</section><section id="rows"></section>${!me?'<div class="sub space">本地练习提供 '+seeds.length+' 道自编题。登录后可载入小组题库、评测记录和信箱。</div>':''}`
   for(const key of ['q','oj','tag','difficulty'])$('#'+key).oninput=e=>{filter[key]=e.target.value;localPage=1;rows()}
   rows()
 }
 function rows(){
-  const list=bank.filter(x=>(!filter.zone||inSection(x,filter.zone))&&
-    (taskFilter==='all'||taskFilter==='done'&&finished(x.id)||taskFilter==='draft'&&local('draft.'+x.id)||taskFilter==='todo'&&!finished(x.id))&&
-    (page!=='saved'||local('fav.'+x.id))&&(!filter.oj||filter.oj===x.oj)&&(!filter.tag||x.tags.includes(filter.tag))&&(!filter.difficulty||filter.difficulty===x.level)&&[x.id,x.title,...x.tags].join(' ').toLowerCase().includes(filter.q.trim().toLowerCase()))
+  const list=taskSearch.find(filter.q).filter(x=>(filter.zone==null||inSection(x,filter.zone))&&
+    (taskFilter==='all'||taskFilter==='done'&&finished(x.id)||taskFilter==='draft'&&progressKeys.has('draft.'+x.id)||taskFilter==='todo'&&!finished(x.id))&&
+    (page!=='saved'||progressKeys.has('fav.'+x.id))&&(!filter.oj||filter.oj===x.oj)&&(!filter.tag||x.tags.includes(filter.tag))&&(!filter.difficulty||filter.difficulty===x.level))
   $('#total').textContent=list.length+' 道'
   if(!list.length){$('#rows').innerHTML=blank('search','没有找到题目','试试更换关键词或调整筛选条件。',btn('clear','重置筛选'));return}
   const size=25
   localPage=Math.min(localPage,Math.ceil(list.length/size))
   $('#rows').innerHTML=`<div class="table"><div class="row thead"><span></span><span>题目</span><span>难度</span><span class="provider">来源</span><span class="tagset">算法标签</span><span>收藏</span></div>${list.slice((localPage-1)*size,localPage*size).map(x=>{
     const fav=local('fav.'+x.id),done=finished(x.id),work=local('draft.'+x.id)
-    return `<div class="row"><span class="status ${done?'done':work?'work':''}" title="${done?'已完成':work?'有草稿':'未练习'}">${ico(done?'ok':work?'edit':'circle',16)}</span><button class="name" data-a="task:${h(x.id)}">${h(x.title)}<span class="idx mono">${h(x.id)}</span></button><span>${pill(x.level,['入门','普及−','800','A'].includes(x.level)?'green':['提高','2300','F'].includes(x.level)?'amber':'blue')}</span><span class="provider">${platName[x.oj]}</span><div class="tagset">${filter.hide?'—':x.tags.slice(0,3).map(t=>pill(t)).join('')}</div>${icon('fav:'+x.id,fav?'取消收藏':'收藏','star','star '+(fav?'on':''))}</div>`
+    return `<div class="row"><span class="status ${done?'done':work?'work':''}" title="${done?'已完成':work?'有草稿':'未练习'}">${ico(done?'ok':work?'edit':'circle',16)}</span><button class="name" data-a="task:${h(x.id)}">${h(x.title)}<span class="idx mono">${h(x.id)}　${sourceType(x)}</span></button><span>${pill(x.level,['入门','普及-','800','A'].includes(x.level)?'green':['提高','2300','F'].includes(x.level)?'amber':'blue')}</span><span class="provider">${platName[x.oj]}</span><div class="tagset">${filter.hide?'—':x.tags.slice(0,3).map(t=>pill(t)).join('')}</div>${icon('fav:'+x.id,fav?'取消收藏':'收藏','star','star '+(fav?'on':''))}</div>`
   }).join('')}</div>${list.length>size?`<div class="bar space">${btn('prev','上一页')}${localPage} / ${Math.ceil(list.length/size)}${btn('next','下一页')}</div>`:''}`
 }
 
 let statusLine='',pending=new Map(),session=0
-function assemble(items=[]){
-  const map=new Map(seeds.map(x=>[x.id,x]))
-  for(const entry of [...items,...local('pack',[])]){
-    const row=normalizeProblem(entry)
-    if(!map.has(row.id))map.set(row.id,row)
-  }
-  bank=[...map.values()]
-}
 function login(){
   dialog('登录小组',`<p>使用本人 GitHub 账号的细粒度访问令牌。仅保留在当前页面的内存中，刷新或退出后需重新登录。</p><div class="note">仅选择 Orbit-Oj 的 Users、Database、Submissions 和 Mail。授权 Contents 只读、Issues 读写。只在可信版本中输入，不要把令牌发给别人。</div>${ext('https://github.com/settings/personal-access-tokens/new','GitHub 创建个人令牌')}<label>本次会话的 GitHub Token<input type="password" name="token" autocomplete="off" placeholder="github_pat_…" required></label>`,
   async data=>{
@@ -114,22 +106,28 @@ function login(){
     check(/^github_pat_[A-Za-z0-9_]+$/.test(temp),'请使用仅授权指定仓库的细粒度令牌')
     const view=await signIn(temp)
     if(!modal.open||!modal.querySelector('input[name=token]'))return
-    loadSession(view,temp)
+    if(!await loadSession(view,temp))return
     toast('已连接小组 · '+me.login)
     startSync()
   },'验证成员身份')
 }
-function loadSession(v,cred){
+async function loadSession(v,cred){
   const changed=me?.id!==v.me.id
+  const before=session
+  const saved=changed?await packHeaders(v.me.id):localHeaders
+  if(before!==session||changed&&!modal.open)return
+  localHeaders=saved
   token=cred;roster=v.roster;mail=v.mail;records=v.records
   me={...v.me,links:linksFor(v.me,records)}
   if(changed){setPrefs();currentList=contestId=currentTopic='';taskReturn='bank'}
-  assemble(v.bank.items);render()
+  if(changed||v.bank!==sharedCatalog){sharedCatalog=v.bank;assemble()}
+  render()
   if(changed)rememberRoute(true)
+  return true
 }
 function logout(){
   session++;secret=null;token='';me=null;mail=empty('Mail');records=empty('Submissions');roster={members:[]}
-  pending.clear();modal.close();modal.innerHTML='';assemble();active='';part='';thread='';statusLine=''
+  pending.clear();modal.close();modal.innerHTML='';sharedCatalog=null;localHeaders=[];assemble();restorePacks();active='';part='';thread='';statusLine=''
   currentList=currentTopic=contestId='';tabForum='全部';profileTab='overview';taskReturn='bank'
   setPrefs();matchClear();page='home';localPage=1;rememberRoute(true);render();window.scrollTo(0,0)
 }
@@ -137,10 +135,10 @@ async function refresh(){
   if(!me)return login()
   const checkSession=session
   try{
-    const v=await signIn(token)
+    const v=await signIn(token,sharedCatalog)
     if(checkSession!==session)return
     for(const id of pending.keys())if(v.mail.done[id]||v.records.done[id])pending.delete(id)
-    loadSession(v,token);toast('小组记录和信箱已刷新')
+    await loadSession(v,token);toast('小组记录和信箱已刷新')
   }catch(e){if([401,403,404].includes(e.status)||e.message.includes('撤销'))logout();throw e}
 }
 async function sendRequest(scope,req){
@@ -188,17 +186,6 @@ async function startSync(){
     catch(e){toast(friendly(e))}
   }
 }
-function importPack(){
-  dialog('导入本地题包',`<p>选择含 items 数组的 JSON。按题号合并，不修改共享题库。文件内只支持纯文本资料和原站链接。</p><label>题包文件<input type="file" name="json" accept=".json" required></label>`,async data=>{
-    const f=data.get('json');check(f.size<8e6,'请分包导入')
-    const payload=JSON.parse(await f.text())
-    check(Array.isArray(payload.items)&&payload.items.length<20001)
-    const next=new Map(local('pack',[]).map(x=>[x.id,x]))
-    for(const entry of payload.items){const x=normalizeProblem(entry);next.set(x.id,x)}
-    check(save('pack',[...next.values()]),'保存失败，请检查本机空间')
-    assemble(bank.filter(x=>!next.has(x.id)));go('bank');toast('题包已导入')
-  },'检查并导入')
-}
 // Refresh an idle mailbox without destroying drafts or polling in hidden tabs.
 setInterval(async()=>{
   if(!me||page!=='mail'||document.hidden||modal.open||$('#letterText')?.value)return
@@ -211,13 +198,13 @@ setInterval(async()=>{
 },45000)
 const template='#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n    \n    return 0;\n}\n'
 function taskPage(){
-  const x=bank.find(x=>x.id===active)
+  const x=itemOf(active)
   if(!x){go('bank');return}
   const draft=local('draft.'+active,template)
   const fav=local('fav.'+active)
   $('#view').innerHTML=`${timerInTask()}<div class="bar wrap"><button class="link flex" data-a="taskBack">${ico('back')} 返回${h(pages[taskReturn]?.[1]||'题库')}</button><div class="actions">${btn('addList','加入题单','list')}${btn('postTask','讨论','chat')}${icon('fav:'+active,'收藏','star','star '+(fav?'on':''))}${btn('mark',local('done.'+active)?'已完成 · 自记':'标记完成','ok')}</div></div>
   <div class="mobile editor-jumps space">${btn('toCode','跳到代码编辑器','code','tint wide')}</div>
-  <div class="split space"><section class="panel story"><div class="actions">${pill(x.id,'blue')} ${pill(x.level,'green')} ${filter.hide?'':x.tags.map(t=>pill(t)).join('')}</div>
+  <div class="split space"><section class="panel story"><div class="actions">${pill(x.id,'blue')} ${pill(x.level,'green')} ${Number.isInteger(x.estimate)?pill('社区估分 '+x.estimate):''} ${filter.hide?'':x.tags.map(t=>pill(t)).join('')}</div>
   <h1 class="space">${h(x.title)}</h1><div class="tabs">${['题面','题解'].map((t,i)=>`<button data-a="part:${i}" class="${part===String(i)?'chosen':''}">${t}</button>`).join('')}</div>
   <div id="body"></div></section>
   <section class="panel stack editor-panel"><div class="bar"><h3>${ico('code')}　C++17</h3><span class="sub" id="autosave">本机草稿</span><div class="flex">${icon('toStory','返回题面','up','mobile')}${icon('downloadCode','下载 .cpp 文件','dl')}</div></div>
@@ -243,23 +230,6 @@ function taskPage(){
   area.onkeydown=e=>{if(e.key==='Tab'){e.preventDefault();area.setRangeText(' '.repeat(prefs().indent),area.selectionStart,area.selectionEnd,'end');area.oninput()}}
   problemContent(x,part)
 }
-async function problemContent(x,part){
-  const el=$('#body'),isSol=part==='1',key=isSol?'solution':'detail'
-  let value=x[key], tip=''
-  if(!value&&me&&x[key+'File']){
-    el.textContent='正在读取私库…'
-    try{value=await content(token,'Database',x[key+'File'],isSol);x[key]=value}
-    catch{tip='私库内容暂时不可用。'}
-  }
-  const link=isSol?x.solutionUrl||x.url:x.url
-  if(!value){
-    el.innerHTML=blank('out',isSol?'题解尚未归档':'当前仅收录题目索引',tip+(link?'使用原站页面查看完整内容，编辑器会保留草稿。':'暂无原站地址。'),link?ext(link,isSol&&x.solutionUrl?'在原站看题解':'打开原题'):'')
-  } else if(isSol)el.innerHTML='<p>'+h(value)+'</p>'
-  else el.innerHTML=['body','input','output','limit','sample','answer'].map((key,i)=>{
-    const tag=i>=4?'pre':'p'
-    return value[key]!=null?`<h3>${['题目描述','输入格式','输出格式','数据范围','样例输入','样例输出'][i]}</h3><${tag}>${h(value[key])}</${tag}>`:''
-  }).join('')
-}
 function logPage(){
   const entries=Object.values(records.records).sort((a,b)=>Date.parse(b.time)-Date.parse(a.time))
   $('#view').innerHTML=`<div class="bar wrap"><h1>评测记录</h1><div class="actions">${me&&elevated(me)?btn('import','导入用户记录','plus','primary'):''}${me?btn('refresh','刷新','sync'):''}</div></div>
@@ -274,9 +244,10 @@ function logPage(){
   function list(){
     const part=($('#findRecord')?.value||'').trim().toLowerCase()
     const oj=$('#recOJ')?.value,result=$('#recResult')?.value,mine=$('#recUser')?.value
+    const byNumber=part&&itemOf(part)?.id
     const filtered=entries.filter(x=>(!mine||ownRecord(x))&&(!oj||oj===x.oj)&&(!result||result===x.result)&&
-      [x.task,x.language,x.handle,x.result,platName[x.oj]].join(' ').toLowerCase().includes(part))
-    $('#recordList').innerHTML=filtered.slice(0,40*localPage).map(x=>`<div class="item bar wrap"><div class="grow"><div class="actions">${pill(x.result,x.result==='AC'?'green':x.result==='已归档'?'blue':'amber')}${itemOf(x.task)?`<button class="link" data-a="task:${h(x.task)}">${h(x.task)}</button>`:`<b>${h(x.task)}</b>`}<small>${h(x.handle)}　·　${h(x.language)}</small></div>
+      (byNumber&&itemOf(x.task)?.id===byNumber||[x.task,x.language,x.handle,x.result,platName[x.oj]].join(' ').toLowerCase().includes(part)))
+    $('#recordList').innerHTML=filtered.slice(0,40*localPage).map(x=>`<div class="item bar wrap"><div class="grow"><div class="actions">${pill(x.result,x.result==='AC'?'green':x.result==='已归档'?'blue':'amber')}${itemOf(x.task)?`<button class="link" data-a="task:${h(itemOf(x.task).id)}">${h(x.task)}</button>`:`<b>${h(x.task)}</b>`}<small>${h(x.handle)}　·　${h(x.language)}</small></div>
     <div class="sub tiny">${time(x.time)}　·　${platName[x.oj]}　·　${x.correctedBy?'管理修订':x.origin==='file'?'文件导入':x.origin==='query'?'数据源查询':'组内归档'} ${x.score!=null?('· '+h(x.score)+' 分'):''}</div>${x.note?'<p>'+h(x.note)+'</p>':''}</div>
     <div class="actions">${x.source?btn('code:'+x.key,'源码','code'):pill(({hidden:'源码未公开',origin:'仅原站查看',unknown:'源码暂不可查'})[x.visibility])}${x.url?ext(x.url,'原站'):''}${elevated(me)?icon('edit:'+x.key,'修订','edit'):''}</div></div>`).join('')||blank('logs',me?'暂无匹配记录':'登录后查看',me?'可以从题库归档代码，或同步已验证的 OJ 账号。':'这里会显示小组提交记录。',me?btn('nav:bank','回到题库'):btn('login','成员登录','lock','primary'))
     $('#more').innerHTML=filtered.length>localPage*40?btn('loadMore','更多记录'):''
@@ -417,12 +388,13 @@ async function act(action,button){
   if(a==='refresh')await refresh()
   if(a==='hide'){filter.hide=!filter.hide;catalog()}
   if(a==='clear'){matchClear();catalog()}
-  if(a==='task'){taskReturn=page==='task'?'bank':page;active=k;part='0';go('task')}
+  if(a==='task'){taskReturn=page==='task'?'bank':page;active=itemOf(k)?.id||k;part='0';go('task')}
   if(a==='part'){part=k;taskPage()}
   if(a==='fav'){save('fav.'+k,!local('fav.'+k));page==='task'?taskPage():catalog()}
   if(a==='mark'){save('done.'+active,!local('done.'+active));taskPage()}
   if(a==='prev'||a==='next'){localPage=Math.max(1,localPage+(a==='next'?1:-1));rows();$('#total').scrollIntoView()}
   if(a==='pack')importPack()
+  if(a==='paper')await loadPaper()
   if(a==='toCode'||a==='toStory'){
     $(a==='toCode'?'.editor-panel':'.story').scrollIntoView({block:'start'})
   }
@@ -479,8 +451,11 @@ async function act(action,button){
   }
   if(a==='progress'){
     const data={}
-    for(const x of bank)for(const key of ['fav.','draft.','done.']){
-      const v=local(key+x.id);if(v!==null)data[key+x.id]=v
+    const prefix=storeKey('')
+    for(const stored of Object.keys(localStorage)){
+      if(!stored.startsWith(prefix))continue
+      const k=stored.slice(prefix.length)
+      if(/^(?:fav|done|draft)\./.test(k)&&itemOf(k.slice(k.indexOf('.')+1)))data[k]=local(k)
     }
     download('Orbit-Progress.json',{version:1,data})
   }

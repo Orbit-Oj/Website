@@ -152,3 +152,5 @@ label,form,.actions,.actions>*,.bar>div:not(.ring),.flex>div,.stack>*,#view,.wra
   .gutter{padding-inline:7px;min-width:2.9em}
 }
 @media(max-width:640px){.editor .code{min-height:340px}.recfilter select{flex:1;max-width:100%}}
+
+.center-links{justify-content:center}.story p,.story pre{white-space:pre-wrap;overflow-wrap:anywhere}.story pre{overflow:auto}.story #body{min-width:0}.choice-list .pick{overflow-wrap:anywhere}.story h1{overflow-wrap:anywhere}#packFile[hidden]{display:none}

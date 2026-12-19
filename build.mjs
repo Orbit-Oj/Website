@@ -1,7 +1,7 @@
 import {readFileSync as read, writeFileSync as write} from 'node:fs'
 import {createHash} from 'node:crypto'
 const load=path=>read(new URL(path,import.meta.url),'utf8')
-const modules=['lib/core.mjs','lib/mail.mjs','lib/github.mjs','app/ui.mjs','app/portal.mjs']
+const modules=['lib/core.mjs','lib/mail.mjs','lib/github.mjs','lib/catalog.mjs','app/ui.mjs','app/packs.mjs','app/portal.mjs']
 const program='(()=>{\n"use strict";\nconst seeds='+load('app/seeds.json')+';\n'+modules.map(m=>
   load(m).replace(/^import .*$/gm,'').replace(/^export /gm,'')).join('\n')+'\n})();'
 new Function(program)

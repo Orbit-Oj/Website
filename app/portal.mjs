@@ -23,18 +23,18 @@ let currentList='',currentTopic='',tabForum='全部',taskReturn='bank',profileTa
 const satDay=()=>Math.floor((Date.now()+28800000)/86400000)
 const prefs=()=>({font:14,indent:4,nickname:'',showTags:true,theme:'light',...local('prefs',{})})
 const nameMe=()=>prefs().nickname||me?.login||'本地访客'
-const itemOf=id=>bank.find(x=>x.id===id)
+const itemOf=id=>id?taskSearch.get(id):undefined
 const ownRecord=r=>!!me&&((r.oj==='orbit'&&r.by===me.id)||!!me.links?.[r.oj]&&me.links[r.oj].toLowerCase()===r.handle?.toLowerCase())
 // Build the lookup once per refreshed record snapshot, including for large imported banks.
 let lastSnapshot,solvedTasks
 function acFor(id){
   if(lastSnapshot!==records){
     lastSnapshot=records
-    solvedTasks=new Set(Object.values(records.records).filter(r=>r.result==='AC'&&ownRecord(r)).map(r=>r.task))
+    solvedTasks=new Set(Object.values(records.records).filter(r=>r.result==='AC'&&ownRecord(r)).map(r=>itemOf(r.task)?.id||r.task))
   }
   return solvedTasks.has(id)
 }
-const finished=id=>!!local('done.'+id)||acFor(id)
+const finished=id=>progressKeys.has('done.'+id)||acFor(id)
 const prettyDay=d=>new Date(d).toLocaleDateString('zh-CN',{month:'long',day:'numeric',weekday:'short',timeZone:'Asia/Shanghai'})
 const accessUrl=(oj,id)=>({cf:'https://codeforces.com/profile/',at:'https://atcoder.jp/users/',lg:'https://www.luogu.com.cn/user/'})[oj]+encodeURIComponent(id)
 const scheme=[
@@ -47,7 +47,8 @@ const scheme=[
  ['字符串','text','#99711e','字符串 回文'],
  ['综合练习','grid','#476aca','']
 ]
-function inSection(x,index){return !scheme[index]?.[3]||x.tags.some(t=>scheme[index][3].split(' ').includes(t))}
+const tagGroups=scheme.map(row=>new Set(row[3].split(' ')))
+function inSection(x,index){return !scheme[index]?.[3]||x.tags.some(t=>tagGroups[index].has(t))}
 function setPrefs(){
   const cfg=prefs()
   document.documentElement.dataset.theme=cfg.theme==='system'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):cfg.theme
@@ -100,11 +101,11 @@ document.addEventListener('keydown',e=>{
 matchMedia('(max-width:820px)').addEventListener('change',()=>drawer(false))
 function findProblem(){
   drawer(false)
-  dialog('查找题目','<label class="search"><input autocomplete="off" autofocus id="searchEvery" placeholder="输入题号、关键词或标签"></label><div id="matches" class="choice-list"></div>')
+  dialog('查找题目','<label class="search"><input autocomplete="off" autofocus id="searchEvery" placeholder="CF4A、P10086、ABC350F 或原题链接"></label><div id="matches" class="choice-list"></div>')
   const input=$('#searchEvery')
   input.oninput=()=>{
     const q=input.value.trim().toLowerCase()
-    const matches=bank.filter(x=>[x.title,x.id,...x.tags].join(' ').toLowerCase().includes(q))
+    const matches=taskSearch.find(q)
     $('#matches').innerHTML=matches.slice(0,18).map(x=>`<button type="button" data-a="jump:${h(x.id)}" class="choice bar"><b>${h(x.title)}</b>${pill(x.id)}</button>`).join('')||'<small>没有找到题目</small>'
   }
   input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('#matches button')?.click()}}
@@ -116,7 +117,7 @@ function ring(done,total){
 }
 function profileNumbers(){
   const done=bank.filter(x=>finished(x.id)).length
-  return `<div class="bar counts">${ring(done,bank.length)}<div class="grow">${[['完成题目',done+' / '+bank.length],['我的收藏',bank.filter(x=>local('fav.'+x.id)).length],['代码草稿',bank.filter(x=>!!local('draft.'+x.id)).length]].map(([t,v])=>`<div class="bar"><span class="sub">${t}</span><b>${v}</b></div>`).join('')}</div></div>`
+  return `<div class="bar counts">${ring(done,bank.length)}<div class="grow">${[['完成题目',done+' / '+bank.length],['我的收藏',bank.filter(x=>progressKeys.has('fav.'+x.id)).length],['代码草稿',bank.filter(x=>progressKeys.has('draft.'+x.id)).length]].map(([t,v])=>`<div class="bar"><span class="sub">${t}</span><b>${v}</b></div>`).join('')}</div></div>`
 }
 function platformIcon(oj){
   return oj==='cf'?'<span class="ojlogo cf"><i></i><i></i><i></i></span>':oj==='at'?'<span class="ojlogo at">AC</span>':'<span class="ojlogo lg">洛</span>'
@@ -218,16 +219,26 @@ function listsPage(){
     <section class="panel">${heading('我的题单',pill('本机保存'))}${groups.filter(l=>!l.fixed).map(listLine).join('')||blank('list','还没有个人题单','可从题库选择多道题，保存为练习计划。',btn('newList','新建题单','plus'))}</section></div>`
 }
 function picker(selected=[]){
-  const first=new Set(selected)
-  const choices=[...selected.map(itemOf).filter(Boolean),...bank.filter(x=>!first.has(x.id))]
-  return `<input type="search" id="pickFilter" placeholder="查找题号、题目或标签"><div id="picker" class="choice-list">${choices.map(x=>`<label class="pick flex" data-key="${h([x.id,x.title,...x.tags].join(' ').toLowerCase())}"><input type="checkbox" name="tasks" value="${h(x.id)}" ${first.has(x.id)?'checked':''}><b>${h(x.id)}</b>${h(x.title)}</label>`).join('')}</div><small id="picked"></small>`
+  return `<input type="search" id="pickFilter" placeholder="查找题号、题目或标签"><div id="picker" class="choice-list"></div><small id="picked"></small><div hidden id="pickIds">${selected.map(id=>`<input type="hidden" name="tasks" value="${h(id)}">`).join('')}</div>`
 }
 function pickerEvents(){
-  const query=$('#pickFilter'),m=$('#picker')
-  const count=()=>$('#picked').textContent='已选 '+m.querySelectorAll(':checked').length+' 道题'
-  m.onchange=count;count()
-  query.oninput=()=>m.querySelectorAll('.pick').forEach(x=>x.hidden=!x.dataset.key.includes(query.value.trim().toLowerCase()))
+  const query=$('#pickFilter'),m=$('#picker'),ids=$('#pickIds')
+  const selected=new Set([...ids.children].map(input=>input.value))
+  function count(){
+    $('#picked').textContent='已选 '+selected.size+' 道题 · 最多展示 80 条匹配结果'
+    ids.innerHTML=[...selected].map(id=>`<input type="hidden" name="tasks" value="${h(id)}">`).join('')
+  }
+  m.onchange=e=>{
+    if(e.target.checked)selected.add(e.target.value)
+    else selected.delete(e.target.value)
+    count()
+  }
+  query.oninput=()=>{
+    const choices=query.value.trim()?taskSearch.find(query.value).slice(0,80):[...[...selected].map(itemOf).filter(Boolean),...bank.slice(0,80).filter(x=>!selected.has(x.id))].slice(0,80)
+    m.innerHTML=choices.map(x=>`<label class="pick flex"><input type="checkbox" value="${h(x.id)}" ${selected.has(x.id)?'checked':''}><b>${h(x.id)}</b>${h(x.title)}</label>`).join('')||'<small>没有匹配题目</small>'
+  }
   query.onkeydown=e=>{if(e.key==='Enter')e.preventDefault()}
+  count();query.oninput()
 }
 function saveLists(next){check(save('lists',next),'未保存，请检查本机空间');listsPage()}
 function listEditor(edit=false,from=''){
@@ -305,7 +316,7 @@ function raceEditor(shared=false,tasks=[]){
       check(row.tasks.length&&row.tasks.length<=30,'请选择 1 到 30 道题目')
       if(shared){
         check(row.start>=Date.now(),'请将开始时间设在将来')
-        check(row.tasks.every(t=>!local('pack',[]).some(x=>x.id===t)),'本地题包里的题目不能发布到组内')
+        check(row.tasks.every(t=>itemOf(t)&&!itemOf(t).personalOnly),'本地题包里的题目不能发布到组内')
         await sendRequest('Submissions',request('event',row))
       }else{
         contestId=uuid()
@@ -360,11 +371,17 @@ function topicLine(t){
 function writeTopic(forTask=''){
   if(!me)return login()
   dialog('发布讨论',`<label>板块<select name="section">${options(sections.map(x=>[x,x]),forTask?'题目讨论':'算法交流')}</select></label>
-    <label>关联题目<select name="problem">${options([['','不关联'],...bank.map(x=>[x.id,x.id+' '+x.title])],forTask)}</select></label>
+    <label>关联题目<input type="search" id="topicQuery" placeholder="搜索题号或标题" value="${h(forTask)}"><select name="problem" id="topicProblem"></select></label>
     <label>标题<input name="title" required maxlength="60"></label><label>内容<textarea name="text" maxlength="5000" required placeholder="请清楚描述思路或疑问"></textarea></label>
     <small>仅小组成员可见，内容会写入私有提交库。请勿发布尚未结束比赛的解法或个人凭据。</small>`,
     async d=>{const p={section:d.get('section'),problem:d.get('problem'),title:field(d.get('title'),60),body:validateSource(d.get('text'))}
       await sendRequest('Submissions',request('topic',p));currentTopic='';tabForum='全部';go('forum')},'发布话题')
+  const query=$('#topicQuery'),choice=$('#topicProblem')
+  query.oninput=()=>{
+    const results=taskSearch.find(query.value).filter(x=>!x.personalOnly).slice(0,50)
+    choice.innerHTML=options([['','不关联'],...results.map(x=>[x.id,x.id+' '+x.title])],query.value.trim()?results[0]?.id:'')
+  }
+  query.oninput()
 }
 function forumPage(){
   const t=records.topics?.[currentTopic]
@@ -395,7 +412,7 @@ function profilePage(){
   const el=$('#tabContent')
   if(profileTab==='data'){dataPanel(el);return}
   if(profileTab==='overview'){
-    const drafts=bank.filter(x=>!!local('draft.'+x.id))
+    const drafts=bank.filter(x=>progressKeys.has('draft.'+x.id))
     el.innerHTML=`<div class="dash"><div class="stack"><section class="panel"><div class="flex">
       <span class="avatar big-avatar">${h(nameMe()[0])}</span><div class="grow"><h2 class="wrapany">${h(nameMe())}</h2><small>${me?'@'+h(me.login)+' · '+roleName[me.role]:'仅保存在当前浏览器'}</small></div>
       ${icon('profile:prefs','个人设置','sliders')}</div><div class="actions space">${btn('nav:saved','我的收藏','star')}${btn('nav:mail','站内信','mail')}${btn('homebind','管理 OJ 绑定','link')}</div></section>
@@ -505,7 +522,8 @@ try{history.scrollRestoration='manual'}catch{}
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(prefs().theme==='system')setPrefs()})
 
 setPrefs()
-try{assemble()}catch{bank=[...seeds]}
+assemble()
+restorePacks()
 render()
 rememberRoute(true)
 if(location.protocol==='https:'&&location.hostname==='orbit-oj.github.io'&&'serviceWorker' in navigator){

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#172449">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-zBQnkLHBQVAq92yARBtBpDr04dJN64LbPovT+kARE1A='; style-src 'unsafe-inline'; img-src data:; connect-src https://api.github.com 'self'; worker-src 'self'; manifest-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-6uiEzmX2AogjxgoMy6cDgSebok/HyeYJH6TO5lObP5U='; style-src 'unsafe-inline'; img-src data:; connect-src https://api.github.com https://cdn.luogu.com.cn 'self'; worker-src 'self'; manifest-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none'">
 <title>Orbit OJ · 算法训练</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Ccircle cx='20' cy='20' r='17' fill='%235062ff'/%3E%3Cellipse cx='20' cy='20' rx='19' ry='7' transform='rotate(-25 20 20)' stroke='white' stroke-width='2' fill='none'/%3E%3C/svg%3E">
 <style>*{box-sizing:border-box} :root{font:14px/1.6 Inter,"Segoe UI","PingFang SC","Microsoft Yahei",system-ui,sans-serif;color:#142340;background:#f6f8fc;--blue:#354fe1;--line:#e4e9f1;--sub:#687994;--mint:#11a888}body,h1,h2,h3,p{margin:0}body:has(dialog[open]){overflow:hidden}button,input,textarea,select{font:inherit;color:inherit}button,a,input,select{touch-action:manipulation}button,a{cursor:pointer;transition:background .15s,color .15s}button{border:none;background:none;padding:0}a{text-decoration:none;color:var(--blue)}[hidden]{display:none!important}svg{vertical-align:middle;flex-shrink:0}a:focus-visible,button:focus-visible{outline:3px solid #97a6ff;outline-offset:3px;border-radius:6px}button:disabled{opacity:.55;cursor:progress}h1{font-size:25px;line-height:1.35;letter-spacing:-.7px}h2{font-size:19px;line-height:1.45}h3{font-size:15px}p{line-height:1.85}small,.sub{color:var(--sub);font-size:13px}.tiny{font-size:12px}.mono,code,pre,textarea.code{font-family:ui-monospace,Consolas,monospace}pre{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.8;background:#f3f6fb;padding:14px;border-radius:10px;font-size:13px}summary{cursor:pointer}details{margin:12px 0}.flex,.bar,.actions,.btn,.nav,.brand,.icon,.pill{display:flex;align-items:center;gap:10px}.bar{justify-content:space-between}.actions{flex-wrap:wrap;gap:8px}.wrap{flex-wrap:wrap}.grow{flex:1;min-width:0}.stack{display:grid;gap:16px;align-content:start;min-width:0}.space{margin-top:16px}.panel{background:#fff;border:1px solid var(--line);border-radius:16px;padding:22px;min-width:0}.btn{display:inline-flex;justify-content:center;min-height:39px;background:white;border-radius:9px;border:1px solid #dfe4ed;padding:8px 14px;gap:7px;line-height:1.5;white-space:nowrap;font-weight:550;font-size:13px;color:#304062}.btn:hover,.icon:hover{background:#edf1fe;color:var(--blue)}.primary{background:var(--blue);color:white;border-color:transparent}.primary:hover{color:white;background:#243dc5}.icon{width:34px;height:34px;border-radius:8px;justify-content:center;color:#8391a9}.selected{color:var(--blue);background:#eff2ff}.star.on{color:#ea9a0a}.star.on svg{fill:#ffd677}.link{color:var(--blue);font-weight:550}.pill{display:inline-flex;font-weight:550;border-radius:6px;padding:3px 9px;font-size:12px;line-height:1.5;background:#f0f3f9;color:#586b8c;gap:5px}.green{color:#087b62;background:#e2f7f1}.blue{color:#3f54cc;background:#edf0ff}.amber{color:#a96007;background:#fff2d6}.badge{background:var(--blue);color:white;min-width:18px;border-radius:99px;font-size:11px;padding:0 6px;text-align:center}.iconlabel{color:var(--sub);font-size:12px;letter-spacing:.6px}
@@ -174,6 +174,8 @@ label,form,.actions,.actions>*,.bar>div:not(.ring),.flex>div,.stack>*,#view,.wra
   .gutter{padding-inline:7px;min-width:2.9em}
 }
 @media(max-width:640px){.editor .code{min-height:340px}.recfilter select{flex:1;max-width:100%}}
+
+.center-links{justify-content:center}.story p,.story pre{white-space:pre-wrap;overflow-wrap:anywhere}.story pre{overflow:auto}.story #body{min-width:0}.choice-list .pick{overflow-wrap:anywhere}.story h1{overflow-wrap:anywhere}#packFile[hidden]{display:none}
 </style></head>
 <body><main id="root"></main><dialog id="modal"></dialog><div id="toast" role="status" hidden></div>
 <noscript>需要一个启用 JavaScript 的现代浏览器。</noscript>
@@ -663,8 +665,9 @@ async function openLetter(key,uid,thread,ids,message,box){
 }
 
 
+
 const ROOT='https://api.github.com'
-async function api(token,route,{method='GET',body,raw=false}={}){
+async function api(token,route,{method='GET',body,raw=false,binary=false}={}){
   check(route==='/user'||/^\/repos\/Orbit-Oj\/(Users|Database|Submissions|Mail|Releases)(\/|$)/.test(route),'非法接口')
   const url=new URL(route,ROOT)
   check(url.origin===ROOT&&!route.includes('..')&&!route.includes('\\'))
@@ -678,14 +681,18 @@ async function api(token,route,{method='GET',body,raw=false}={}){
     err.status=r.status
     throw err
   }
-  return raw?r.text():r.json()
+  return binary?r.arrayBuffer():raw?r.text():r.json()
 }
 async function content(token,repo,path,asText=false){
   check(/^[A-Za-z0-9._/-]+$/.test(path)&&!path.includes('..'))
   const value=await api(token,'/repos/Orbit-Oj/'+repo+'/contents/'+path+'?ref=main',{raw:true})
   return asText?value:JSON.parse(value)
 }
-async function signIn(token){
+async function databaseFile(token,path){
+  check(/^(catalog\/(?:at|cf|lg)-\d+\.json\.gz|catalog\/text\/(?:lg|cf|at)-[a-f0-9]{2}\.json\.gz|problems\/ccf\/[a-zA-Z0-9-]+\.pdf)$/.test(path),'非法文件路径')
+  return api(token,'/repos/Orbit-Oj/Database/contents/'+path+'?ref=main',{raw:true,binary:true})
+}
+async function signIn(token,previous){
   const login=await api(token,'/user')
   const roster=await content(token,'Users','members.json')
   const me=member(roster,String(login.id))
@@ -695,7 +702,8 @@ async function signIn(token){
     if(me.role==='member')check(!meta.permissions?.push,'普通成员不应有仓库写权限')
     return repo
   }))
-  const [records,mail,bank]=await Promise.all([content(token,'Submissions','data/state.json'),content(token,'Mail','data/state.json'),content(token,'Database','index.json')])
+  const [records,mail,manifest]=await Promise.all([content(token,'Submissions','data/state.json'),content(token,'Mail','data/state.json'),content(token,'Database','index.json')])
+  const bank=await inflateCatalog(manifest,path=>databaseFile(token,path),previous)
   return {me,roster,records,mail,bank,checks}
 }
 async function enqueue(token,scope,request){
@@ -708,6 +716,23 @@ function normalizeProblem(row){
   const {oj,id,title,level,tags}=row
   check(['at','cf','lg','orbit'].includes(oj)&&typeof id==='string'&&/^[\w.-]{1,60}$/.test(id)&&typeof title==='string'&&typeof level==='string'&&Array.isArray(tags)&&tags.every(t=>typeof t==='string'))
   const clean={id,oj,title,level,tags}
+  if(row.aliases){
+    check(Array.isArray(row.aliases)&&row.aliases.length<=512&&row.aliases.every(a=>typeof a==='string'&&/^[\w.-]{1,80}$/.test(a)))
+    clean.aliases=row.aliases
+  }
+  if(Number.isInteger(row.estimate))clean.estimate=row.estimate
+  if(row.packet){
+    const {file,sha256,detail,solution}=row.packet
+    check(/^catalog\/text\/(?:lg|cf|at)-[a-f0-9]{2}\.json\.gz$/.test(file)&&/^[a-f0-9]{64}$/.test(sha256)&&
+      typeof detail==='boolean'&&typeof solution==='boolean')
+    clean.packet={file,sha256,detail,solution}
+  }
+  if(row.paper){
+    const {file,page,source,sha256}=row.paper
+    check(/^problems\/ccf\/[a-zA-Z0-9-]+\.pdf$/.test(file)&&Number.isInteger(page)&&page>0&&page<200&&
+      /^https:\/\/noi\.ccf\.org\.cn\/zxzy\/lnzl\/jszl\/\d{4}-\d\d-\d\d\/\d+\.shtml$/.test(source)&&/^[a-f0-9]{64}$/.test(sha256))
+    clean.paper={file,page,source,sha256}
+  }
   for(const key of ['url','solutionUrl']){
     if(!row[key])continue
     const u=new URL(row[key])
@@ -732,8 +757,147 @@ function stableUpdate(data,current){
   return data.versions.filter(v=>compare(v.version,current)>0).sort((a,b)=>compare(b.version,a.version))[0]||null
 }
 
+
+
+
+const lgLevels=['暂无评定','入门','普及-','普及','普及+/提高-','提高','提高+/省选-','省选/NOI-','NOI/NOI+/CTS']
+const fold=s=>String(s).normalize('NFKC').toLowerCase().trim()
+const compact=s=>fold(s).replace(/[\s_.#:/\\-]+/g,'')
+function problemKey(value){
+  let q=fold(value),m
+  if((m=q.match(/^(?:https?:\/\/)?(?:www\.)?codeforces\.com\/(?:problemset\/problem\/(\d+)\/|contest\/(\d+)\/problem\/)([\w.-]+)/)))q='cf'+(m[1]||m[2])+m[3]
+  else if((m=q.match(/^(?:https?:\/\/)?(?:www\.)?luogu\.com(?:\.cn)?\/problem\/(?:solution\/)?([\w.-]+)/)))q=m[1]
+  else if((m=q.match(/^(?:https?:\/\/)?atcoder\.jp\/contests\/[\w.-]+\/tasks\/([\w.-]+)/)))q=m[1]
+  return compact(q).replace(/^(?:洛谷|luogu|lg)(?=[bp]\d)/,'')
+    .replace(/^(?:codeforces|cf)p?(?=\d)/,'cf').replace(/^(\d+[a-z]\d*)$/,'cf$1')
+    .replace(/^atcoder(?=.)/,'at')
+}
+
+// Keep identity separate from search spelling. A contest alias can match multiple distinct tasks.
+function makeSearch(items){
+  const exact=new Map(),byId=new Map(),rows=[]
+  for(const x of items){
+    byId.set(x.id,x)
+    const keys=new Set()
+    for(const id of [x.id,...x.aliases||[]]){
+      const key=compact(id)
+      keys.add(key)
+      if(x.oj==='at')keys.add('at'+key)
+    }
+    for(const k of keys){
+      const prior=exact.get(k)
+      if(!prior)exact.set(k,x)
+      else if(Array.isArray(prior))prior.push(x)
+      else exact.set(k,[prior,x])
+    }
+    rows.push({item:x,keys:[...keys],text:fold([x.title,...x.tags].join(' '))})
+  }
+  const matching=k=>{
+    const hit=exact.get(k)
+    return !hit?[]:Array.isArray(hit)?hit:[hit]
+  }
+  return {
+    get(id){
+      if(byId.has(id))return byId.get(id)
+      const hit=matching(problemKey(id))
+      return hit.length===1?hit[0]:undefined
+    },
+    find(query){
+      const q=fold(query)
+      if(!q)return items
+      const k=problemKey(q),matched=matching(k)
+      if(matched.length)return matched
+      const prefix=[],other=[]
+      for(const r of rows){
+        if(k&&r.keys.some(key=>key.startsWith(k)))prefix.push(r.item)
+        else if(r.text.includes(q)||k&&r.keys.some(key=>key.includes(k)))other.push(r.item)
+      }
+      return prefix.concat(other)
+    }
+  }
+}
+
+async function inflateCatalog(manifest,load,previous){
+  check(Array.isArray(manifest.items),'题库清单格式无效')
+  if(!manifest.version||manifest.version===1)return {items:manifest.items.map(normalizeProblem)}
+  check(manifest.version===2&&Array.isArray(manifest.parts)&&manifest.parts.length<=64,'不支持当前题库版本')
+  const version=await hash(JSON.stringify(manifest))
+  if(previous?.version===version)return previous
+  const chunks=[],queue=manifest.parts.entries()
+  async function worker(){
+    for(const [i,part] of queue){
+      check(/^catalog\/(?:cf|lg|at)-\d+\.json\.gz$/.test(part.file),'题库文件路径不正确')
+      const buffer=await load(part.file)
+      check(await hash(buffer)===part.sha256,'题库正在更新或下载不完整，请稍后重试')
+      const stream=new Blob([buffer]).stream().pipeThrough(new DecompressionStream('gzip'))
+      const arr=await new Response(stream).json()
+      check(Array.isArray(arr)&&arr.length===part.count,'分片题量不匹配')
+      chunks[i]=arr.map(normalizeProblem)
+    }
+  }
+  await Promise.all([worker(),worker(),worker()])
+  const items=manifest.items.map(normalizeProblem).concat(...chunks)
+  check(items.length===manifest.count&&new Set(items.map(x=>x.id.toLowerCase())).size===items.length,'题库总数不匹配或有重复编号')
+  return {version,items}
+}
+
+function localProblem(input){
+  let row=input
+  if(input.pid){
+    const {pid,title,difficulty,tags,description,background,inputFormat,outputFormat,hint,samples}=input
+    check(/^[BP]\d+$/.test(pid)&&Number.isInteger(difficulty)&&lgLevels[difficulty],'洛谷题号或难度无效')
+    row={oj:'lg',id:pid,title,level:lgLevels[difficulty],tags:tags.map(t=>t.trim()),
+      url:'https://www.luogu.com.cn/problem/'+pid,solutionUrl:'https://www.luogu.com.cn/problem/solution/'+pid,
+      detail:description||background||samples?.length?{body:description,background,input:inputFormat,output:outputFormat,hint,samples:samples||[]}:null}
+  }
+  // Local data cannot reference authenticated files or pass arbitrary metadata to the app.
+  const {id,oj,title,level,tags,url,solutionUrl,detail,solution,aliases}=row
+  const item=normalizeProblem({id,oj,title,level,tags,url,solutionUrl,detail,solution,aliases})
+  if(item.detail){
+    check(typeof item.detail==='object'&&!Array.isArray(item.detail),'题面格式无效')
+    const examples=item.detail.samples||[]
+    check(Array.isArray(examples)&&examples.every(pair=>Array.isArray(pair)&&pair.length===2&&pair.every(s=>typeof s==='string')),'样例格式无效 '+id)
+  }
+  return item
+}
+
+async function* packRows(stream,name){
+  const filename=name.toLowerCase().replace(/\.gz$/,'')
+  if(name.toLowerCase().endsWith('.gz')){
+    check(typeof DecompressionStream==='function','请升级浏览器以支持 gzip')
+    stream=stream.pipeThrough(new DecompressionStream('gzip'))
+  }
+  const lines=/\.(ndjson|jsonl)$/.test(filename)
+  check(lines||filename.endsWith('.json'),'请选择 JSON、NDJSON 或 JSONL 文件')
+  let prefix='',size=0
+  const reader=stream.pipeThrough(new TextDecoderStream('utf-8',{fatal:true})).getReader()
+  try{
+    while(true){
+      const {done,value}=await reader.read()
+      if(done)break
+      size+=value.length
+      check(size<=(lines?600e6:24e6),'题包过大，请改用分行 NDJSON')
+      prefix+=value
+      if(lines){
+        const parts=prefix.split('\n')
+        prefix=parts.pop()
+        check(prefix.length<8e6,'单题内容过大')
+        for(const line of parts)if(line.trim())yield localProblem(JSON.parse(line))
+      }
+    }
+    if(lines){
+      if(prefix.trim())yield localProblem(JSON.parse(prefix))
+    }else{
+      const raw=JSON.parse(prefix)
+      const items=Array.isArray(raw)?raw:raw.items
+      check(Array.isArray(items),'JSON 应包含题目数组')
+      for(const item of items)yield localProblem(item)
+    }
+  }finally{await reader.cancel().catch(()=>{})}
+}
+
 // Static, dependency-free workbench. Plain content is escaped before HTML rendering.
-const VERSION='0.2.0', $=s=>document.querySelector(s), root=$('#root'),modal=$('#modal')
+const VERSION='0.3.0', $=s=>document.querySelector(s), root=$('#root'),modal=$('#modal')
 const h=s=>String(s??'').replace(/[<>"'&]/g,c=>({'<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','&':'&amp;'}[c]))
 const paths={
  book:'M4 5a2 2 0 012-2h14v18H6a2 2 0 010-4h14M4 5v14M9 3v7l2-1.6L13 10V3',
@@ -765,7 +929,7 @@ const pages={home:['home','主页'],bank:['book','题库'],lists:['list','训练
 const roleName={owner:'站长',admin:'管理员',member:'成员'}
 const storeKey=k=>'orbit.1.'+(me?.id||'guest')+'.'+k
 function local(k,fallback=null){try{return JSON.parse(localStorage.getItem(storeKey(k)))??fallback}catch{return fallback}}
-function save(k,v){try{localStorage.setItem(storeKey(k),JSON.stringify(v));return true}catch{toast('浏览器本地空间不足，请先导出备份');return false}}
+function save(k,v){try{localStorage.setItem(storeKey(k),JSON.stringify(v));trackProgress(k,v);return true}catch{toast('浏览器本地空间不足，请先导出备份');return false}}
 function toast(s){const t=$('#toast');t.textContent=s;t.hidden=false;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>t.hidden=true,4500)}
 const btn=(a,t,i='',cls='')=>`<button type="button" class="btn ${cls}" data-a="${h(a)}">${i?ico(i,16):''}${h(t)}</button>`
 const icon=(a,t,i,cls='')=>`<button type="button" class="icon ${cls}" data-a="${h(a)}" aria-label="${h(t)}" title="${h(t)}">${ico(i)}</button>`
@@ -814,33 +978,25 @@ function catalog(){
   const heading=fav?'我的收藏':scheme[filter.zone]?.[0]||'题库'
   $('#view').innerHTML=`<div class="page-head bar wrap"><div class="flex"><h1>${h(heading)}</h1><span class="sub" id="total"></span></div><div class="actions">${icon('hide',filter.hide?'显示标签':'隐藏标签','eye',filter.hide?'selected':'')}${btn('pack','导入题包','plus')}</div></div>
   <div class="bar wrap progress-filters"><div class="actions">${[['all','全部'],['todo','未完成'],['draft','有草稿'],['done','已完成']].map(([k,t])=>btn('progressFilter:'+k,t,'',taskFilter===k?'tint':'quiet')).join('')}</div>${btn('clear','重置筛选','sync','quiet')}</div>
-  <section class="filters"><label class="search">${ico('search')}<input id="q" aria-label="搜索题目" placeholder="搜索题号、标题或标签" value="${h(filter.q)}"></label>${opts('oj','全部平台',Object.entries(platName))}${opts('tag','算法标签',[...new Set(bank.flatMap(x=>x.tags))].map(t=>[t,t]))}${opts('difficulty','全部难度',[...new Set(bank.map(x=>x.level))].map(t=>[t,t]))}</section><section id="rows"></section>${!me?'<div class="sub space">本地练习提供 '+seeds.length+' 道自编题。登录后可载入小组题库、评测记录和信箱。</div>':''}`
+  <section class="filters"><label class="search">${ico('search')}<input id="q" aria-label="搜索题目" placeholder="题号、标题、标签或原题链接" value="${h(filter.q)}"></label>${opts('oj','全部平台',Object.entries(platName))}${opts('tag','算法标签',[...new Set(bank.flatMap(x=>x.tags))].map(t=>[t,t]))}${opts('difficulty','全部难度',[...new Set(bank.map(x=>x.level))].map(t=>[t,t]))}</section><section id="rows"></section>${!me?'<div class="sub space">本地练习提供 '+seeds.length+' 道自编题。登录后可载入小组题库、评测记录和信箱。</div>':''}`
   for(const key of ['q','oj','tag','difficulty'])$('#'+key).oninput=e=>{filter[key]=e.target.value;localPage=1;rows()}
   rows()
 }
 function rows(){
-  const list=bank.filter(x=>(!filter.zone||inSection(x,filter.zone))&&
-    (taskFilter==='all'||taskFilter==='done'&&finished(x.id)||taskFilter==='draft'&&local('draft.'+x.id)||taskFilter==='todo'&&!finished(x.id))&&
-    (page!=='saved'||local('fav.'+x.id))&&(!filter.oj||filter.oj===x.oj)&&(!filter.tag||x.tags.includes(filter.tag))&&(!filter.difficulty||filter.difficulty===x.level)&&[x.id,x.title,...x.tags].join(' ').toLowerCase().includes(filter.q.trim().toLowerCase()))
+  const list=taskSearch.find(filter.q).filter(x=>(filter.zone==null||inSection(x,filter.zone))&&
+    (taskFilter==='all'||taskFilter==='done'&&finished(x.id)||taskFilter==='draft'&&progressKeys.has('draft.'+x.id)||taskFilter==='todo'&&!finished(x.id))&&
+    (page!=='saved'||progressKeys.has('fav.'+x.id))&&(!filter.oj||filter.oj===x.oj)&&(!filter.tag||x.tags.includes(filter.tag))&&(!filter.difficulty||filter.difficulty===x.level))
   $('#total').textContent=list.length+' 道'
   if(!list.length){$('#rows').innerHTML=blank('search','没有找到题目','试试更换关键词或调整筛选条件。',btn('clear','重置筛选'));return}
   const size=25
   localPage=Math.min(localPage,Math.ceil(list.length/size))
   $('#rows').innerHTML=`<div class="table"><div class="row thead"><span></span><span>题目</span><span>难度</span><span class="provider">来源</span><span class="tagset">算法标签</span><span>收藏</span></div>${list.slice((localPage-1)*size,localPage*size).map(x=>{
     const fav=local('fav.'+x.id),done=finished(x.id),work=local('draft.'+x.id)
-    return `<div class="row"><span class="status ${done?'done':work?'work':''}" title="${done?'已完成':work?'有草稿':'未练习'}">${ico(done?'ok':work?'edit':'circle',16)}</span><button class="name" data-a="task:${h(x.id)}">${h(x.title)}<span class="idx mono">${h(x.id)}</span></button><span>${pill(x.level,['入门','普及−','800','A'].includes(x.level)?'green':['提高','2300','F'].includes(x.level)?'amber':'blue')}</span><span class="provider">${platName[x.oj]}</span><div class="tagset">${filter.hide?'—':x.tags.slice(0,3).map(t=>pill(t)).join('')}</div>${icon('fav:'+x.id,fav?'取消收藏':'收藏','star','star '+(fav?'on':''))}</div>`
+    return `<div class="row"><span class="status ${done?'done':work?'work':''}" title="${done?'已完成':work?'有草稿':'未练习'}">${ico(done?'ok':work?'edit':'circle',16)}</span><button class="name" data-a="task:${h(x.id)}">${h(x.title)}<span class="idx mono">${h(x.id)}　${sourceType(x)}</span></button><span>${pill(x.level,['入门','普及-','800','A'].includes(x.level)?'green':['提高','2300','F'].includes(x.level)?'amber':'blue')}</span><span class="provider">${platName[x.oj]}</span><div class="tagset">${filter.hide?'—':x.tags.slice(0,3).map(t=>pill(t)).join('')}</div>${icon('fav:'+x.id,fav?'取消收藏':'收藏','star','star '+(fav?'on':''))}</div>`
   }).join('')}</div>${list.length>size?`<div class="bar space">${btn('prev','上一页')}${localPage} / ${Math.ceil(list.length/size)}${btn('next','下一页')}</div>`:''}`
 }
 
 let statusLine='',pending=new Map(),session=0
-function assemble(items=[]){
-  const map=new Map(seeds.map(x=>[x.id,x]))
-  for(const entry of [...items,...local('pack',[])]){
-    const row=normalizeProblem(entry)
-    if(!map.has(row.id))map.set(row.id,row)
-  }
-  bank=[...map.values()]
-}
 function login(){
   dialog('登录小组',`<p>使用本人 GitHub 账号的细粒度访问令牌。仅保留在当前页面的内存中，刷新或退出后需重新登录。</p><div class="note">仅选择 Orbit-Oj 的 Users、Database、Submissions 和 Mail。授权 Contents 只读、Issues 读写。只在可信版本中输入，不要把令牌发给别人。</div>${ext('https://github.com/settings/personal-access-tokens/new','GitHub 创建个人令牌')}<label>本次会话的 GitHub Token<input type="password" name="token" autocomplete="off" placeholder="github_pat_…" required></label>`,
   async data=>{
@@ -848,22 +1004,28 @@ function login(){
     check(/^github_pat_[A-Za-z0-9_]+$/.test(temp),'请使用仅授权指定仓库的细粒度令牌')
     const view=await signIn(temp)
     if(!modal.open||!modal.querySelector('input[name=token]'))return
-    loadSession(view,temp)
+    if(!await loadSession(view,temp))return
     toast('已连接小组 · '+me.login)
     startSync()
   },'验证成员身份')
 }
-function loadSession(v,cred){
+async function loadSession(v,cred){
   const changed=me?.id!==v.me.id
+  const before=session
+  const saved=changed?await packHeaders(v.me.id):localHeaders
+  if(before!==session||changed&&!modal.open)return
+  localHeaders=saved
   token=cred;roster=v.roster;mail=v.mail;records=v.records
   me={...v.me,links:linksFor(v.me,records)}
   if(changed){setPrefs();currentList=contestId=currentTopic='';taskReturn='bank'}
-  assemble(v.bank.items);render()
+  if(changed||v.bank!==sharedCatalog){sharedCatalog=v.bank;assemble()}
+  render()
   if(changed)rememberRoute(true)
+  return true
 }
 function logout(){
   session++;secret=null;token='';me=null;mail=empty('Mail');records=empty('Submissions');roster={members:[]}
-  pending.clear();modal.close();modal.innerHTML='';assemble();active='';part='';thread='';statusLine=''
+  pending.clear();modal.close();modal.innerHTML='';sharedCatalog=null;localHeaders=[];assemble();restorePacks();active='';part='';thread='';statusLine=''
   currentList=currentTopic=contestId='';tabForum='全部';profileTab='overview';taskReturn='bank'
   setPrefs();matchClear();page='home';localPage=1;rememberRoute(true);render();window.scrollTo(0,0)
 }
@@ -871,10 +1033,10 @@ async function refresh(){
   if(!me)return login()
   const checkSession=session
   try{
-    const v=await signIn(token)
+    const v=await signIn(token,sharedCatalog)
     if(checkSession!==session)return
     for(const id of pending.keys())if(v.mail.done[id]||v.records.done[id])pending.delete(id)
-    loadSession(v,token);toast('小组记录和信箱已刷新')
+    await loadSession(v,token);toast('小组记录和信箱已刷新')
   }catch(e){if([401,403,404].includes(e.status)||e.message.includes('撤销'))logout();throw e}
 }
 async function sendRequest(scope,req){
@@ -922,17 +1084,6 @@ async function startSync(){
     catch(e){toast(friendly(e))}
   }
 }
-function importPack(){
-  dialog('导入本地题包',`<p>选择含 items 数组的 JSON。按题号合并，不修改共享题库。文件内只支持纯文本资料和原站链接。</p><label>题包文件<input type="file" name="json" accept=".json" required></label>`,async data=>{
-    const f=data.get('json');check(f.size<8e6,'请分包导入')
-    const payload=JSON.parse(await f.text())
-    check(Array.isArray(payload.items)&&payload.items.length<20001)
-    const next=new Map(local('pack',[]).map(x=>[x.id,x]))
-    for(const entry of payload.items){const x=normalizeProblem(entry);next.set(x.id,x)}
-    check(save('pack',[...next.values()]),'保存失败，请检查本机空间')
-    assemble(bank.filter(x=>!next.has(x.id)));go('bank');toast('题包已导入')
-  },'检查并导入')
-}
 // Refresh an idle mailbox without destroying drafts or polling in hidden tabs.
 setInterval(async()=>{
   if(!me||page!=='mail'||document.hidden||modal.open||$('#letterText')?.value)return
@@ -945,13 +1096,13 @@ setInterval(async()=>{
 },45000)
 const template='#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n    \n    return 0;\n}\n'
 function taskPage(){
-  const x=bank.find(x=>x.id===active)
+  const x=itemOf(active)
   if(!x){go('bank');return}
   const draft=local('draft.'+active,template)
   const fav=local('fav.'+active)
   $('#view').innerHTML=`${timerInTask()}<div class="bar wrap"><button class="link flex" data-a="taskBack">${ico('back')} 返回${h(pages[taskReturn]?.[1]||'题库')}</button><div class="actions">${btn('addList','加入题单','list')}${btn('postTask','讨论','chat')}${icon('fav:'+active,'收藏','star','star '+(fav?'on':''))}${btn('mark',local('done.'+active)?'已完成 · 自记':'标记完成','ok')}</div></div>
   <div class="mobile editor-jumps space">${btn('toCode','跳到代码编辑器','code','tint wide')}</div>
-  <div class="split space"><section class="panel story"><div class="actions">${pill(x.id,'blue')} ${pill(x.level,'green')} ${filter.hide?'':x.tags.map(t=>pill(t)).join('')}</div>
+  <div class="split space"><section class="panel story"><div class="actions">${pill(x.id,'blue')} ${pill(x.level,'green')} ${Number.isInteger(x.estimate)?pill('社区估分 '+x.estimate):''} ${filter.hide?'':x.tags.map(t=>pill(t)).join('')}</div>
   <h1 class="space">${h(x.title)}</h1><div class="tabs">${['题面','题解'].map((t,i)=>`<button data-a="part:${i}" class="${part===String(i)?'chosen':''}">${t}</button>`).join('')}</div>
   <div id="body"></div></section>
   <section class="panel stack editor-panel"><div class="bar"><h3>${ico('code')}　C++17</h3><span class="sub" id="autosave">本机草稿</span><div class="flex">${icon('toStory','返回题面','up','mobile')}${icon('downloadCode','下载 .cpp 文件','dl')}</div></div>
@@ -977,23 +1128,6 @@ function taskPage(){
   area.onkeydown=e=>{if(e.key==='Tab'){e.preventDefault();area.setRangeText(' '.repeat(prefs().indent),area.selectionStart,area.selectionEnd,'end');area.oninput()}}
   problemContent(x,part)
 }
-async function problemContent(x,part){
-  const el=$('#body'),isSol=part==='1',key=isSol?'solution':'detail'
-  let value=x[key], tip=''
-  if(!value&&me&&x[key+'File']){
-    el.textContent='正在读取私库…'
-    try{value=await content(token,'Database',x[key+'File'],isSol);x[key]=value}
-    catch{tip='私库内容暂时不可用。'}
-  }
-  const link=isSol?x.solutionUrl||x.url:x.url
-  if(!value){
-    el.innerHTML=blank('out',isSol?'题解尚未归档':'当前仅收录题目索引',tip+(link?'使用原站页面查看完整内容，编辑器会保留草稿。':'暂无原站地址。'),link?ext(link,isSol&&x.solutionUrl?'在原站看题解':'打开原题'):'')
-  } else if(isSol)el.innerHTML='<p>'+h(value)+'</p>'
-  else el.innerHTML=['body','input','output','limit','sample','answer'].map((key,i)=>{
-    const tag=i>=4?'pre':'p'
-    return value[key]!=null?`<h3>${['题目描述','输入格式','输出格式','数据范围','样例输入','样例输出'][i]}</h3><${tag}>${h(value[key])}</${tag}>`:''
-  }).join('')
-}
 function logPage(){
   const entries=Object.values(records.records).sort((a,b)=>Date.parse(b.time)-Date.parse(a.time))
   $('#view').innerHTML=`<div class="bar wrap"><h1>评测记录</h1><div class="actions">${me&&elevated(me)?btn('import','导入用户记录','plus','primary'):''}${me?btn('refresh','刷新','sync'):''}</div></div>
@@ -1008,9 +1142,10 @@ function logPage(){
   function list(){
     const part=($('#findRecord')?.value||'').trim().toLowerCase()
     const oj=$('#recOJ')?.value,result=$('#recResult')?.value,mine=$('#recUser')?.value
+    const byNumber=part&&itemOf(part)?.id
     const filtered=entries.filter(x=>(!mine||ownRecord(x))&&(!oj||oj===x.oj)&&(!result||result===x.result)&&
-      [x.task,x.language,x.handle,x.result,platName[x.oj]].join(' ').toLowerCase().includes(part))
-    $('#recordList').innerHTML=filtered.slice(0,40*localPage).map(x=>`<div class="item bar wrap"><div class="grow"><div class="actions">${pill(x.result,x.result==='AC'?'green':x.result==='已归档'?'blue':'amber')}${itemOf(x.task)?`<button class="link" data-a="task:${h(x.task)}">${h(x.task)}</button>`:`<b>${h(x.task)}</b>`}<small>${h(x.handle)}　·　${h(x.language)}</small></div>
+      (byNumber&&itemOf(x.task)?.id===byNumber||[x.task,x.language,x.handle,x.result,platName[x.oj]].join(' ').toLowerCase().includes(part)))
+    $('#recordList').innerHTML=filtered.slice(0,40*localPage).map(x=>`<div class="item bar wrap"><div class="grow"><div class="actions">${pill(x.result,x.result==='AC'?'green':x.result==='已归档'?'blue':'amber')}${itemOf(x.task)?`<button class="link" data-a="task:${h(itemOf(x.task).id)}">${h(x.task)}</button>`:`<b>${h(x.task)}</b>`}<small>${h(x.handle)}　·　${h(x.language)}</small></div>
     <div class="sub tiny">${time(x.time)}　·　${platName[x.oj]}　·　${x.correctedBy?'管理修订':x.origin==='file'?'文件导入':x.origin==='query'?'数据源查询':'组内归档'} ${x.score!=null?('· '+h(x.score)+' 分'):''}</div>${x.note?'<p>'+h(x.note)+'</p>':''}</div>
     <div class="actions">${x.source?btn('code:'+x.key,'源码','code'):pill(({hidden:'源码未公开',origin:'仅原站查看',unknown:'源码暂不可查'})[x.visibility])}${x.url?ext(x.url,'原站'):''}${elevated(me)?icon('edit:'+x.key,'修订','edit'):''}</div></div>`).join('')||blank('logs',me?'暂无匹配记录':'登录后查看',me?'可以从题库归档代码，或同步已验证的 OJ 账号。':'这里会显示小组提交记录。',me?btn('nav:bank','回到题库'):btn('login','成员登录','lock','primary'))
     $('#more').innerHTML=filtered.length>localPage*40?btn('loadMore','更多记录'):''
@@ -1151,12 +1286,13 @@ async function act(action,button){
   if(a==='refresh')await refresh()
   if(a==='hide'){filter.hide=!filter.hide;catalog()}
   if(a==='clear'){matchClear();catalog()}
-  if(a==='task'){taskReturn=page==='task'?'bank':page;active=k;part='0';go('task')}
+  if(a==='task'){taskReturn=page==='task'?'bank':page;active=itemOf(k)?.id||k;part='0';go('task')}
   if(a==='part'){part=k;taskPage()}
   if(a==='fav'){save('fav.'+k,!local('fav.'+k));page==='task'?taskPage():catalog()}
   if(a==='mark'){save('done.'+active,!local('done.'+active));taskPage()}
   if(a==='prev'||a==='next'){localPage=Math.max(1,localPage+(a==='next'?1:-1));rows();$('#total').scrollIntoView()}
   if(a==='pack')importPack()
+  if(a==='paper')await loadPaper()
   if(a==='toCode'||a==='toStory'){
     $(a==='toCode'?'.editor-panel':'.story').scrollIntoView({block:'start'})
   }
@@ -1213,8 +1349,11 @@ async function act(action,button){
   }
   if(a==='progress'){
     const data={}
-    for(const x of bank)for(const key of ['fav.','draft.','done.']){
-      const v=local(key+x.id);if(v!==null)data[key+x.id]=v
+    const prefix=storeKey('')
+    for(const stored of Object.keys(localStorage)){
+      if(!stored.startsWith(prefix))continue
+      const k=stored.slice(prefix.length)
+      if(/^(?:fav|done|draft)\./.test(k)&&itemOf(k.slice(k.indexOf('.')+1)))data[k]=local(k)
     }
     download('Orbit-Progress.json',{version:1,data})
   }
@@ -1253,6 +1392,239 @@ document.addEventListener('click',async e=>{
 modal.addEventListener('close',()=>{if(!modal.open)modal.innerHTML=''})
 window.addEventListener('pagehide',()=>{if(me)logout()})
 
+// Authenticated metadata lives in memory only. User-selected statements stay on this device.
+let sharedCatalog=null,taskSearch,localHeaders=[],dbHandle
+const progressKeys=new Set()
+function trackProgress(key,value){
+  if(/^(?:fav|done|draft)\./.test(key)){
+    if(value)progressKeys.add(key)
+    else progressKeys.delete(key)
+  }
+}
+function readProgress(){
+  progressKeys.clear()
+  const prefix=storeKey('')
+  try{
+    for(const key of Object.keys(localStorage))if(key.startsWith(prefix)){
+      const name=key.slice(prefix.length)
+      if(/^(?:fav|done|draft)\./.test(name))trackProgress(name,local(name))
+    }
+  }catch{}
+}
+window.addEventListener('storage',readProgress)
+function assemble(){
+  const map=new Map(seeds.map(x=>[x.id,x]))
+  for(const x of sharedCatalog?.items||[])if(!map.has(x.id))map.set(x.id,x)
+  function add(row){
+    const x=map.get(row.id)
+    if(!x)map.set(row.id,{...row,personalOnly:true})
+    else if(x.oj===row.oj&&!seeds.includes(x)){
+      map.set(row.id,{...row,...x,
+        detail:x.detail||row.detail,solution:x.solution||row.solution,
+        localKey:row.localKey||x.localKey,hasBody:row.hasBody||x.hasBody,hasSolution:row.hasSolution||x.hasSolution})
+    }
+  }
+  for(const old of local('pack',[])){
+    try{add(localProblem(old))}catch{}
+  }
+  for(const row of localHeaders)add(row)
+  bank=[...map.values()]
+  taskSearch=makeSearch(bank)
+  lastSnapshot=undefined
+  readProgress()
+}
+const sourceType=x=>x.hasBody?'本机题面':x.detail||x.detailFile||x.packet?.detail?'有题面':x.paper?'原卷 PDF':'原站查看'
+function openPacks(){
+  if(!dbHandle)dbHandle=new Promise((resolve,reject)=>{
+    const req=indexedDB.open('orbit-offline-tasks',1)
+    req.onupgradeneeded=()=>{
+      req.result.createObjectStore('manifest')
+      req.result.createObjectStore('text')
+    }
+    req.onsuccess=()=>resolve(req.result)
+    req.onerror=()=>reject(req.error)
+  })
+  return dbHandle
+}
+async function getPackValue(store,key){
+  const db=await openPacks()
+  return new Promise((resolve,reject)=>{
+    const read=db.transaction(store).objectStore(store).get(key)
+    read.onsuccess=()=>resolve(read.result)
+    read.onerror=()=>reject(read.error)
+  })
+}
+async function packHeaders(who){
+  try{return await getPackValue('manifest',who)||[]}catch{return []}
+}
+async function restorePacks(){
+  const who=me?.id||'guest',stored=await packHeaders(who)
+  if((me?.id||'guest')!==who||!stored.length||localHeaders.length)return
+  localHeaders=stored
+  assemble()
+  if(!modal.open&&['home','bank','saved','user'].includes(page))render()
+}
+function transactPacks(db,stores,action){
+  return new Promise((resolve,reject)=>{
+    const tx=db.transaction(stores,'readwrite')
+    tx.oncomplete=()=>resolve()
+    tx.onabort=()=>reject(tx.error||Error('题包保存中断'))
+    action(tx)
+  })
+}
+const luoguExport='https://cdn.luogu.com.cn/problemset-open/latest.ndjson.gz'
+async function fetchLuogu(){
+  let response
+  try{
+    response=await fetch(luoguExport,{credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',signal:AbortSignal.timeout(120000)})
+    check(response.ok&&response.status===200)
+  }catch{throw Error('暂时无法直连洛谷，请下载原文件后选择本机导入。')}
+  return {stream:()=>response.body,name:'latest.ndjson'+(response.headers.get('Content-Encoding')==='gzip'?'':'.gz')}
+}
+async function installPack(file,status){
+  const who=me?.id||'guest',nonce=uuid(),db=await openPacks(),entries=new Map()
+  let batch=[],line=0
+  const guard=()=>check(status.isConnected&&modal.open&&(me?.id||'guest')===who,'导入已中止')
+  async function flush(){
+    guard()
+    await transactPacks(db,['text'],tx=>{
+      const store=tx.objectStore('text')
+      for(const [key,data] of batch)store.put(data,key)
+    })
+    batch=[]
+    status.textContent='已检查 '+entries.size+' 道题，正在写入本机…'
+  }
+  try{
+    for await(const row of packRows(file.stream(),file.name)){
+      line++
+      if(entries.has(row.id))continue
+      const {detail,solution,...meta}=row
+      const localKey=[who,nonce,meta.id]
+      entries.set(meta.id,{...meta,localKey,hasBody:!!detail,hasSolution:!!solution})
+      check(entries.size<=100000,'单个题包最多 10 万题')
+      if(detail||solution)batch.push([localKey,{detail,solution}])
+      if(line%150===0)await flush()
+    }
+    check(entries.size,'题包为空')
+    await flush()
+    guard()
+    status.textContent='正在更新本机索引…'
+    // Switch the active index only after parsing and verifying the entire gzip stream.
+    let updated
+    await transactPacks(db,['manifest','text'],tx=>{
+      const index=tx.objectStore('manifest'),textStore=tx.objectStore('text'),read=index.get(who)
+      read.onsuccess=()=>{
+        const merged=new Map((read.result||[]).map(r=>[r.id,r]))
+        for(const [id,meta] of entries){
+          const previous=merged.get(id)
+          if(previous?.localKey)textStore.delete(previous.localKey)
+          merged.set(id,meta)
+        }
+        updated=[...merged.values()]
+        index.put(updated,who)
+      }
+    })
+    if((me?.id||'guest')===who){
+      localHeaders=updated
+      assemble()
+      if(modal.open&&status.isConnected){matchClear();go('bank');toast('本机已导入 '+entries.size+' 道题')}
+    }
+  }catch(error){
+    const range=IDBKeyRange.bound([who,nonce],[who,nonce,[]])
+    await transactPacks(db,['text'],tx=>tx.objectStore('text').delete(range)).catch(()=>{})
+    status.textContent='已停止，原有题包不变。成功解析 '+line+' 行。'
+    throw error
+  }
+}
+function importPack(){
+  dialog('导入本地题包',`<p>题面只保存在当前浏览器的${me?'成员':'访客'}空间。相同题号更新本机内容，保留代码和进度。</p>
+    <label>导入方式<select name="source"><option value="file">选择本机文件</option><option value="lg">下载洛谷导出包并导入</option></select></label>
+    <label id="packFile">题包文件<input type="file" name="json" accept=".json,.ndjson,.jsonl,.gz,application/gzip" required></label>
+    <small>支持洛谷 .ndjson.gz、Orbit JSON、JSONL 及压缩包。仅导入有权使用的内容。大文件可分批写入，请保持页面打开。</small>
+    <div class="actions">${ext(luoguExport,'下载洛谷文件')}${ext('https://docs.lgapi.cn/open/judge/','数据使用说明')}</div>
+    <div id="packStatus" class="sub" role="status">本机已收录 ${localHeaders.length} 道题</div>`,async data=>{
+    const status=$('#packStatus'),remote=data.get('source')==='lg'
+    status.textContent=remote?'正在从洛谷下载…':'正在验证题包…'
+    const file=remote?await fetchLuogu():data.get('json')
+    await installPack(file,status)
+  },'开始导入')
+  const select=$('#modal [name=source]')
+  select.onchange=()=>{
+    const remote=select.value==='lg'
+    $('#packFile').hidden=remote
+    $('#packFile input').required=!remote
+  }
+}
+function paperBlock(p){
+  return `<div class="panel space"><h3>CCF 原卷 · 第 ${p.page} 页</h3>
+    <div class="actions" id="paperActions">${btn('paper','读取原卷','dl','primary')}${ext(p.source,'CCF 资料页')}</div>
+    <small>中国计算机学会（CCF）· 原卷未修改 · <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener noreferrer">CC BY-NC 4.0</a></small></div>`
+}
+async function loadPaper(){
+  const paper=itemOf(active)?.paper,box=$('#paperActions')
+  check(me&&paper&&box)
+  const button=box.querySelector('button')
+  button.disabled=true;button.textContent='正在读取…'
+  try{
+    const buf=await databaseFile(token,paper.file)
+    check(await hash(buf)===paper.sha256,'试卷校验失败，请同步题库后重试')
+    if(!box.isConnected)return
+    const link=URL.createObjectURL(new Blob([buf],{type:'application/pdf'}))
+    box.innerHTML=ext(link+'#page='+paper.page,'打开原卷')+`<a class="btn" href="${h(link)}" download="${h(paper.file.split('/').pop())}">保存 PDF</a>`+ext(paper.source,'CCF 资料页')
+    const release=new MutationObserver(()=>{
+      if(!box.isConnected){
+        URL.revokeObjectURL(link)
+        release.disconnect()
+      }
+    })
+    release.observe(root,{childList:true,subtree:true})
+  }finally{button.disabled=false;button.textContent='读取原卷'}
+}
+async function problemContent(x,part){
+  const el=$('#body'),isSol=part==='1',key=isSol?'solution':'detail'
+  let value=x[key],tip=''
+  if(x.localKey&&(isSol?x.hasSolution:x.hasBody)){
+    el.textContent='正在读取本机题包…'
+    try{value=(await getPackValue('text',x.localKey))?.[key]||value}
+    catch{tip='本机题包暂时无法读取。'}
+  }
+  if(!el.isConnected)return
+  if(!value&&me&&x.packet?.[key]){
+    el.textContent='正在读取小组题包…'
+    try{
+      const raw=await databaseFile(token,x.packet.file)
+      check(await hash(raw)===x.packet.sha256,'小组题包未通过校验')
+      const stream=new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))
+      const group=await new Response(stream).json()
+      check(Object.hasOwn(group,x.id))
+      value=group[x.id][key]
+      x[key]=value
+    }catch{tip='小组题包暂时不可用，请同步题库。'}
+  }
+  if(!el.isConnected)return
+  if(!value&&me&&x[key+'File']){
+    el.textContent='正在读取私库…'
+    try{value=await content(token,'Database',x[key+'File'],isSol);x[key]=value}
+    catch{tip='私库内容暂时不可用。'}
+  }
+  if(!el.isConnected)return
+  const link=isSol?x.solutionUrl||x.url:x.url
+  const paper=!isSol&&x.paper?paperBlock(x.paper):''
+  if(!value){
+    const links=(link?ext(link,isSol&&x.solutionUrl?'在原站看题解':'打开原题'):'')+
+      (!isSol&&!x.paper?btn('pack','导入本机题面','plus','tint'):'')
+    el.innerHTML=paper+(paper?'':blank('out',isSol?'题解尚未归档':'当前仅收录题目索引',tip+(link?'可在原站查看，编辑器会保留草稿。':'暂无原站地址。'),'<div class="actions center-links">'+links+'</div>'))
+    return
+  }
+  if(isSol){el.innerHTML='<p>'+h(value)+'</p>';return}
+  const fields=[['background','题目背景'],['body','题目描述'],['input','输入格式'],['output','输出格式'],['limit','数据范围']]
+  const samples=Array.isArray(value.samples)?value.samples:value.sample!=null?[[value.sample,value.answer]]:[]
+  const renderField=([k,t])=>value[k]?`<h3>${t}</h3><p>${h(value[k])}</p>`:''
+  el.innerHTML=paper+(x.hasBody?'<small>本机题包 · 原文格式</small>':'')+fields.map(renderField).join('')+
+    samples.filter(Array.isArray).map(([a,b],i)=>`<h3>样例输入 ${i+1}</h3><pre>${h(a)}</pre><h3>样例输出 ${i+1}</h3><pre>${h(b)}</pre>`).join('')+
+    renderField(['hint','说明与提示'])+(link?'<div class="actions space">'+ext(link,'打开原题')+'</div>':'')
+}
+
 // Orbit workspace pages. Account-specific local state uses the existing storeKey namespace.
 Object.assign(paths,{
  home:'M2 10.5 12 2l10 8.5M4.5 9v11a1 1 0 0 0 1 1H9v-6a3 3 0 0 1 6 0v6h3.5a1 1 0 0 0 1-1V9',
@@ -1278,18 +1650,18 @@ let currentList='',currentTopic='',tabForum='全部',taskReturn='bank',profileTa
 const satDay=()=>Math.floor((Date.now()+28800000)/86400000)
 const prefs=()=>({font:14,indent:4,nickname:'',showTags:true,theme:'light',...local('prefs',{})})
 const nameMe=()=>prefs().nickname||me?.login||'本地访客'
-const itemOf=id=>bank.find(x=>x.id===id)
+const itemOf=id=>id?taskSearch.get(id):undefined
 const ownRecord=r=>!!me&&((r.oj==='orbit'&&r.by===me.id)||!!me.links?.[r.oj]&&me.links[r.oj].toLowerCase()===r.handle?.toLowerCase())
 // Build the lookup once per refreshed record snapshot, including for large imported banks.
 let lastSnapshot,solvedTasks
 function acFor(id){
   if(lastSnapshot!==records){
     lastSnapshot=records
-    solvedTasks=new Set(Object.values(records.records).filter(r=>r.result==='AC'&&ownRecord(r)).map(r=>r.task))
+    solvedTasks=new Set(Object.values(records.records).filter(r=>r.result==='AC'&&ownRecord(r)).map(r=>itemOf(r.task)?.id||r.task))
   }
   return solvedTasks.has(id)
 }
-const finished=id=>!!local('done.'+id)||acFor(id)
+const finished=id=>progressKeys.has('done.'+id)||acFor(id)
 const prettyDay=d=>new Date(d).toLocaleDateString('zh-CN',{month:'long',day:'numeric',weekday:'short',timeZone:'Asia/Shanghai'})
 const accessUrl=(oj,id)=>({cf:'https://codeforces.com/profile/',at:'https://atcoder.jp/users/',lg:'https://www.luogu.com.cn/user/'})[oj]+encodeURIComponent(id)
 const scheme=[
@@ -1302,7 +1674,8 @@ const scheme=[
  ['字符串','text','#99711e','字符串 回文'],
  ['综合练习','grid','#476aca','']
 ]
-function inSection(x,index){return !scheme[index]?.[3]||x.tags.some(t=>scheme[index][3].split(' ').includes(t))}
+const tagGroups=scheme.map(row=>new Set(row[3].split(' ')))
+function inSection(x,index){return !scheme[index]?.[3]||x.tags.some(t=>tagGroups[index].has(t))}
 function setPrefs(){
   const cfg=prefs()
   document.documentElement.dataset.theme=cfg.theme==='system'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):cfg.theme
@@ -1355,11 +1728,11 @@ document.addEventListener('keydown',e=>{
 matchMedia('(max-width:820px)').addEventListener('change',()=>drawer(false))
 function findProblem(){
   drawer(false)
-  dialog('查找题目','<label class="search"><input autocomplete="off" autofocus id="searchEvery" placeholder="输入题号、关键词或标签"></label><div id="matches" class="choice-list"></div>')
+  dialog('查找题目','<label class="search"><input autocomplete="off" autofocus id="searchEvery" placeholder="CF4A、P10086、ABC350F 或原题链接"></label><div id="matches" class="choice-list"></div>')
   const input=$('#searchEvery')
   input.oninput=()=>{
     const q=input.value.trim().toLowerCase()
-    const matches=bank.filter(x=>[x.title,x.id,...x.tags].join(' ').toLowerCase().includes(q))
+    const matches=taskSearch.find(q)
     $('#matches').innerHTML=matches.slice(0,18).map(x=>`<button type="button" data-a="jump:${h(x.id)}" class="choice bar"><b>${h(x.title)}</b>${pill(x.id)}</button>`).join('')||'<small>没有找到题目</small>'
   }
   input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('#matches button')?.click()}}
@@ -1371,7 +1744,7 @@ function ring(done,total){
 }
 function profileNumbers(){
   const done=bank.filter(x=>finished(x.id)).length
-  return `<div class="bar counts">${ring(done,bank.length)}<div class="grow">${[['完成题目',done+' / '+bank.length],['我的收藏',bank.filter(x=>local('fav.'+x.id)).length],['代码草稿',bank.filter(x=>!!local('draft.'+x.id)).length]].map(([t,v])=>`<div class="bar"><span class="sub">${t}</span><b>${v}</b></div>`).join('')}</div></div>`
+  return `<div class="bar counts">${ring(done,bank.length)}<div class="grow">${[['完成题目',done+' / '+bank.length],['我的收藏',bank.filter(x=>progressKeys.has('fav.'+x.id)).length],['代码草稿',bank.filter(x=>progressKeys.has('draft.'+x.id)).length]].map(([t,v])=>`<div class="bar"><span class="sub">${t}</span><b>${v}</b></div>`).join('')}</div></div>`
 }
 function platformIcon(oj){
   return oj==='cf'?'<span class="ojlogo cf"><i></i><i></i><i></i></span>':oj==='at'?'<span class="ojlogo at">AC</span>':'<span class="ojlogo lg">洛</span>'
@@ -1473,16 +1846,26 @@ function listsPage(){
     <section class="panel">${heading('我的题单',pill('本机保存'))}${groups.filter(l=>!l.fixed).map(listLine).join('')||blank('list','还没有个人题单','可从题库选择多道题，保存为练习计划。',btn('newList','新建题单','plus'))}</section></div>`
 }
 function picker(selected=[]){
-  const first=new Set(selected)
-  const choices=[...selected.map(itemOf).filter(Boolean),...bank.filter(x=>!first.has(x.id))]
-  return `<input type="search" id="pickFilter" placeholder="查找题号、题目或标签"><div id="picker" class="choice-list">${choices.map(x=>`<label class="pick flex" data-key="${h([x.id,x.title,...x.tags].join(' ').toLowerCase())}"><input type="checkbox" name="tasks" value="${h(x.id)}" ${first.has(x.id)?'checked':''}><b>${h(x.id)}</b>${h(x.title)}</label>`).join('')}</div><small id="picked"></small>`
+  return `<input type="search" id="pickFilter" placeholder="查找题号、题目或标签"><div id="picker" class="choice-list"></div><small id="picked"></small><div hidden id="pickIds">${selected.map(id=>`<input type="hidden" name="tasks" value="${h(id)}">`).join('')}</div>`
 }
 function pickerEvents(){
-  const query=$('#pickFilter'),m=$('#picker')
-  const count=()=>$('#picked').textContent='已选 '+m.querySelectorAll(':checked').length+' 道题'
-  m.onchange=count;count()
-  query.oninput=()=>m.querySelectorAll('.pick').forEach(x=>x.hidden=!x.dataset.key.includes(query.value.trim().toLowerCase()))
+  const query=$('#pickFilter'),m=$('#picker'),ids=$('#pickIds')
+  const selected=new Set([...ids.children].map(input=>input.value))
+  function count(){
+    $('#picked').textContent='已选 '+selected.size+' 道题 · 最多展示 80 条匹配结果'
+    ids.innerHTML=[...selected].map(id=>`<input type="hidden" name="tasks" value="${h(id)}">`).join('')
+  }
+  m.onchange=e=>{
+    if(e.target.checked)selected.add(e.target.value)
+    else selected.delete(e.target.value)
+    count()
+  }
+  query.oninput=()=>{
+    const choices=query.value.trim()?taskSearch.find(query.value).slice(0,80):[...[...selected].map(itemOf).filter(Boolean),...bank.slice(0,80).filter(x=>!selected.has(x.id))].slice(0,80)
+    m.innerHTML=choices.map(x=>`<label class="pick flex"><input type="checkbox" value="${h(x.id)}" ${selected.has(x.id)?'checked':''}><b>${h(x.id)}</b>${h(x.title)}</label>`).join('')||'<small>没有匹配题目</small>'
+  }
   query.onkeydown=e=>{if(e.key==='Enter')e.preventDefault()}
+  count();query.oninput()
 }
 function saveLists(next){check(save('lists',next),'未保存，请检查本机空间');listsPage()}
 function listEditor(edit=false,from=''){
@@ -1560,7 +1943,7 @@ function raceEditor(shared=false,tasks=[]){
       check(row.tasks.length&&row.tasks.length<=30,'请选择 1 到 30 道题目')
       if(shared){
         check(row.start>=Date.now(),'请将开始时间设在将来')
-        check(row.tasks.every(t=>!local('pack',[]).some(x=>x.id===t)),'本地题包里的题目不能发布到组内')
+        check(row.tasks.every(t=>itemOf(t)&&!itemOf(t).personalOnly),'本地题包里的题目不能发布到组内')
         await sendRequest('Submissions',request('event',row))
       }else{
         contestId=uuid()
@@ -1615,11 +1998,17 @@ function topicLine(t){
 function writeTopic(forTask=''){
   if(!me)return login()
   dialog('发布讨论',`<label>板块<select name="section">${options(sections.map(x=>[x,x]),forTask?'题目讨论':'算法交流')}</select></label>
-    <label>关联题目<select name="problem">${options([['','不关联'],...bank.map(x=>[x.id,x.id+' '+x.title])],forTask)}</select></label>
+    <label>关联题目<input type="search" id="topicQuery" placeholder="搜索题号或标题" value="${h(forTask)}"><select name="problem" id="topicProblem"></select></label>
     <label>标题<input name="title" required maxlength="60"></label><label>内容<textarea name="text" maxlength="5000" required placeholder="请清楚描述思路或疑问"></textarea></label>
     <small>仅小组成员可见，内容会写入私有提交库。请勿发布尚未结束比赛的解法或个人凭据。</small>`,
     async d=>{const p={section:d.get('section'),problem:d.get('problem'),title:field(d.get('title'),60),body:validateSource(d.get('text'))}
       await sendRequest('Submissions',request('topic',p));currentTopic='';tabForum='全部';go('forum')},'发布话题')
+  const query=$('#topicQuery'),choice=$('#topicProblem')
+  query.oninput=()=>{
+    const results=taskSearch.find(query.value).filter(x=>!x.personalOnly).slice(0,50)
+    choice.innerHTML=options([['','不关联'],...results.map(x=>[x.id,x.id+' '+x.title])],query.value.trim()?results[0]?.id:'')
+  }
+  query.oninput()
 }
 function forumPage(){
   const t=records.topics?.[currentTopic]
@@ -1650,7 +2039,7 @@ function profilePage(){
   const el=$('#tabContent')
   if(profileTab==='data'){dataPanel(el);return}
   if(profileTab==='overview'){
-    const drafts=bank.filter(x=>!!local('draft.'+x.id))
+    const drafts=bank.filter(x=>progressKeys.has('draft.'+x.id))
     el.innerHTML=`<div class="dash"><div class="stack"><section class="panel"><div class="flex">
       <span class="avatar big-avatar">${h(nameMe()[0])}</span><div class="grow"><h2 class="wrapany">${h(nameMe())}</h2><small>${me?'@'+h(me.login)+' · '+roleName[me.role]:'仅保存在当前浏览器'}</small></div>
       ${icon('profile:prefs','个人设置','sliders')}</div><div class="actions space">${btn('nav:saved','我的收藏','star')}${btn('nav:mail','站内信','mail')}${btn('homebind','管理 OJ 绑定','link')}</div></section>
@@ -1760,7 +2149,8 @@ try{history.scrollRestoration='manual'}catch{}
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(prefs().theme==='system')setPrefs()})
 
 setPrefs()
-try{assemble()}catch{bank=[...seeds]}
+assemble()
+restorePacks()
 render()
 rememberRoute(true)
 if(location.protocol==='https:'&&location.hostname==='orbit-oj.github.io'&&'serviceWorker' in navigator){
