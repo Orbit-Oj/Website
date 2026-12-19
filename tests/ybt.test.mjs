@@ -112,3 +112,15 @@ test('reject non-native identifiers, ambiguous times, links, source, and claimed
   assert.equal(resultLink('at','abc350',12),'https://atcoder.jp/contests/abc350/submissions/12')
   assert.equal(resultLink('lg','',12),'https://www.luogu.com.cn/record/12')
 })
+
+
+test('own imports cannot overwrite existing records or choose another handle',async()=>{
+  let state=await approved()
+  const a=await run('2','ownImport',{oj:'ybt',rows:[fixture]},state)
+  assert.equal(a.state.records['ybt-'+fixture.rid].origin,'self-file')
+  assert.equal(a.state.records['ybt-'+fixture.rid].handle,'Uid123456')
+  const b=await run('2','ownImport',{oj:'ybt',rows:[{...fixture,result:'WA',score:0}]},a.state)
+  assert.deepEqual(b.state.records,a.state.records)
+  await assert.rejects(run('3','ownImport',{oj:'ybt',rows:[fixture]},state))
+  await assert.rejects(run('2','ownImport',{oj:'ybt',handle:'Uid999',rows:[fixture]},state))
+})

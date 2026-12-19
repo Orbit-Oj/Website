@@ -1,0 +1,56 @@
+{
+  "manifest_version": 3,
+  "name": "Orbit OJ 本机提交助手",
+  "version": "0.5.0",
+  "description": "用本人已登录的原站浏览器会话提交单道练习题。不会读取或上传密码与 Cookie。",
+  "permissions": [
+    "storage",
+    "tabs"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "Orbit OJ 本机提交助手",
+    "default_popup": "popup.html"
+  },
+  "host_permissions": [
+    "https://codeforces.com/*",
+    "https://atcoder.jp/*",
+    "https://ybt.ssoier.cn/*",
+    "https://www.luogu.com.cn/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://orbit-oj.github.io/*"
+      ],
+      "js": [
+        "bridge.js"
+      ],
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://codeforces.com/*",
+        "https://atcoder.jp/*",
+        "https://ybt.ssoier.cn/*",
+        "https://www.luogu.com.cn/*"
+      ],
+      "js": [
+        "runner.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://www.luogu.com.cn/*"
+      ],
+      "js": [
+        "luogu.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}

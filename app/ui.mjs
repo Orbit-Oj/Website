@@ -1,5 +1,5 @@
 // Static, dependency-free workbench. Plain content is escaped before HTML rendering.
-const VERSION='0.3.0', $=s=>document.querySelector(s), root=$('#root'),modal=$('#modal')
+const VERSION='0.5.0', $=s=>document.querySelector(s), root=$('#root'),modal=$('#modal')
 const h=s=>String(s??'').replace(/[<>"'&]/g,c=>({'<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','&':'&amp;'}[c]))
 const paths={
  book:'M4 5a2 2 0 012-2h14v18H6a2 2 0 010-4h14M4 5v14M9 3v7l2-1.6L13 10V3',
@@ -272,9 +272,9 @@ function taskPage(){
   <div class="ide-launch"><button type="button" class="btn primary" data-a="openIde" aria-controls="taskIdePanel" aria-expanded="${idePanelOpen}">${idePanelOpen?'跳到 IDE':'打开 IDE'}</button></div>
   <section id="taskIdePanel" aria-label="C++17 本地 IDE" class="panel stack editor-panel"${idePanelOpen?'':' hidden'}><div class="bar wrap"><h3>${ico('code')}　C++17</h3><span class="sub" id="autosave">本机草稿</span><div class="actions">${icon('toStory','返回题面','up','mobile')}${icon('downloadCode','下载 .cpp 文件','dl')}${btn('closeIde','收起 IDE','','quiet')}</div></div>
   <div class="editor"><div class="gutter mono" aria-hidden="true"></div><textarea class="code" data-task="${h(active)}" wrap="off" aria-label="C++17 代码" spellcheck="false" autocorrect="off" autocapitalize="off" id="code">${h(draft)}</textarea></div>
-  <div class="actions">${btn('copy','复制代码')}${x.url?ext(x.url,'原站提交'):''}${btn('archive','归档代码','dl','primary')}</div>
+  <div class="actions">${btn('copy','复制代码')}${problemSubmitLink(x)}${['cf','at','ybt'].includes(x.oj)?btn('remote','提交评测','next','primary'):''}${btn('archive','归档代码','dl','primary')}</div>
   ${ideMarkup(x.id,x.detail)}
-  <div class="note">归档后代码对登录且获邀的小组成员可见，普通成员无法修改。归档不会触发评测。${x.oj==='orbit'?'本题用于离线练习。':'请在原站完成提交。'}</div></section></div>`
+  <div class="note">归档后代码对登录且获邀的小组成员可见，普通成员无法修改。归档不会触发评测。${x.oj==='orbit'?'本题用于离线练习。':x.oj==='lg'?'点击去洛谷提交，原站评测。':'提交评测使用本机浏览器助手；原站评测，提交前核对本人账号。'}</div></section></div>`
   const area=$('#code')
   area.style.fontSize=prefs().font+'px';area.style.tabSize=prefs().indent
   const gutter=$('.gutter')
@@ -313,7 +313,7 @@ function logPage(){
     const filtered=entries.filter(x=>(!mine||ownRecord(x))&&(!oj||oj===x.oj)&&(!result||result===x.result)&&
       (byNumber&&itemOf(x.task)?.id===byNumber||[x.task,x.language,x.handle,x.result,platName[x.oj]].join(' ').toLowerCase().includes(part)))
     $('#recordList').innerHTML=filtered.slice(0,40*localPage).map(x=>`<div class="item bar wrap"><div class="grow"><div class="actions">${pill(x.result,x.result==='AC'?'green':x.result==='已归档'?'blue':'amber')}${itemOf(x.task)?`<button class="link" data-a="task:${h(itemOf(x.task).id)}">${h(x.task)}</button>`:`<b>${h(x.task)}</b>`}<small>${h(x.handle)}　·　${h(x.language)}</small></div>
-    <div class="sub tiny">${time(x.time)}　·　${platName[x.oj]}　·　${x.correctedBy?'管理修订':x.origin==='file'?'文件导入':x.origin==='query'?'数据源查询':'组内归档'} ${x.score!=null?('· '+h(x.score)+' 分'):''}</div>${x.note?'<p>'+h(x.note)+'</p>':''}</div>
+    <div class="sub tiny">${time(x.time)}　·　${platName[x.oj]}　·　${x.correctedBy?'管理修订':x.origin==='self-file'?'本人导入 · 未核验':x.origin==='file'?'文件导入':x.origin==='query'?'数据源查询':'组内归档'} ${x.score!=null?('· '+h(x.score)+' 分'):''}</div>${x.note?'<p>'+h(x.note)+'</p>':''}</div>
     <div class="actions">${x.source?btn('code:'+x.key,'源码','code'):pill(({hidden:'源码未公开',origin:'仅原站查看',unknown:'源码暂不可查'})[x.visibility])}${x.url?ext(x.url,'原站'):x.oj==='ybt'&&/^YBT[1-9]\d*$/.test(x.task)?ext('https://ybt.ssoier.cn/problem_show.php?pid='+x.task.slice(3),'原题'):''}${elevated(me)?icon('edit:'+x.key,'修订','edit'):''}</div></div>`).join('')||blank('logs',me?'暂无匹配记录':'登录后查看',me?'可以从题库归档代码，或同步已验证的 OJ 账号。':'这里会显示小组提交记录。',me?btn('nav:bank','回到题库'):btn('login','成员登录','lock','primary'))
     $('#more').innerHTML=filtered.length>localPage*40?btn('loadMore','更多记录'):''
   }
@@ -473,6 +473,8 @@ async function act(action,button){
     try{await navigator.clipboard.writeText($('#code').value);toast('代码已复制')}
     catch{$('#code').select();toast('代码已选中，请手动复制')}
   }
+  if(a==='remote')return submitRemote()
+  if(a==='myHistory')return ownHistory(k)
   if(a==='archive'){
     if(!me)return login()
     const code=validateSource($('#code').value)
@@ -559,3 +561,4 @@ document.addEventListener('click',async e=>{
 })
 modal.addEventListener('close',()=>{if(!modal.open)modal.innerHTML=''})
 window.addEventListener('pagehide',()=>{if(me)logout()})
+

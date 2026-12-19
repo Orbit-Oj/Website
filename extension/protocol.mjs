@@ -1,0 +1,24 @@
+export const SITE='https://orbit-oj.github.io'
+export function taskJob(raw){
+  if(!raw||typeof raw!=='object'||!['cf','at','ybt'].includes(raw.oj))throw Error('不支持该平台')
+  const {oj,id,handle,code,url}=raw
+  if(typeof code!=='string'||!code.trim()||code.length>30000||/github_pat_|gh[pousr]_[A-Za-z0-9]{20,}|-----BEGIN .*PRIVATE KEY-----/.test(code))throw Error('代码为空、过长或疑似包含密钥')
+  if(typeof handle!=='string'||!(oj==='ybt'?/^Uid[1-9]\d{0,14}$/:oj==='at'?/^[A-Za-z0-9_]{1,32}$/:/^[\w.-]{1,32}$/).test(handle))throw Error('请先绑定本人账号')
+  let origin,path,contest,problem
+  if(oj==='cf'){
+    const m=/^CF([1-9]\d{0,9})([A-Z][A-Z0-9]*)$/.exec(id)
+    if(!m)throw Error('CF 题号有误')
+    origin='https://codeforces.com';contest=m[1];problem=m[2];path='/contest/'+contest+'/submit?submittedProblemIndex='+problem
+  }else if(oj==='at'){
+    const m=/^https:\/\/atcoder\.jp\/contests\/([\w.-]+)\/tasks\/([\w.-]+)$/.exec(url)
+    if(!m||m[2]!==id||m[1]==='.'||m[1]==='..')throw Error('AtCoder 题号有误')
+    origin='https://atcoder.jp';contest=m[1];problem=m[2];path='/contests/'+contest+'/submit?taskScreenName='+encodeURIComponent(problem)
+  }else{
+    const m=/^YBT([1-9]\d{0,9})$/.exec(id)
+    if(!m)throw Error('一本通题号有误')
+    origin='https://ybt.ssoier.cn';problem=m[1];path='/problem_show.php?pid='+problem
+  }
+  return {oj,id,handle,code,origin,contest,problem,destination:origin+path}
+}
+export function fromOrbit(url){try{const u=new URL(url);return u.origin===SITE&&['/Website/','/Website/index.html','/','/index.html'].includes(u.pathname)}catch{return false}}
+export function allowedPage(job,url){try{const u=new URL(url);return u.origin===job.origin&& (job.oj==='at'?u.pathname==='/contests/'+job.contest+'/submit':job.oj==='cf'?u.pathname==='/contest/'+job.contest+'/submit':u.pathname==='/problem_show.php'&&u.searchParams.get('pid')===job.problem||u.pathname==='/submit.php'&&u.searchParams.get('pid')===job.problem)}catch{return false}}

@@ -159,3 +159,16 @@ label,form,.actions,.actions>*,.bar>div:not(.ring),.flex>div,.stack>*,#view,.wra
 [data-theme=dark] .ojlogo.ybt{background:#402854;color:#efd9ff}
 @media(max-width:820px){.binds{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:480px){.binds{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+
+.story .prose .formula,.story .prose .display-formula{white-space:normal;max-width:100%;overflow:auto;vertical-align:middle}
+.story .prose .formula{display:inline-block;line-height:1.45;padding:1px 0}
+.story .prose .display-formula{display:block;padding:8px 0}
+.story .prose math{font-family:"Cambria Math","STIX Two Math","Latin Modern Math",math;font-size:1.11em}
+.story .statement-img{display:block;max-width:100%;height:auto;margin:12px auto;padding:4px;background:#fff;border-radius:6px}
+.story #body a{overflow-wrap:anywhere}
+.story #body .statement-meta div:empty{display:none}
+.story .prose table{display:block;max-width:100%;overflow-x:auto;border-collapse:collapse;white-space:nowrap;margin:14px 0}
+.story .prose td,.story .prose th{padding:6px 12px;border:1px solid var(--line)}
+html[data-theme=dark] .statement-meta a,html[data-theme=dark] .story .prose a{color:#9fb8ff}
+

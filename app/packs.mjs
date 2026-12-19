@@ -162,6 +162,8 @@ function importPack(){
   }
 }
 function paperBlock(p){
+  if(p.provider)return `<div class="panel space"><h3>${h(p.provider)} 原卷 · 第 ${p.page} 页</h3>
+    <div class="actions" id="paperActions">${btn('paper','读取原卷','dl','primary')}${ext(p.source,'原站题目')}</div></div>`
   return `<div class="panel space"><h3>CCF 原卷 · 第 ${p.page} 页</h3>
     <div class="actions" id="paperActions">${btn('paper','读取原卷','dl','primary')}${ext(p.source,'CCF 资料页')}</div>
     <small>中国计算机学会（CCF）· 原卷未修改 · <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener noreferrer">CC BY-NC 4.0</a></small></div>`
@@ -176,7 +178,7 @@ async function loadPaper(){
     check(await hash(buf)===paper.sha256,'试卷校验失败，请同步题库后重试')
     if(!box.isConnected)return
     const link=URL.createObjectURL(new Blob([buf],{type:'application/pdf'}))
-    box.innerHTML=ext(link+'#page='+paper.page,'打开原卷')+`<a class="btn" href="${h(link)}" download="${h(paper.file.split('/').pop())}">保存 PDF</a>`+ext(paper.source,'CCF 资料页')
+    box.innerHTML=ext(link+'#page='+paper.page,'打开原卷')+`<a class="btn" href="${h(link)}" download="${h(paper.file.split('/').pop())}">保存 PDF</a>`+ext(paper.source,paper.provider?'原站题目':'CCF 资料页')
     const release=new MutationObserver(()=>{
       if(!box.isConnected){
         URL.revokeObjectURL(link)
@@ -224,10 +226,5 @@ async function problemContent(x,part){
     return
   }
   if(isSol){el.innerHTML='<p>'+h(value)+'</p>';return}
-  const fields=[['background','题目背景'],['body','题目描述'],['input','输入格式'],['output','输出格式'],['limit','数据范围']]
-  const samples=Array.isArray(value.samples)?value.samples:value.sample!=null?[[value.sample,value.answer]]:[]
-  const renderField=([k,t])=>value[k]?`<h3>${t}</h3><p>${h(value[k])}</p>`:''
-  el.innerHTML=paper+(x.hasBody?'<small>本机题包 · 原文格式</small>':'')+fields.map(renderField).join('')+
-    samples.filter(Array.isArray).map(([a,b],i)=>`<h3>样例输入 ${i+1}</h3><pre>${h(a)}</pre><h3>样例输出 ${i+1}</h3><pre>${h(b)}</pre>`).join('')+
-    renderField(['hint','说明与提示'])+(link?'<div class="actions space">'+ext(link,'打开原题')+'</div>':'')
+  el.innerHTML=paper+renderStatement(x,value)+(link?'<div class="actions space">'+ext(link,'打开原题')+'</div>':'')
 }

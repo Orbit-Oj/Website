@@ -1,6 +1,6 @@
 # Orbit OJ
 
-小组算法训练工作台 · 0.3.0
+小组算法训练工作台 · 0.5.0
 
 **[下载单文件网页](https://raw.githubusercontent.com/Orbit-Oj/Website/main/index.html)**　·　[版本中心](https://github.com/Orbit-Oj/Releases/releases)　·　[自动测试](https://github.com/Orbit-Oj/Website/actions)
 
@@ -73,3 +73,8 @@ node tests/verify-local.mjs ../Database
 ```
 
 只分发允许转载的内容。公开源仓库不包含成员信息或受限题目。
+
+
+## 本机提交助手（桌面 Chromium）
+
+从 Website 仓库下载 extension 目录，在 chrome://extensions/ 开启开发者模式并加载已解压扩展。先在原站登录本人账号并完成 Orbit 绑定审核。网页中点击“提交评测”后助手使用当前原站会话、核对题号和账号，确认一次后发送。原站登录、验证码、权限和限流仍由原站处理。助手不保存密码或 Cookie，不发送到 GitHub Actions。提交结果以原站为准，归档代码仍是独立动作。安卓 Chrome 暂不支持此扩展。一本通登录后的表单尚需实测。
