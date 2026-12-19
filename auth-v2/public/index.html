@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>成员登录 · Orbit OJ</title>
+  <link rel="stylesheet" href="/login.css">
+  <script type="module" src="/login.mjs"></script>
+</head>
+<body>
+  <main class="card" aria-labelledby="title">
+    <div class="brand">
+      <svg aria-hidden="true" viewBox="0 0 40 40"><circle cx="20" cy="21" r="13" fill="currentColor"/><ellipse cx="20" cy="21" rx="19" ry="7" transform="rotate(-38 20 21)" fill="none" stroke="#fff" stroke-width="2.4"/><circle cx="32.5" cy="9" r="4" fill="#f3a630" stroke="#fff" stroke-width="1.5"/></svg>
+      <span>Orbit <strong>OJ</strong></span>
+    </div>
+    <p class="badge">新版登录 · 试用</p>
+    <h1 id="title">用 GitHub 登录</h1>
+    <p id="subtitle" class="subtitle">只用 GitHub 确认身份。无需加入 GitHub 组织，也不用手动创建 Token。</p>
+    <p id="notice" class="notice" role="status" aria-live="polite" hidden></p>
+    <div class="actions">
+      <a id="signin" class="primary" href="/auth/start">继续使用 GitHub</a>
+      <button id="retry" class="plain" type="button" hidden>重试连接</button>
+      <button id="signout" class="plain" type="button" hidden>退出测试登录</button>
+    </div>
+    <noscript><p class="notice">请启用 JavaScript 查看登录状态。</p></noscript>
+    <footer><span>试用页不连接正式题库或信箱。</span> <a href="https://orbit-oj.github.io/Website/">返回正式站</a></footer>
+  </main>
+</body>
+</html>
