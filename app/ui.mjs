@@ -303,7 +303,7 @@ async function restoreAutomaticLogin(){
     if(e.status===401){
       await forgetDeviceCredential()
       if(active())toast('已保存的 GitHub Token 已失效，请重新登录')
-    }else if(active())toast('暂时无法自动登录，可稍后重试或手动登录')
+    }else if(active())toast(e?.loginAccess?friendly(e):'暂时无法自动登录，可稍后重试或手动登录')
   }finally{
     if(autoLoginPending===serial){
       autoLoginPending=null
