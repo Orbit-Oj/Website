@@ -89,7 +89,7 @@ function catalog(){
   const heading=fav?'我的收藏':scheme[filter.zone]?.[0]||'题库'
   $('#view').innerHTML=`<div class="page-head bar wrap"><div class="flex"><h1>${h(heading)}</h1><span class="sub" id="total"></span></div><div class="actions">${icon('hide',filter.hide?'显示标签':'隐藏标签','eye',filter.hide?'selected':'')}${btn('pack','导入题包','plus')}</div></div>
   <div class="bar wrap progress-filters"><div class="actions">${[['all','全部'],['todo','未完成'],['draft','有草稿'],['done','已完成']].map(([k,t])=>btn('progressFilter:'+k,t,'',taskFilter===k?'tint':'quiet')).join('')}</div>${btn('clear','重置筛选','sync','quiet')}</div>
-  <section class="filters"><label class="search">${ico('search')}<input id="q" aria-label="搜索题目" placeholder="题号、标题、标签或原题链接" value="${h(filter.q)}"></label>${opts('oj','全部平台',Object.entries(platName))}${opts('tag','算法标签',[...new Set(bank.flatMap(x=>x.tags))].map(t=>[t,t]))}${bankDifficultyFilter()}</section><section id="rows"></section>${!me?'<div class="sub space">本地练习提供 '+seeds.length+' 道自编题。登录后可载入小组题库、评测记录和信箱。</div>':''}`
+  <section class="filters"><label class="search">${ico('search')}<input id="q" aria-label="搜索题目" placeholder="题号、标题、标签或原题链接" value="${h(filter.q)}"></label>${opts('oj','全部平台',Object.entries(platName))}${opts('tag','算法标签',[...new Set(bank.flatMap(x=>x.tags))].map(t=>[t,t]))}${bankDifficultyFilter()}</section><section id="rows"></section>${!me?'<div class="sub space">'+(publicCatalogStatus==='ready'?'访客可检索全部公开题号、难度、标签及原题链接；自编题、授权原卷与本机导入题面可直接阅读。':publicCatalogStatus==='loading'?'正在加载公开题目索引，请稍候…':'当前为离线自编题或公开索引暂不可用。')+' 登录后可载入小组归档、记录和信箱。'+(publicCatalogStatus==='failed'?btn('reloadPublic','重新加载公开题库','sync'):'')+'</div>':''}`
   for(const key of ['q','oj','tag'])$('#'+key).oninput=e=>{
     filter[key]=e.target.value
     if(key==='oj'){
@@ -247,10 +247,10 @@ const inviteAccept='https://github.com/orgs/Orbit-Oj/invitation'
 const personalTokenUrl='https://github.com/settings/personal-access-tokens/new?name=Orbit-OJ&target_name=Orbit-Oj&expires_in=90&contents=read&issues=write'
 function register(){
   dialog('注册 Orbit OJ',`<p>开放注册：使用本人 GitHub 账号，无需邀请码或站长逐人审核。</p>
-  <div class="note">注册申请会公开显示 GitHub 用户名。不要在申请中填写任何 Token、密码或 OJ 凭证。所有已注册成员可以查看组内公开的提交代码和记录，私信正文仍加密。</div>
+  <div class="note">注册申请会公开显示 GitHub 用户名。不要在申请中填写任何 Token、密码或 OJ 凭证。所有已注册成员可查看组内提交代码、记录和共享信箱会话元数据；信件正文加密。</div>
   <section class="stack"><h3>1. 绑定 GitHub</h3><p class="sub">在 GitHub 登录后，保持预填内容不变，点击 Submit new issue。系统只认实际申请人，自动发送普通成员邀请。</p><div class="actions">${ext(registrationIssue,'使用 GitHub 注册')}</div>
   <h3>2. 接受组织邀请</h3><p class="sub">等待自动化处理，接受邀请后系统将同步成员身份。无需创建新的 GitHub 账号。</p><div class="actions">${ext(inviteAccept,'接受组织邀请')}${ext(registrationStatus,'查询我的注册申请')}</div>
-  <h3>3. 登录 Orbit OJ</h3><p class="sub">看到注册完成回执后，创建本人细粒度 Token。令牌不会被上传到注册申请或我们的仓库。</p><div class="actions">${btn('login','已注册，去登录','user','primary')}</div></section>`)
+  <h3>3. 登录 Orbit OJ</h3><p class="sub">看到注册完成回执后，创建本人细粒度 Token。名称 Orbit-OJ、指定仓库及最小权限的申请由机器人定期审核。令牌不会被上传到注册申请或我们的仓库。</p><div class="actions">${btn('login','已注册，去登录','user','primary')}</div></section>`)
 }
 const deviceMailboxStorageKey='orbit.device.mail.v1'
 let deviceRememberKey=null
@@ -346,7 +346,7 @@ function login(useToken=false){
     return
   }
   const available=!!globalThis.crypto?.subtle&&!!globalThis.indexedDB
-  dialog('登录 Orbit OJ',`<div class="bar wrap"><span class="sub">还没有 Orbit-OJ 账号？</span>${btn('register','注册新账号','plus','primary')}</div><p>使用本人 GitHub 账号创建的细粒度访问令牌。</p><div class="note">资源所有者选择 Orbit-Oj，仅选择 Users、Database 和 Submissions。如已获信箱库访问授权，再选择 Mail。授权 Contents 只读、Issues 读写。只在可信版本中输入，不要把令牌发给别人。</div><div class="actions">${ext(personalTokenUrl,'GitHub 创建个人令牌')}${ext(registrationStatus,'检查注册状态')}${saved?btn('loginUnlock','返回旧版迁移'):''}</div><label>本次会话的 GitHub Token<input type="password" name="token" autocomplete="off" placeholder="github_pat_…" required></label>
+  dialog('登录 Orbit OJ',`<div class="bar wrap"><span class="sub">还没有 Orbit-OJ 账号？</span>${btn('register','注册新账号','plus','primary')}</div><p>使用本人 GitHub 账号创建的细粒度访问令牌。</p><div class="note">资源所有者选择 Orbit-Oj，令牌名称 Orbit-OJ，期限 90 天以内，仅选择 Users、Database、Submissions、Mail（若信箱尚未授权则先选前三个）。授权 Contents 只读、Issues 读写，不添加组织权限。等待审核通知后登录。只在可信版本中输入，不要把令牌发给别人。</div><div class="actions">${ext(personalTokenUrl,'GitHub 创建个人令牌')}${ext(registrationStatus,'检查注册状态')}${saved?btn('loginUnlock','返回旧版迁移'):''}</div><label>本次会话的 GitHub Token<input type="password" name="token" autocomplete="off" placeholder="github_pat_…" required></label>
     ${available?'<label class="flex"><input type="checkbox" name="remember" checked>记住此设备，刷新后自动登录</label><small>凭证和解密密钥都留在这个浏览器。本机无需口令，请不要在公共设备勾选。</small>':''}`,
   async data=>{
     const temp=data.get('token').trim()
@@ -754,6 +754,7 @@ async function act(action,button){
   if(a==='roleRequest')roleRequest(k)
   if(a==='logout'){autoLoginRun++;const forgotten=await forgetDeviceCredential();logout();if(!forgotten)toast('未能删除本机凭证，请清除该站点的浏览器数据')}
   if(a==='refresh')await refresh()
+  if(a==='reloadPublic'){return restorePublicCatalog()}
   if(a==='hide'){filter.hide=!filter.hide;catalog()}
   if(a==='clear'){matchClear();catalog()}
   if(a==='task'){taskReturn=page==='task'?'bank':page;active=itemOf(k)?.id||k;part='0';go('task')}

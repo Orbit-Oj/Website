@@ -39,6 +39,7 @@ jobs:
           stage="$RUNNER_TEMP/orbit-pages"
           mkdir -p "$stage"
           install -m 0644 index.html ide-runner.js sw.js "$stage/"
+          cp -r public-bank "$stage/"
           python3 tools/prepare-ide-runtime.py --output "$stage/vendor/oj-cpp"
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4

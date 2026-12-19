@@ -70,3 +70,28 @@ test('workload federation requests an audience-bound short-lived installation to
   assert.match(calls[2].url,/client_id=IvClient/);assert.deepEqual(JSON.parse(calls[2].options.body),{repositories:['Users','Mail','Submissions'],permissions:{members:'write',single_file:'write'}})
   await api('/orgs/Orbit-Oj/teams/orbit-members');assert.equal(calls[3].options.headers.Authorization,'Bearer mock-installation')
 })
+
+const patReq=(over={})=>({id:9,owner:{type:'User',id:42,login:'user42'},token_name:'Orbit-OJ',repository_selection:'selected',token_expired:false,created_at:'2026-12-19T00:00:00Z',token_expires_at:'2027-03-19T00:00:00Z',permissions:{repository:{contents:'read',issues:'write',metadata:'read'},organization:{}},...over})
+const patRepos=(names=['Users','Submissions','Database'])=>names.map(name=>({name,full_name:'Orbit-Oj/'+name,private:true}))
+const now=Date.parse('2026-12-19T01:00:00Z')
+test('PAT allowlist rejects write, admin, all-repo, unlimited, unknown scopes and unauthorized Mail',async()=>{
+  const {allowedPat,allowedPatRepos}=await import('../tools/registration.mjs')
+  assert(allowedPat(patReq(),{now}))
+  for(const req of [patReq({repository_selection:'all'}),patReq({owner:{type:'User',id:Number(OWNER),login:'mazijun123'}}),patReq({token_name:'Other'}),patReq({token_expires_at:null}),patReq({token_expires_at:'2028-01-01T00:00:00Z'}),patReq({permissions:{repository:{contents:'write',issues:'write',metadata:'read'}}}),patReq({permissions:{repository:{contents:'read',issues:'write',metadata:'read',actions:'read'}}}),patReq({permissions:{repository:{contents:'read',issues:'write',metadata:'read'},organization:{members:'read'}}})])assert(!allowedPat(req,{now}))
+  assert(allowedPatRepos(patRepos()));assert(!allowedPatRepos(patRepos(['Users','Submissions','Database','Mail'])));assert(allowedPatRepos(patRepos(['Users','Submissions','Database','Mail']),{mail:true}));assert(!allowedPatRepos(patRepos(['Users','Submissions','Database','Website']),{mail:true}));assert(!allowedPatRepos(patRepos(['Users','Submissions'])));assert(!allowedPatRepos([...patRepos(),patRepos()[0]]))
+})
+test('PAT queue never approves unchecked or non-member requests; check-only cannot approve',async()=>{
+  const {reviewPats}=await import('../tools/registration.mjs'),f=fake(),approved=[]
+  f.memberships.user42={state:'active',role:'member'}
+  await handleRequest(f.api,issue())
+  let requests=[patReq(),patReq({id:10,owner:{type:'User',id:43,login:'user43'}}),patReq({id:11,repository_selection:'all'})]
+  const api=async(path,opt)=>{
+    if(path.includes('/personal-access-token-requests?'))return requests
+    if(path.includes('/personal-access-token-requests/9/repositories'))return patRepos()
+    if(path.endsWith('/personal-access-token-requests/9')&&opt?.method==='POST'){approved.push(opt.body.action);return null}
+    return f.api(path,opt)
+  }
+  assert.deepEqual(await reviewPats(api,{checkOnly:true,now}),{seen:3,approved:0});assert.deepEqual(approved,[])
+  assert.deepEqual(await reviewPats(api,{now}),{seen:3,approved:1});assert.deepEqual(approved,['approve'])
+  f.teams.user42={state:'pending',role:'member'};assert.equal((await reviewPats(api,{now})).approved,0)
+})

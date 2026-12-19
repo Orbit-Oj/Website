@@ -21,7 +21,7 @@
 
 ## 按原站编号找题
 
-登录后，题库会读取 [Database 的当前清单](https://github.com/Orbit-Oj/Database/blob/main/index.json) 和经过校验的索引分片。未登录时可使用 8 道自编题和访客本机题包。在搜索框、Ctrl + K、题单和比赛选题时可以输入以下任一种格式。
+登录后，题库会读取 [Database 的当前清单](https://github.com/Orbit-Oj/Database/blob/main/index.json) 和经过校验的索引分片。访客自动加载公开元数据快照（四站题号、标题、标签、难度及原题链接），不需要 GitHub Token。自编题、明确许可的 CCF 原卷与访客本机导入题面可直接阅读。未获公开转载许可的题面仍由原站提供。在搜索框、Ctrl + K、题单和比赛选题时可以输入以下任一种格式。
 
 | 平台 | 输入示例 |
 |---|---|
@@ -49,9 +49,9 @@ python -m http.server 8765 --bind 127.0.0.1
 
 ## 成员接入
 
-点击网页的「登录 / 注册」→「注册新账号」。通过预填的公开 GitHub Issue 申请注册，不填写密码、Token 或 OJ 账号凭证。机器人按 Issue 的真实 GitHub 发起人发送组织邀请；接受邀请后，后台默认登记为普通成员。看到注册完成回执后，在网页提供的链接创建本人限时细粒度 Token，Resource owner 选择 Orbit-Oj，Repos 选择 Users、Database、Submissions（额外获得 Mail 读取权限时才能使用信箱），Contents 只读、Issues 读写。GitHub 的组织 Token 审批策略仍然生效。
+点击网页的「登录 / 注册」→「注册新账号」。通过预填的公开 GitHub Issue 申请注册，不填写密码、Token 或 OJ 账号凭证。机器人按 Issue 的真实 GitHub 发起人发送组织邀请；接受邀请后，后台默认登记为普通成员。看到注册完成回执后，在网页提供的链接创建本人限时细粒度 Token，Resource owner 选择 Orbit-Oj，Repos 选择 Users、Database、Submissions、Mail（暂未获信箱读取权限时只选前三个），Contents 只读、Issues 读写，不添加组织权限。Token 名称 Orbit-OJ，期限 90 天以内；组织审批规则仍生效，符合规则时由机器人审批。
 
-登录默认勾选「记住此设备」，可取消。启用时只在当前浏览器加密保存令牌和不可导出设备密钥；刷新时本地恢复令牌并重新核验 GitHub 身份，无需输入口令。同源脚本仍可使用设备密钥，请勿在公共设备开启。旧口令方案需解锁一次迁移，也可重新贴 Token。令牌仅直接请求 GitHub API，不写入仓库、日志、草稿或备份。首次解锁信箱时默认加密保存本机信箱密钥，之后随自动登录恢复，不保存信箱口令。主动退出或「忘记此设备」会清掉两份本机缓存，不会撤销 GitHub 令牌，也不会删除用于迁移的加密信箱备份。锁定信箱仅清除信箱解锁缓存。共享设备请取消勾选，不要共享令牌。开放注册意味着任何符合 GitHub 邀请条件的注册者都可读取成员共享的记录、源码与资料。信箱库独立授予读取权限，消息正文加密，但会话信息、时间、已读状态等元数据对可读该库的用户可见。
+登录默认勾选「记住此设备」，可取消。启用时只在当前浏览器加密保存令牌和不可导出设备密钥；刷新时本地恢复令牌并重新核验 GitHub 身份，无需输入口令。同源脚本仍可使用设备密钥，请勿在公共设备开启。旧口令方案需解锁一次迁移，也可重新贴 Token。令牌仅直接请求 GitHub API，不写入仓库、日志、草稿或备份。首次解锁信箱时默认加密保存本机信箱密钥，之后随自动登录恢复，不保存信箱口令。主动退出或「忘记此设备」会清掉两份本机缓存，不会撤销 GitHub 令牌，也不会删除用于迁移的加密信箱备份。锁定信箱仅清除信箱解锁缓存。共享设备请取消勾选，不要共享令牌。开放注册意味着任何符合 GitHub 邀请条件的注册者都可读取成员共享的记录、源码与资料。共享信箱库由团队授予读取权限，消息正文加密，但会话信息、时间、已读状态等元数据对可读该库的用户可见。
 
 服主在个人中心 → 成员管理中任免管理员。通过本人 GitHub 账号提交角色变更申请，Actions 校验服主的不可变数字 ID 与组织所有者身份后同步成员清单。站内管理员没有 GitHub 组织所有者或仓库写权限。注册与角色变更的申请及回执是公开记录，不得填写私密信息。
 
@@ -95,3 +95,9 @@ node tests/verify-local.mjs ../Database
 EXE 与 APK 目前未发布。之后的客户端封装须使用独立、持久的应用存储保存加密数据，禁止明文存放或同步至云；复用同一浏览器代码时保留本机自动恢复、退出清除和不写入备份的行为。安装包发布前分别验证应用重启、退出以及清除应用数据。
 
 题面 Markdown 使用固定版本 markdown-it 15.1.1（随单文件构建离线加载），上游与依赖许可见 vendor/markdown-it-LICENSE.txt。
+
+### 公开题库与 Token 审批
+
+`python3 tools/public-catalog.py /path/to/Database public-bank` 从校验过的私库快照生成最小公开元数据，供 Pages 发布。此命令仅在维护者环境运行；公开站点绝不读取私库凭证，也不复制未获公开转载许可的第三方全文。18 道 CCF 2025 题对应五份原卷按 CC BY-NC 4.0 原样发布。每次更新题库后重新生成并提交 `public-bank`。CI 校验字段、分片哈希和完整性。
+
+注册 App 可选获得 Personal access token requests: write 组织权限。保持组织的逐请求审批策略开启。设置 `ORBIT_PAT_APPROVAL_CONFIGURED=true` 后先使用 check_only 验证读取权限；成功后设置 `ORBIT_PAT_AUTO_APPROVAL=true`。仅自动批准名为 Orbit-OJ、登记且当前 active 的普通组织成员、团队普通成员、期限 ≤90 天、指定 Users/Database/Submissions（共享 Mail 启用时可加 Mail）的 Contents read、Issues write、Metadata read 请求。其他请求保留人工审核。`ORBIT_SHARED_MAIL=true` 仅在团队 Mail Read 权限确认后启用。审批不读取 Token 值。

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#172449">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-zG+UhytfzpWA3Id4s0hq5cHNLrpeVDcml7h+ZKBQ7uE='; style-src 'unsafe-inline'; img-src data: https://cdn.luogu.com.cn https://img.atcoder.jp https://atcoder.jp https://codeforces.com https://espresso.codeforces.com https://assets.codeforces.com https://ybt.ssoier.cn; connect-src https://api.github.com https://cdn.luogu.com.cn 'self'; worker-src 'self'; manifest-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-xkMrFH02n5AHoLMZU7Hcja0z4iYCcnvUyCdgSKUO034='; style-src 'unsafe-inline'; img-src data: https://cdn.luogu.com.cn https://img.atcoder.jp https://atcoder.jp https://codeforces.com https://espresso.codeforces.com https://assets.codeforces.com https://ybt.ssoier.cn; connect-src https://api.github.com https://cdn.luogu.com.cn 'self'; worker-src 'self'; manifest-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none'">
 <title>Orbit OJ · 算法训练</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Ccircle cx='20' cy='20' r='17' fill='%235062ff'/%3E%3Cellipse cx='20' cy='20' rx='19' ry='7' transform='rotate(-25 20 20)' stroke='white' stroke-width='2' fill='none'/%3E%3C/svg%3E">
 <style>*{box-sizing:border-box} :root{font:14px/1.6 Inter,"Segoe UI","PingFang SC","Microsoft Yahei",system-ui,sans-serif;color:#142340;background:#f6f8fc;--blue:#354fe1;--line:#e4e9f1;--sub:#687994;--mint:#11a888}body,h1,h2,h3,p{margin:0}body:has(dialog[open]){overflow:hidden}button,input,textarea,select{font:inherit;color:inherit}button,a,input,select{touch-action:manipulation}button,a{cursor:pointer;transition:background .15s,color .15s}button{border:none;background:none;padding:0}a{text-decoration:none;color:var(--blue)}[hidden]{display:none!important}svg{vertical-align:middle;flex-shrink:0}a:focus-visible,button:focus-visible{outline:3px solid #97a6ff;outline-offset:3px;border-radius:6px}button:disabled{opacity:.55;cursor:progress}h1{font-size:25px;line-height:1.35;letter-spacing:-.7px}h2{font-size:19px;line-height:1.45}h3{font-size:15px}p{line-height:1.85}small,.sub{color:var(--sub);font-size:13px}.tiny{font-size:12px}.mono,code,pre,textarea.code{font-family:ui-monospace,Consolas,monospace}pre{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.8;background:#f3f6fb;padding:14px;border-radius:10px;font-size:13px}summary{cursor:pointer}details{margin:12px 0}.flex,.bar,.actions,.btn,.nav,.brand,.icon,.pill{display:flex;align-items:center;gap:10px}.bar{justify-content:space-between}.actions{flex-wrap:wrap;gap:8px}.wrap{flex-wrap:wrap}.grow{flex:1;min-width:0}.stack{display:grid;gap:16px;align-content:start;min-width:0}.space{margin-top:16px}.panel{background:#fff;border:1px solid var(--line);border-radius:16px;padding:22px;min-width:0}.btn{display:inline-flex;justify-content:center;min-height:39px;background:white;border-radius:9px;border:1px solid #dfe4ed;padding:8px 14px;gap:7px;line-height:1.5;white-space:nowrap;font-weight:550;font-size:13px;color:#304062}.btn:hover,.icon:hover{background:#edf1fe;color:var(--blue)}.primary{background:var(--blue);color:white;border-color:transparent}.primary:hover{color:white;background:#243dc5}.icon{width:34px;height:34px;border-radius:8px;justify-content:center;color:#8391a9}.selected{color:var(--blue);background:#eff2ff}.star.on{color:#ea9a0a}.star.on svg{fill:#ffd677}.link{color:var(--blue);font-weight:550}.pill{display:inline-flex;font-weight:550;border-radius:6px;padding:3px 9px;font-size:12px;line-height:1.5;background:#f0f3f9;color:#586b8c;gap:5px}.green{color:#087b62;background:#e2f7f1}.blue{color:#3f54cc;background:#edf0ff}.amber{color:#a96007;background:#fff2d6}.badge{background:var(--blue);color:white;min-width:18px;border-radius:99px;font-size:11px;padding:0 6px;text-align:center}.iconlabel{color:var(--sub);font-size:12px;letter-spacing:.6px}
@@ -1699,7 +1699,7 @@ function catalog(){
   const heading=fav?'我的收藏':scheme[filter.zone]?.[0]||'题库'
   $('#view').innerHTML=`<div class="page-head bar wrap"><div class="flex"><h1>${h(heading)}</h1><span class="sub" id="total"></span></div><div class="actions">${icon('hide',filter.hide?'显示标签':'隐藏标签','eye',filter.hide?'selected':'')}${btn('pack','导入题包','plus')}</div></div>
   <div class="bar wrap progress-filters"><div class="actions">${[['all','全部'],['todo','未完成'],['draft','有草稿'],['done','已完成']].map(([k,t])=>btn('progressFilter:'+k,t,'',taskFilter===k?'tint':'quiet')).join('')}</div>${btn('clear','重置筛选','sync','quiet')}</div>
-  <section class="filters"><label class="search">${ico('search')}<input id="q" aria-label="搜索题目" placeholder="题号、标题、标签或原题链接" value="${h(filter.q)}"></label>${opts('oj','全部平台',Object.entries(platName))}${opts('tag','算法标签',[...new Set(bank.flatMap(x=>x.tags))].map(t=>[t,t]))}${bankDifficultyFilter()}</section><section id="rows"></section>${!me?'<div class="sub space">本地练习提供 '+seeds.length+' 道自编题。登录后可载入小组题库、评测记录和信箱。</div>':''}`
+  <section class="filters"><label class="search">${ico('search')}<input id="q" aria-label="搜索题目" placeholder="题号、标题、标签或原题链接" value="${h(filter.q)}"></label>${opts('oj','全部平台',Object.entries(platName))}${opts('tag','算法标签',[...new Set(bank.flatMap(x=>x.tags))].map(t=>[t,t]))}${bankDifficultyFilter()}</section><section id="rows"></section>${!me?'<div class="sub space">'+(publicCatalogStatus==='ready'?'访客可检索全部公开题号、难度、标签及原题链接；自编题、授权原卷与本机导入题面可直接阅读。':publicCatalogStatus==='loading'?'正在加载公开题目索引，请稍候…':'当前为离线自编题或公开索引暂不可用。')+' 登录后可载入小组归档、记录和信箱。'+(publicCatalogStatus==='failed'?btn('reloadPublic','重新加载公开题库','sync'):'')+'</div>':''}`
   for(const key of ['q','oj','tag'])$('#'+key).oninput=e=>{
     filter[key]=e.target.value
     if(key==='oj'){
@@ -1857,10 +1857,10 @@ const inviteAccept='https://github.com/orgs/Orbit-Oj/invitation'
 const personalTokenUrl='https://github.com/settings/personal-access-tokens/new?name=Orbit-OJ&target_name=Orbit-Oj&expires_in=90&contents=read&issues=write'
 function register(){
   dialog('注册 Orbit OJ',`<p>开放注册：使用本人 GitHub 账号，无需邀请码或站长逐人审核。</p>
-  <div class="note">注册申请会公开显示 GitHub 用户名。不要在申请中填写任何 Token、密码或 OJ 凭证。所有已注册成员可以查看组内公开的提交代码和记录，私信正文仍加密。</div>
+  <div class="note">注册申请会公开显示 GitHub 用户名。不要在申请中填写任何 Token、密码或 OJ 凭证。所有已注册成员可查看组内提交代码、记录和共享信箱会话元数据；信件正文加密。</div>
   <section class="stack"><h3>1. 绑定 GitHub</h3><p class="sub">在 GitHub 登录后，保持预填内容不变，点击 Submit new issue。系统只认实际申请人，自动发送普通成员邀请。</p><div class="actions">${ext(registrationIssue,'使用 GitHub 注册')}</div>
   <h3>2. 接受组织邀请</h3><p class="sub">等待自动化处理，接受邀请后系统将同步成员身份。无需创建新的 GitHub 账号。</p><div class="actions">${ext(inviteAccept,'接受组织邀请')}${ext(registrationStatus,'查询我的注册申请')}</div>
-  <h3>3. 登录 Orbit OJ</h3><p class="sub">看到注册完成回执后，创建本人细粒度 Token。令牌不会被上传到注册申请或我们的仓库。</p><div class="actions">${btn('login','已注册，去登录','user','primary')}</div></section>`)
+  <h3>3. 登录 Orbit OJ</h3><p class="sub">看到注册完成回执后，创建本人细粒度 Token。名称 Orbit-OJ、指定仓库及最小权限的申请由机器人定期审核。令牌不会被上传到注册申请或我们的仓库。</p><div class="actions">${btn('login','已注册，去登录','user','primary')}</div></section>`)
 }
 const deviceMailboxStorageKey='orbit.device.mail.v1'
 let deviceRememberKey=null
@@ -1956,7 +1956,7 @@ function login(useToken=false){
     return
   }
   const available=!!globalThis.crypto?.subtle&&!!globalThis.indexedDB
-  dialog('登录 Orbit OJ',`<div class="bar wrap"><span class="sub">还没有 Orbit-OJ 账号？</span>${btn('register','注册新账号','plus','primary')}</div><p>使用本人 GitHub 账号创建的细粒度访问令牌。</p><div class="note">资源所有者选择 Orbit-Oj，仅选择 Users、Database 和 Submissions。如已获信箱库访问授权，再选择 Mail。授权 Contents 只读、Issues 读写。只在可信版本中输入，不要把令牌发给别人。</div><div class="actions">${ext(personalTokenUrl,'GitHub 创建个人令牌')}${ext(registrationStatus,'检查注册状态')}${saved?btn('loginUnlock','返回旧版迁移'):''}</div><label>本次会话的 GitHub Token<input type="password" name="token" autocomplete="off" placeholder="github_pat_…" required></label>
+  dialog('登录 Orbit OJ',`<div class="bar wrap"><span class="sub">还没有 Orbit-OJ 账号？</span>${btn('register','注册新账号','plus','primary')}</div><p>使用本人 GitHub 账号创建的细粒度访问令牌。</p><div class="note">资源所有者选择 Orbit-Oj，令牌名称 Orbit-OJ，期限 90 天以内，仅选择 Users、Database、Submissions、Mail（若信箱尚未授权则先选前三个）。授权 Contents 只读、Issues 读写，不添加组织权限。等待审核通知后登录。只在可信版本中输入，不要把令牌发给别人。</div><div class="actions">${ext(personalTokenUrl,'GitHub 创建个人令牌')}${ext(registrationStatus,'检查注册状态')}${saved?btn('loginUnlock','返回旧版迁移'):''}</div><label>本次会话的 GitHub Token<input type="password" name="token" autocomplete="off" placeholder="github_pat_…" required></label>
     ${available?'<label class="flex"><input type="checkbox" name="remember" checked>记住此设备，刷新后自动登录</label><small>凭证和解密密钥都留在这个浏览器。本机无需口令，请不要在公共设备勾选。</small>':''}`,
   async data=>{
     const temp=data.get('token').trim()
@@ -2364,6 +2364,7 @@ async function act(action,button){
   if(a==='roleRequest')roleRequest(k)
   if(a==='logout'){autoLoginRun++;const forgotten=await forgetDeviceCredential();logout();if(!forgotten)toast('未能删除本机凭证，请清除该站点的浏览器数据')}
   if(a==='refresh')await refresh()
+  if(a==='reloadPublic'){return restorePublicCatalog()}
   if(a==='hide'){filter.hide=!filter.hide;catalog()}
   if(a==='clear'){matchClear();catalog()}
   if(a==='task'){taskReturn=page==='task'?'bank':page;active=itemOf(k)?.id||k;part='0';go('task')}
@@ -2611,7 +2612,7 @@ function renderStatement(x,value){
 }
 
 // Authenticated metadata lives in memory only. User-selected statements stay on this device.
-let sharedCatalog=null,taskSearch,localHeaders=[],dbHandle
+let sharedCatalog=null,publicCatalog=null,publicCatalogStatus='idle',taskSearch,localHeaders=[],dbHandle
 const progressKeys=new Set()
 function trackProgress(key,value){
   if(/^(?:fav|done|draft)\./.test(key)){
@@ -2632,7 +2633,7 @@ function readProgress(){
 window.addEventListener('storage',readProgress)
 function assemble(){
   const map=new Map(seeds.map(x=>[x.id,x]))
-  for(const x of sharedCatalog?.items||[])if(!map.has(x.id))map.set(x.id,x)
+  for(const x of (sharedCatalog||publicCatalog)?.items||[])if(!map.has(x.id))map.set(x.id,x)
   function add(row){
     const x=map.get(row.id)
     if(!x)map.set(row.id,{...row,personalOnly:true})
@@ -2650,6 +2651,25 @@ function assemble(){
   taskSearch=makeSearch(bank)
   lastSnapshot=undefined
   readProgress()
+}
+async function restorePublicCatalog(){
+  // The guest snapshot contains only public metadata; no token, private API,
+  // copyrighted body or workspace state is ever requested by the guest.
+  if(!['http:','https:'].includes(location.protocol)||publicCatalogStatus==='loading'||publicCatalog)return
+  publicCatalogStatus='loading'
+  try{
+    const base=new URL('./public-bank/',location.href)
+    const fetchStatic=async path=>{
+      check(path==='index.json'||/^catalog\/(?:cf|lg|at|ybt)-\d+\.json\.gz$/.test(path),'非法公开分片')
+      const res=await fetch(new URL(path,base),{credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',signal:AbortSignal.timeout(60000)})
+      check(res.ok,'公开题目索引暂时不可用')
+      return res
+    }
+    const index=await (await fetchStatic('index.json')).json()
+    publicCatalog=await inflateCatalog(index,async file=>(await fetchStatic(file)).arrayBuffer())
+    publicCatalogStatus='ready'
+  }catch{publicCatalogStatus='failed'}
+  if(!me){assemble();if(!modal.open&&['home','bank','saved','user'].includes(page))render()}
 }
 const sourceType=x=>x.hasBody?'本机题面':x.detail||x.detailFile||x.packet?.detail?'有题面':x.paper?'原卷 PDF':'原站查看'
 function openPacks(){
@@ -2780,13 +2800,19 @@ function paperBlock(p){
     <div class="actions" id="paperActions">${btn('paper','读取原卷','dl','primary')}${ext(p.source,'CCF 资料页')}</div>
     <small>中国计算机学会（CCF）· 原卷未修改 · <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener noreferrer">CC BY-NC 4.0</a></small></div>`
 }
+async function fetchPublicPaper(path){
+  check(/^problems\/ccf\/(?:day[12]|CSP-[JS]2-2025|NOIP2025)\.pdf$/.test(path),'公开原卷路径无效')
+  const res=await fetch(new URL('./public-bank/'+path,location.href),{credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',signal:AbortSignal.timeout(60000)})
+  check(res.ok,'公开原卷暂不可用')
+  return res.arrayBuffer()
+}
 async function loadPaper(){
   const paper=itemOf(active)?.paper,box=$('#paperActions')
-  check(me&&paper&&box)
+  check(paper&&box&&(me||!paper.provider&&publicCatalog),'试卷暂不可用')
   const button=box.querySelector('button')
   button.disabled=true;button.textContent='正在读取…'
   try{
-    const buf=await databaseFile(token,paper.file)
+    const buf=me?await databaseFile(token,paper.file):await fetchPublicPaper(paper.file)
     check(await hash(buf)===paper.sha256,'试卷校验失败，请同步题库后重试')
     if(!box.isConnected)return
     const link=URL.createObjectURL(new Blob([buf],{type:'application/pdf'}))
@@ -2834,7 +2860,7 @@ async function problemContent(x,part){
   if(!value){
     const links=(link?ext(link,isSol&&x.solutionUrl?'在原站看题解':'打开原题'):'')+
       (!isSol&&!x.paper?btn('pack','导入本机题面','plus','tint'):'')
-    el.innerHTML=paper+(paper?'':blank('out',isSol?'题解尚未归档':'当前仅收录题目索引',tip+(link?'可在原站查看，编辑器会保留草稿。':'暂无原站地址。'),'<div class="actions center-links">'+links+'</div>'))
+    el.innerHTML=paper+(paper?'':blank('out',isSol?'题解尚未归档':'当前仅收录题目索引',tip+(link?'可直接在原站查看题面，无需登录 Orbit-OJ；编辑器会保留草稿。':'暂无原站地址。'),'<div class="actions center-links">'+links+'</div>'))
     return
   }
   if(isSol){el.innerHTML='<p>'+h(value)+'</p>';return}
@@ -2958,7 +2984,7 @@ function routeShell(){
   <aside id="side" aria-label="侧边导航">
     <div class="bar sidebrand"><button type="button" data-a="nav:home" aria-label="Orbit OJ 主页">${logo}</button>${icon('drawer-close','关闭菜单','close','mobile')}</div>
     <nav>${['home','bank','lists','contest','logs'].map(nav).join('')}<hr>${['forum','mail'].map(nav).join('')}<hr>${['saved','user'].map(nav).join('')}</nav>
-    <div class="userbox"><button class="user flex" data-a="nav:user"><span class="avatar">${h(nameMe().slice(0,1).toUpperCase())}</span><span class="grow"><b class="cut">${h(nameMe())}</b><small>${me?roleName[me.role]:'本地模式'}</small></span>${ico('right',17)}</button></div>
+    <div class="userbox"><button class="user flex" data-a="nav:user"><span class="avatar">${h(nameMe().slice(0,1).toUpperCase())}</span><span class="grow"><b class="cut">${h(nameMe())}</b><small>${me?roleName[me.role]:'访客模式'}</small></span>${ico('right',17)}</button></div>
   </aside>
   <div class="shell"><header class="mainbar"><div class="bar top">
    <div class="mobile flex">${icon('drawer','打开菜单','menu')}<button data-a="nav:home">${logo}</button></div>
@@ -3428,6 +3454,7 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(pre
 setPrefs()
 assemble()
 restorePacks()
+restorePublicCatalog()
 render()
 rememberRoute(true)
 if(location.protocol==='https:'&&location.hostname==='orbit-oj.github.io'&&'serviceWorker' in navigator){

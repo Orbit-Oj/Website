@@ -80,7 +80,7 @@ function routeShell(){
   <aside id="side" aria-label="侧边导航">
     <div class="bar sidebrand"><button type="button" data-a="nav:home" aria-label="Orbit OJ 主页">${logo}</button>${icon('drawer-close','关闭菜单','close','mobile')}</div>
     <nav>${['home','bank','lists','contest','logs'].map(nav).join('')}<hr>${['forum','mail'].map(nav).join('')}<hr>${['saved','user'].map(nav).join('')}</nav>
-    <div class="userbox"><button class="user flex" data-a="nav:user"><span class="avatar">${h(nameMe().slice(0,1).toUpperCase())}</span><span class="grow"><b class="cut">${h(nameMe())}</b><small>${me?roleName[me.role]:'本地模式'}</small></span>${ico('right',17)}</button></div>
+    <div class="userbox"><button class="user flex" data-a="nav:user"><span class="avatar">${h(nameMe().slice(0,1).toUpperCase())}</span><span class="grow"><b class="cut">${h(nameMe())}</b><small>${me?roleName[me.role]:'访客模式'}</small></span>${ico('right',17)}</button></div>
   </aside>
   <div class="shell"><header class="mainbar"><div class="bar top">
    <div class="mobile flex">${icon('drawer','打开菜单','menu')}<button data-a="nav:home">${logo}</button></div>
@@ -550,6 +550,7 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(pre
 setPrefs()
 assemble()
 restorePacks()
+restorePublicCatalog()
 render()
 rememberRoute(true)
 if(location.protocol==='https:'&&location.hostname==='orbit-oj.github.io'&&'serviceWorker' in navigator){

@@ -406,5 +406,26 @@ const assert=require('node:assert/strict')
       console.log(width,'px OK')
       await p.close()
     }
+    // A real HTTP-origin guest automatically receives the entire metadata
+    // snapshot without sending an Authorization header or reading private APIs.
+    const guest=await browser.newPage({viewport:{width:360,height:800}})
+    const unauthorized=[]
+    await guest.route('https://api.github.com/**',r=>{
+      if(r.request().headers().authorization||!r.request().url().includes('/Releases/'))unauthorized.push(r.request().url())
+      return r.fulfill({status:404})
+    })
+    await guest.route('https://orbit-public.test/**',r=>{
+      const file=new URL(r.request().url()).pathname.slice(1)||'index.html'
+      if(!/^(index\.html|public-bank\/index\.json|public-bank\/catalog\/(at|cf|lg|ybt)-\d+\.json\.gz)$/.test(file))return r.fulfill({status:404})
+      return r.fulfill({body:readFileSync(resolve(file)),contentType:file.endsWith('.html')?'text/html':file.endsWith('.json')?'application/json':'application/octet-stream'})
+    })
+    await guest.goto('https://orbit-public.test/')
+    await guest.locator('[data-a=allbank]').click()
+    await guest.waitForFunction(()=>parseInt(document.querySelector('#total').textContent)>41000,{},{timeout:20000})
+    await guest.fill('#q','CF4A');await guest.locator('[data-a="task:CF4A"]').click()
+    await guest.getByRole('link',{name:'打开原题'}).first().waitFor()
+    assert.deepEqual(unauthorized,[])
+    console.log('Guest public problem catalog OK')
+    await guest.close()
   }finally{await browser.close()}
 })().catch(err=>{console.error(err);process.exitCode=1})
