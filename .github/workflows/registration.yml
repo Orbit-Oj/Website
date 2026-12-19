@@ -30,6 +30,9 @@ jobs:
       - name: Process registration queue
         env:
           ORBIT_APP_CLIENT_ID: Iv23liHunB0EwklEbGdS
+          ORBIT_PAT_APPROVAL_CONFIGURED: ${{ vars.ORBIT_PAT_APPROVAL_CONFIGURED }}
+          ORBIT_PAT_AUTO_APPROVAL: ${{ vars.ORBIT_PAT_AUTO_APPROVAL }}
+          ORBIT_SHARED_MAIL: ${{ vars.ORBIT_SHARED_MAIL }}
           ORBIT_OPEN_REGISTRATION: ${{ vars.ORBIT_OPEN_REGISTRATION }}
           ORBIT_CHECK_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.check_only && 'true' || 'false' }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

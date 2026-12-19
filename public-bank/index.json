@@ -1,0 +1,153 @@
+{
+  "version": 2,
+  "count": 41481,
+  "counts": {
+    "cf": 11598,
+    "lg": 18388,
+    "at": 10135,
+    "ybt": 1360
+  },
+  "items": [],
+  "parts": [
+    {
+      "file": "catalog/lg-0.json.gz",
+      "sha256": "b2c796e1223f97409319d93aafa58cd2b4e26b6c73992ac5745333e961b4a837",
+      "count": 1600
+    },
+    {
+      "file": "catalog/lg-1.json.gz",
+      "sha256": "c34b7cd471bd130dd54f7cb0bcee554fbe095dac962a94e034cbf78486d3b2be",
+      "count": 1600
+    },
+    {
+      "file": "catalog/lg-2.json.gz",
+      "sha256": "d85620add59f0220376ac1f1c78771f7f5108865ecb8e3e4e86521b31703e1be",
+      "count": 1600
+    },
+    {
+      "file": "catalog/lg-3.json.gz",
+      "sha256": "53fb98ecb851daae65a9bb60bc2b391b5a53e90dc0e96075f84c9334c9c175fe",
+      "count": 1600
+    },
+    {
+      "file": "catalog/lg-4.json.gz",
+      "sha256": "34825ce6faff774cd5dbaf40b9d1c5d0c1b3bc1a07f333cfd334d12c3ffe6591",
+      "count": 1600
+    },
+    {
+      "file": "catalog/lg-5.json.gz",
+      "sha256": "28007d445097e5925c9c0ca6cde534523600982c8700cbc4afe1bbf25ecafcf9",
+      "count": 1600
+    },
+    {
+      "file": "catalog/lg-6.json.gz",
+      "sha256": "62148c74f7686e15a006c90201c112bec6c943011e1a48783a0c29405c89e68b",
+      "count": 1600
+    },
+    {
+      "file": "catalog/lg-7.json.gz",
+      "sha256": "3d4a5db1300af285d9fdcbe11942e12a4736f4c91d9fe22f242647ad436bebc4",
+      "count": 1600
+    },
+    {
+      "file": "catalog/lg-8.json.gz",
+      "sha256": "6564d04a2ece2da4086398268bb032bfc628efc2882e49db6ed795adc99cc050",
+      "count": 1600
+    },
+    {
+      "file": "catalog/lg-9.json.gz",
+      "sha256": "6e7cacca95e6e06da1b4a4154e3d92f2bbc4cb0c4f8b6927e240f784b8ab87d6",
+      "count": 1600
+    },
+    {
+      "file": "catalog/lg-10.json.gz",
+      "sha256": "c0b44906bdc56ad54bccc4a6b8dcd67094e5ad6bfe8df41cb6a80b95559c8fe6",
+      "count": 1600
+    },
+    {
+      "file": "catalog/lg-11.json.gz",
+      "sha256": "a9170de2098774269eb383fe64ce4c6c958a48300418d7e2a6214c5218604765",
+      "count": 788
+    },
+    {
+      "file": "catalog/cf-0.json.gz",
+      "sha256": "6fec120f248a8a26db750d1eac9bbf41711e16b71eb6cea72632fe5ea92af7fa",
+      "count": 1600
+    },
+    {
+      "file": "catalog/cf-1.json.gz",
+      "sha256": "0c164d36b9c84c8399e0b2d20e5e18455e8aa15a192318a0284829aecac3cb62",
+      "count": 1600
+    },
+    {
+      "file": "catalog/cf-2.json.gz",
+      "sha256": "53ebec2d841871151b958ac63482ffed6fc7b22d94fa2d9c61ce9eb7172357da",
+      "count": 1600
+    },
+    {
+      "file": "catalog/cf-3.json.gz",
+      "sha256": "1e38cbf088841b72dc4dbcc61918e07156879fa82f625972f7d27a0f0cdd87c9",
+      "count": 1600
+    },
+    {
+      "file": "catalog/cf-4.json.gz",
+      "sha256": "a89ef3f2b89500c579708e6771355f6cce1acf7484e3eeb969c615945f702b58",
+      "count": 1600
+    },
+    {
+      "file": "catalog/cf-5.json.gz",
+      "sha256": "1848ffaa18591837834e21defacf1def34b7ee5000009f36af1a9c5750e627c9",
+      "count": 1600
+    },
+    {
+      "file": "catalog/cf-6.json.gz",
+      "sha256": "bc6e56e857dec49484878e9e688a9502b5aed1e4e9235859dfe2c445f3c9cfd0",
+      "count": 1600
+    },
+    {
+      "file": "catalog/cf-7.json.gz",
+      "sha256": "0ec819df06d578a7bde32ae0bc5990fd40fe666dcbbae35bbfac4b45f38a6ea2",
+      "count": 398
+    },
+    {
+      "file": "catalog/at-0.json.gz",
+      "sha256": "afaa3163d19c0d8cecb790d3e01a8a368cfea14c94c61bee6698a14721558f1b",
+      "count": 1600
+    },
+    {
+      "file": "catalog/at-1.json.gz",
+      "sha256": "bba25ef62367913d021f75808aa345c3dc784a94360148738bd0b6d717475f29",
+      "count": 1600
+    },
+    {
+      "file": "catalog/at-2.json.gz",
+      "sha256": "fc80a0c7366902807e8a12affacf6a30a316e694ae2794654e95e61a4f9748a1",
+      "count": 1600
+    },
+    {
+      "file": "catalog/at-3.json.gz",
+      "sha256": "97f12753a40124ac1413a490f1459ebd30d1d605c8eb39ac5d1bd620db13e1fa",
+      "count": 1600
+    },
+    {
+      "file": "catalog/at-4.json.gz",
+      "sha256": "cd9a377d6c7b12e40fef06aa429e01b860d8428b7fcaf7538a37804ea2b86891",
+      "count": 1600
+    },
+    {
+      "file": "catalog/at-5.json.gz",
+      "sha256": "d45306e4649ae2f8ab53aefaaf53014ec6310ce118b1008e6907a6aecd08908f",
+      "count": 1600
+    },
+    {
+      "file": "catalog/at-6.json.gz",
+      "sha256": "f7dc9d2e4252b6648e6a347ef4cc39955ff389a870d30ad30b6358da6d34aa0e",
+      "count": 535
+    },
+    {
+      "file": "catalog/ybt-0.json.gz",
+      "sha256": "4481c27c67704321be417f3b4c3fe94e236dc8ad86376d5f85901a55d809e2a1",
+      "count": 1360
+    }
+  ]
+}

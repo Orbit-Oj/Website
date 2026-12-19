@@ -1,5 +1,5 @@
 // Authenticated metadata lives in memory only. User-selected statements stay on this device.
-let sharedCatalog=null,taskSearch,localHeaders=[],dbHandle
+let sharedCatalog=null,publicCatalog=null,publicCatalogStatus='idle',taskSearch,localHeaders=[],dbHandle
 const progressKeys=new Set()
 function trackProgress(key,value){
   if(/^(?:fav|done|draft)\./.test(key)){
@@ -20,7 +20,7 @@ function readProgress(){
 window.addEventListener('storage',readProgress)
 function assemble(){
   const map=new Map(seeds.map(x=>[x.id,x]))
-  for(const x of sharedCatalog?.items||[])if(!map.has(x.id))map.set(x.id,x)
+  for(const x of (sharedCatalog||publicCatalog)?.items||[])if(!map.has(x.id))map.set(x.id,x)
   function add(row){
     const x=map.get(row.id)
     if(!x)map.set(row.id,{...row,personalOnly:true})
@@ -38,6 +38,25 @@ function assemble(){
   taskSearch=makeSearch(bank)
   lastSnapshot=undefined
   readProgress()
+}
+async function restorePublicCatalog(){
+  // The guest snapshot contains only public metadata; no token, private API,
+  // copyrighted body or workspace state is ever requested by the guest.
+  if(!['http:','https:'].includes(location.protocol)||publicCatalogStatus==='loading'||publicCatalog)return
+  publicCatalogStatus='loading'
+  try{
+    const base=new URL('./public-bank/',location.href)
+    const fetchStatic=async path=>{
+      check(path==='index.json'||/^catalog\/(?:cf|lg|at|ybt)-\d+\.json\.gz$/.test(path),'非法公开分片')
+      const res=await fetch(new URL(path,base),{credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',signal:AbortSignal.timeout(60000)})
+      check(res.ok,'公开题目索引暂时不可用')
+      return res
+    }
+    const index=await (await fetchStatic('index.json')).json()
+    publicCatalog=await inflateCatalog(index,async file=>(await fetchStatic(file)).arrayBuffer())
+    publicCatalogStatus='ready'
+  }catch{publicCatalogStatus='failed'}
+  if(!me){assemble();if(!modal.open&&['home','bank','saved','user'].includes(page))render()}
 }
 const sourceType=x=>x.hasBody?'本机题面':x.detail||x.detailFile||x.packet?.detail?'有题面':x.paper?'原卷 PDF':'原站查看'
 function openPacks(){
@@ -168,13 +187,19 @@ function paperBlock(p){
     <div class="actions" id="paperActions">${btn('paper','读取原卷','dl','primary')}${ext(p.source,'CCF 资料页')}</div>
     <small>中国计算机学会（CCF）· 原卷未修改 · <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener noreferrer">CC BY-NC 4.0</a></small></div>`
 }
+async function fetchPublicPaper(path){
+  check(/^problems\/ccf\/(?:day[12]|CSP-[JS]2-2025|NOIP2025)\.pdf$/.test(path),'公开原卷路径无效')
+  const res=await fetch(new URL('./public-bank/'+path,location.href),{credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',signal:AbortSignal.timeout(60000)})
+  check(res.ok,'公开原卷暂不可用')
+  return res.arrayBuffer()
+}
 async function loadPaper(){
   const paper=itemOf(active)?.paper,box=$('#paperActions')
-  check(me&&paper&&box)
+  check(paper&&box&&(me||!paper.provider&&publicCatalog),'试卷暂不可用')
   const button=box.querySelector('button')
   button.disabled=true;button.textContent='正在读取…'
   try{
-    const buf=await databaseFile(token,paper.file)
+    const buf=me?await databaseFile(token,paper.file):await fetchPublicPaper(paper.file)
     check(await hash(buf)===paper.sha256,'试卷校验失败，请同步题库后重试')
     if(!box.isConnected)return
     const link=URL.createObjectURL(new Blob([buf],{type:'application/pdf'}))
@@ -222,7 +247,7 @@ async function problemContent(x,part){
   if(!value){
     const links=(link?ext(link,isSol&&x.solutionUrl?'在原站看题解':'打开原题'):'')+
       (!isSol&&!x.paper?btn('pack','导入本机题面','plus','tint'):'')
-    el.innerHTML=paper+(paper?'':blank('out',isSol?'题解尚未归档':'当前仅收录题目索引',tip+(link?'可在原站查看，编辑器会保留草稿。':'暂无原站地址。'),'<div class="actions center-links">'+links+'</div>'))
+    el.innerHTML=paper+(paper?'':blank('out',isSol?'题解尚未归档':'当前仅收录题目索引',tip+(link?'可直接在原站查看题面，无需登录 Orbit-OJ；编辑器会保留草稿。':'暂无原站地址。'),'<div class="actions center-links">'+links+'</div>'))
     return
   }
   if(isSol){el.innerHTML='<p>'+h(value)+'</p>';return}

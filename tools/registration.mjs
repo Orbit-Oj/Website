@@ -48,7 +48,7 @@ export function github(token,fetcher=fetch){
 }
 // GitHub Actions workload federation: no private key, client secret, or long-lived credential.
 // This App trusts only Website/.github/workflows/registration.yml on main.
-export async function getAppApi(clientId,requestUrl,requestToken,fetcher=fetch){
+export async function getAppApi(clientId,requestUrl,requestToken,fetcher=fetch,{pat=false}={}){
   fail(/^[A-Za-z0-9]+$/.test(clientId||'')&&requestToken,'Missing OIDC configuration')
   const url=new URL(requestUrl)
   fail(url.protocol==='https:'&&url.username===''&&url.password==='','Invalid OIDC endpoint')
@@ -59,9 +59,9 @@ export async function getAppApi(clientId,requestUrl,requestToken,fetcher=fetch){
   const app=github(token,fetcher),suffix='?client_id='+encodeURIComponent(clientId)
   const inst=await app('/orgs/'+ORG+'/installation'+suffix)
   fail(inst?.account?.login?.toLowerCase()===ORG.toLowerCase()&&Number.isSafeInteger(inst.id),'Wrong app installation')
-  const permissions={members:'write',single_file:'write'}
+  const permissions={members:'write',single_file:'write',...(pat?{personal_access_token_requests:'write'}:{})}
   const result=await app('/app/installations/'+inst.id+'/access_tokens'+suffix,{method:'POST',body:{repositories:rosterRepos,permissions}})
-  fail(result.permissions?.members==='write'&&result.permissions?.single_file==='write'&&result.permissions?.contents!=='write','Wrong installation permissions')
+  fail(result.permissions?.members==='write'&&result.permissions?.single_file==='write'&&result.permissions?.contents!=='write'&&(!pat||result.permissions?.personal_access_token_requests==='write'),'Wrong installation permissions')
   return github(result.token,fetcher)
 }
 const rosterPath=repo=>`/repos/${ORG}/${repo}/contents/members.json`
@@ -145,6 +145,57 @@ export async function handleRequest(api,issue,{open=true}={}){
   await changeMembers(api,members=>members.some(m=>m.id===req.actor)?members:members.concat({id:req.actor,login:account.login,role:'member',links:{}}))
   return 'registered'
 }
+// The app only reviews explicitly named, least-privilege Orbit tokens. Keep
+// every other request pending for the owner, including owner/admin GitHub PATs.
+const PAT_PATH=`/orgs/${ORG}/personal-access-token-requests`
+const PAT_CORE=['Database','Submissions','Users']
+const plain=v=>v&&Object.getPrototypeOf(v)===Object.prototype
+export function allowedPat(req,{mail=false,now=Date.now()}={}){
+  if(!plain(req)||!Number.isSafeInteger(req.id)||req.id<=0||!user(req.owner)||String(req.owner.id)===OWNER||req.token_name!=='Orbit-OJ'||req.repository_selection!=='selected'||req.token_expired!==false)return false
+  const issued=Date.parse(req.created_at),expires=Date.parse(req.token_expires_at)
+  if(!Number.isFinite(issued)||!Number.isFinite(expires)||issued>now+300000||expires<=now||expires-issued>90*86400000+300000)return false
+  const p=req.permissions
+  if(!plain(p)||!Object.keys(p).every(k=>['repository','organization','other'].includes(k))||!plain(p.repository))return false
+  if(['organization','other'].some(k=>p[k]!==undefined&&(!plain(p[k])||Object.keys(p[k]).length)))return false
+  const r=p.repository
+  if(r.contents!=='read'||r.issues!=='write'||r.metadata!=='read'||Object.keys(r).some(k=>!['contents','issues','metadata'].includes(k)))return false
+  return true
+}
+export function allowedPatRepos(rows,{mail=false}={}){
+  if(!Array.isArray(rows)||rows.some(r=>!plain(r)||r.private!==true||typeof r.full_name!=='string'||typeof r.name!=='string'||r.full_name.toLowerCase()!==(ORG+'/'+r.name).toLowerCase()))return false
+  const names=rows.map(r=>r.name).sort(),core=PAT_CORE.slice().sort(),withMail=[...PAT_CORE,'Mail'].sort()
+  return isDeepStrictEqual(names,core)||mail&&isDeepStrictEqual(names,withMail)
+}
+export async function reviewPats(api,{checkOnly=false,mail=false,now=Date.now()}={}){
+  const roster=(await readRoster(api,'Users')).list
+  // API scans are bounded. A response change or truncated repo list fails safe.
+  let approved=0,seen=0
+  for(let page=1;page<=10;page++){
+    const requests=await api(`${PAT_PATH}?per_page=100&page=${page}`)
+    fail(Array.isArray(requests),'Unexpected token requests response')
+    seen+=requests.length
+    if(checkOnly)return {seen,approved}
+    for(const req of requests){
+      if(!allowedPat(req,{mail,now}))continue
+      const existing=roster.members.find(m=>m.id===String(req.owner.id)&&m.login.toLowerCase()===req.owner.login.toLowerCase()&&['member','admin'].includes(m.role))
+      if(!existing)continue
+      const account=await api('/users/'+encodeURIComponent(req.owner.login),{missing:true})
+      if(!user(account)||account.id!==req.owner.id)continue
+      const org=await membership(api,account.login)
+      if(org?.state!=='active'||org.role!=='member')continue
+      const team=await api(`/orgs/${ORG}/teams/${TEAM}/memberships/${encodeURIComponent(account.login)}`,{missing:true})
+      if(team?.state!=='active'||team.role!=='member')continue
+      const repos=await api(`${PAT_PATH}/${req.id}/repositories?per_page=100&page=1`)
+      if(!allowedPatRepos(repos,{mail}))continue
+      // A stale request may have been withdrawn or reviewed by the owner.
+      try{await api(`${PAT_PATH}/${req.id}`,{method:'POST',body:{action:'approve',reason:'Orbit-OJ member token: selected private repositories, contents read, issues write, limited expiration.'}});approved++}
+      catch(e){if(![404,422].includes(e.status))throw e}
+      if(approved>=25)return {seen,approved}
+    }
+    if(requests.length<100)break
+  }
+  return {seen,approved}
+}
 const messages={
   'invited':'已发送 GitHub 组织邀请。请登录 GitHub 后打开 https://github.com/orgs/Orbit-Oj/invitation 接受邀请，等待本申请处理完成。请勿在 Issue 中填写 Token。',
   'registered':'注册完成。请返回 Orbit-OJ，创建本人细粒度 Token 并登录。请勿在 Issue 中填写 Token。',
@@ -185,8 +236,13 @@ async function reply(api,issue,result,close=true){
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
   try{
     fail(process.env.GITHUB_ACTIONS==='true'&&process.env.GITHUB_REPOSITORY===`${ORG}/Website`&&process.env.GITHUB_REF==='refs/heads/main','Trusted workflow required')
-    const api=await getAppApi(process.env.ORBIT_APP_CLIENT_ID,process.env.ACTIONS_ID_TOKEN_REQUEST_URL,process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN)
+    const pat=process.env.ORBIT_PAT_APPROVAL_CONFIGURED==='true'
+    const api=await getAppApi(process.env.ORBIT_APP_CLIENT_ID,process.env.ACTIONS_ID_TOKEN_REQUEST_URL,process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN,fetch,{pat})
     await drain(api,github(process.env.GH_TOKEN),{open:process.env.ORBIT_OPEN_REGISTRATION==='true',checkOnly:process.env.ORBIT_CHECK_ONLY==='true'})
+    if(pat){
+      const report=await reviewPats(api,{checkOnly:process.env.ORBIT_CHECK_ONLY==='true'||process.env.ORBIT_PAT_AUTO_APPROVAL!=='true',mail:process.env.ORBIT_SHARED_MAIL==='true'})
+      console.log('PAT queue checked. Requests inspected:',report.seen,'Approved:',report.approved)
+    }
     console.log('Registration queue processed successfully')
   }catch(e){console.error('Registration paused; check app permissions, organization team, and GitHub API status.',e.status||'configuration/validation');process.exitCode=1}
 }
