@@ -1,7 +1,7 @@
 // Orbit OJ in-browser C++17 toolchain. No submission, persistence or server compilation.
 const ROOT = new URL('./vendor/oj-cpp/', import.meta.url);
 const encoder = new TextEncoder();
-const LIMIT = { source: 256 * 1024, input: 128 * 1024, output: 64 * 1024, diagnostics: 64 * 1024, wasm: 16 * 1024 * 1024, cases: 20, compileMs: 180000, runMs: 3000 };
+const LIMIT = { source: 256 * 1024, input: 128 * 1024, output: 64 * 1024, diagnostics: 64 * 1024, wasm: 16 * 1024 * 1024, cases: 20, compileMs: 180000, compileIdleMs: 45000, runMs: 3000 };
 const COMPILER_VERSION = '22.0.0-git20695-13';
 
 const BITS = '#pragma once\n' + (
@@ -43,16 +43,37 @@ function shortError(error) {
   return String(error?.message || error || '未知错误').slice(0, 500);
 }
 
+function mib(bytes) { return (bytes / (1024 * 1024)).toFixed(1); }
+
 async function compileSource(source, onProgress) {
+  onProgress('assets', '正在加载 C++17 编译器资源，资源解包后约 100 MiB…');
   let toolchain;
   try {
     toolchain = await import(new URL('clang-' + COMPILER_VERSION + '/bundle.js', ROOT));
-  } catch {
-    throw new Error('无法加载本地 C++ 编译器。请检查站点是否安装了固定版本的编译器资源。');
+  } catch (error) {
+    throw new Error('无法加载本站 C++17 编译器文件。请刷新后重试；仍失败请换 Chrome 或 Edge。详情：' + shortError(error));
   }
-  if (toolchain.version !== COMPILER_VERSION) throw new Error('本地编译器资源版本不匹配。');
-  const output = capture(LIMIT.diagnostics, false);
+  if (toolchain.version !== COMPILER_VERSION) throw new Error('本地编译器资源版本不匹配。请刷新页面后重试。');
   let progressAt = 0;
+  try {
+    // YoWASP accepts null to prepare its modules and standard library without running Clang.
+    await toolchain.runClang(null, {}, {
+      fetchProgress: ({ doneLength, totalLength }) => {
+        const now = Date.now();
+        if (totalLength && (now - progressAt > 500 || doneLength === totalLength)) {
+          progressAt = now;
+          const pct = Math.min(100, Math.floor(doneLength / totalLength * 100));
+          onProgress('assets', pct === 100
+            ? '编译器资源已收到，正在初始化 WebAssembly…'
+            : '正在加载 C++17 编译器资源 '+pct+'%（解包后 '+mib(doneLength)+' / '+mib(totalLength)+' MiB）…');
+        }
+      }
+    });
+  } catch (error) {
+    throw new Error('无法下载或初始化本站编译器资源。请保持页面前台、换稳定网络后重试。详情：' + shortError(error));
+  }
+  onProgress('compile', '正在本机编译 C++17…');
+  const output = capture(LIMIT.diagnostics, false);
   let files;
   try {
     files = await toolchain.runClang([
@@ -63,14 +84,7 @@ async function compileSource(source, onProgress) {
       bits: { 'stdc++.h': BITS }
     }, {
       stdout: output.sink('stdout'),
-      stderr: output.sink('stderr'),
-      fetchProgress: ({ doneLength, totalLength }) => {
-        const now = Date.now();
-        if (totalLength && (now - progressAt > 500 || doneLength === totalLength)) {
-          progressAt = now;
-          onProgress('加载本地编译器 ' + Math.min(100, Math.floor(doneLength / totalLength * 100)) + '%');
-        }
-      }
+      stderr: output.sink('stderr')
     });
   } catch (error) {
     if (!(error instanceof toolchain.Exit)) {
@@ -131,18 +145,30 @@ function childWork(data, ms, onProgress = () => {}) {
   return new Promise((resolve, reject) => {
     const worker = new Worker(import.meta.url, { type: 'module' });
     let settled = false;
-    const timer = setTimeout(() => finish({ timeout: true }), ms);
+    let idle, phase = data.role === 'compile' ? 'assets' : 'run';
+    const timer = setTimeout(() => finish({ timeout: true, phase }), ms);
+    function watchAssets() {
+      clearTimeout(idle);
+      if (data.role === 'compile' && phase === 'assets')
+        idle = setTimeout(() => finish({ timeout: true, phase, idle: true }), LIMIT.compileIdleMs);
+    }
+    watchAssets();
     function finish(result, error) {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      clearTimeout(idle);
       worker.terminate();
       if (error) reject(error);
       else resolve(result);
     }
     worker.onmessage = event => {
       const message = event.data;
-      if (message.kind === 'status') onProgress(message.message);
+      if (message.kind === 'status') {
+        phase = message.phase;
+        watchAssets();
+        onProgress(phase, message.message);
+      }
       else if (message.kind === 'done') finish(message.result);
       else if (message.kind === 'error') finish(null, new Error(message.message));
     };
@@ -169,17 +195,23 @@ function validate(detail) {
 
 async function runRequest(detail) {
   const id = detail.id;
-  const progress = message => self.postMessage({ id, type: 'progress', message });
+  const progress = (phase, message) => self.postMessage({ id, type: 'progress', phase, message });
   const inputs = validate(detail);
-  progress('正在本机编译 C++17…');
+  progress('assets', '正在启动 C++17 编译 Worker…');
   const built = await childWork({ role: 'compile', source: detail.source }, LIMIT.compileMs, progress);
-  if (built.timeout) throw new Error('编译超过 180 秒，已停止。首次加载请检查网络或编译器资源。');
+  if (built.timeout) {
+    if (built.phase === 'assets') throw new Error(built.idle
+      ? '编译器资源加载或初始化超过 45 秒没有进展，已停止。请保持页面前台，换稳定网络或用电脑 Chrome / Edge 重试；不代表代码有误。'
+      : '编译器资源准备超过 180 秒，已停止。请换稳定网络，或在电脑 Chrome / Edge 重试。');
+    throw new Error('本机编译超过 180 秒，已停止。请先试最短的程序；若仍失败，建议换电脑 Chrome 或 Edge。');
+  }
   const { executable, ...compile } = built;
   const results = [];
   if (compile.exitCode === 0) {
+    progress('prepare', '编译完成，正在准备运行程序…');
     const module = await WebAssembly.compile(executable);
     for (let i = 0; i < inputs.length; i++) {
-      progress('正在运行 ' + (i + 1) + ' / ' + inputs.length + '…');
+      progress('run', '正在运行 ' + (i + 1) + ' / ' + inputs.length + '…');
       const result = await childWork({ role: 'execute', module, input: inputs[i] }, LIMIT.runMs);
       results.push(result.timeout ? { stdout: '', stderr: '单组运行超过 3 秒，已停止。', exitCode: null, timedOut: true } : result);
     }
@@ -193,7 +225,7 @@ self.onmessage = async ({ data }) => {
   if (data.role) {
     try {
       if (data.role === 'compile') {
-        const result = await compileSource(data.source, message => self.postMessage({ kind: 'status', message }));
+        const result = await compileSource(data.source, (phase, message) => self.postMessage({ kind: 'status', phase, message }));
         self.postMessage({ kind: 'done', result }, result.executable ? [result.executable] : []);
       } else if (data.role === 'execute') {
         self.postMessage({ kind: 'done', result: await executeCase(data.module, data.input) });

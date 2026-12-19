@@ -11,7 +11,7 @@ self.onmessage=({data:{id,source,cases}})=>{
 `
 ;(async()=>{
   const server=createServer((req,res)=>{
-    if(req.url==='/ide-runner.js'){res.setHeader('Content-Type','text/javascript');return res.end(fixture)}
+    if(new URL(req.url,'http://localhost').pathname==='/ide-runner.js'){res.setHeader('Content-Type','text/javascript');return res.end(fixture)}
     if(req.url==='/'){res.setHeader('Content-Type','text/html');return res.end(readFileSync('index.html'))}
     res.statusCode=404;res.end()
   })

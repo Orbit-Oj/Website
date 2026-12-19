@@ -17,7 +17,7 @@ function ideMarkup(task,value){
     <div class="bar wrap"><h3>本地测试</h3><span class="sub">C++17 · 仅在此设备运行，不上传代码或输入</span></div>
     <label>自定义输入<textarea class="mono" id="ideInput" maxlength="65536" rows="4" spellcheck="false">${h(ideState.input)}</textarea></label>
     <div class="actions">${btn('ideSamples','运行样例','code','tint')}${btn('ideCustom','运行自定义输入','code','primary')}${btn('ideStop','停止')}</div>
-    <p class="sub" id="ideStatus" role="status" aria-live="polite"></p><div id="ideResults" class="stack"></div>
+    <p class="sub"><span id="ideStatus" role="status" aria-live="polite"></span><span id="ideElapsed" aria-hidden="true"></span></p><div id="ideResults" class="stack"></div>
   </section>`
 }
 function ideBind(){
@@ -35,7 +35,7 @@ function ideRefresh(){
   official.textContent=s.samples.length?'运行样例（'+s.samples.length+'）':'暂无可运行样例'
   query('ideCustom').disabled=!!s.worker
   query('ideStop').disabled=!s.worker
-  $('#ideStatus').textContent=s.status
+  ideRefreshStatus(s)
   const output=$('#ideResults')
   output.replaceChildren()
   for(const row of s.results||[]){
@@ -49,10 +49,20 @@ function ideRefresh(){
     output.append(card)
   }
 }
+function ideRefreshStatus(s){
+  const status=$('#ideStatus')
+  if(!status||page!=='task'||s.task!==active)return
+  const seconds=s.worker?Math.floor((Date.now()-s.startedAt)/1000):0
+  if(status.textContent!==s.status)status.textContent=s.status
+  const elapsed=$('#ideElapsed'),time=seconds>=3?'（已等待 '+seconds+' 秒）':''
+  if(elapsed&&elapsed.textContent!==time)elapsed.textContent=time
+}
 function ideStop(message){
   const s=ideState
   if(!s?.worker)return
   clearTimeout(s.timer)
+  clearTimeout(s.startupTimer)
+  clearInterval(s.progressInterval)
   s.observer?.disconnect()
   s.worker.terminate();s.worker=null
   if(message)s.status=message
@@ -77,19 +87,28 @@ function ideRun(kind){
     s.results=[];s.status='代码或样例过大：代码最多 256 KB，每个输入最多 64 KB，最多同时运行 16 组。';ideRefresh();return
   }
   s.results=[];s.status='正在初始化本机编译器，首次可能需要下载工具文件…'
+  s.startedAt=Date.now()
   const id=++ideSequence
   let worker
   try{
-    worker=new Worker(new URL('./ide-runner.js',document.baseURI),{type:'module'})
+    worker=new Worker(new URL('./ide-runner.js?v=20261219-compiler-stages',document.baseURI),{type:'module'})
     s.worker=worker
-    s.timer=setTimeout(()=>{if(s.worker===worker)ideStop('运行超时，已停止。')},250000)
+    s.startupTimer=setTimeout(()=>{if(s.worker===worker)ideStop('本地编译 Worker 启动超过 25 秒，已停止。请刷新、保持页面前台后重试；也可以换电脑 Chrome 或 Edge。')},25000)
+    s.progressInterval=setInterval(()=>{if(s.worker===worker)ideRefreshStatus(s)},1000)
+    s.timer=setTimeout(()=>{if(s.worker===worker)ideStop('本地测试超过 250 秒，已停止。请缩小输入或换电脑 Chrome / Edge 重试。')},250000)
     s.observer=new MutationObserver(()=>{if(s.worker===worker&&(page!=='task'||active!==s.task))ideStop()})
     s.observer.observe($('#view'),{childList:true})
-    worker.onerror=()=>{if(s.worker===worker)ideStop('本机编译器加载失败，请检查站点工具文件及浏览器支持。')}
+    worker.onerror=event=>{
+      event.preventDefault()
+      if(s.worker===worker)ideStop('本地编译环境启动或运行失败。请刷新、保持页面前台后重试；也可换电脑 Chrome 或 Edge。'+(event.message?' 详情：'+String(event.message).slice(0,200):''))
+    }
+    worker.onmessageerror=()=>{if(s.worker===worker)ideStop('浏览器无法读取本地编译结果；请刷新后重试。')}
     worker.onmessage=event=>{
       const m=event.data
       if(s.worker!==worker||m?.id!==id)return
-      if(m.type==='progress'){s.status=String(m.message||'正在本机运行…');ideRefresh();return}
+      if(!['progress','error','result'].includes(m.type))return
+      clearTimeout(s.startupTimer)
+      if(m.type==='progress'){s.status=String(m.message||'正在本机运行…');ideRefreshStatus(s);return}
       if(m.type==='error'){ideStop(String(m.message||'本机运行失败。'));return}
       if(m.type!=='result')return
       if(m.compile?.stderr||m.compile?.stdout||m.compile?.exitCode)
