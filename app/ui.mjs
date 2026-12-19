@@ -226,11 +226,30 @@ function register(){
   <h3>2. 接受组织邀请</h3><p class="sub">等待自动化处理，接受邀请后系统将同步成员身份。无需创建新的 GitHub 账号。</p><div class="actions">${ext(inviteAccept,'接受组织邀请')}${ext(registrationStatus,'查询我的注册申请')}</div>
   <h3>3. 登录 Orbit OJ</h3><p class="sub">看到注册完成回执后，创建本人细粒度 Token。令牌不会被上传到注册申请或我们的仓库。</p><div class="actions">${btn('login','已注册，去登录','user','primary')}</div></section>`)
 }
+const deviceMailboxStorageKey='orbit.device.mail.v1'
+let deviceRememberKey=null
+function forgetDeviceMailbox(){
+  try{localStorage.removeItem(deviceMailboxStorageKey);return true}catch{return false}
+}
+async function resumeRememberedMailbox(){
+  if(!deviceRememberKey||!mailAccess||!me||!mail.keys[me.id])return
+  const started=session,who=me.id,rememberKey=deviceRememberKey,pub=mail.keys[who]
+  try{
+    const envelope=localStorage.getItem(deviceMailboxStorageKey)
+    if(!envelope)return
+    const key=await restoreMailboxOnDevice(envelope,who,pub,rememberKey)
+    if(session===started&&me?.id===who&&deviceRememberKey===rememberKey&&mailAccess&&mail.keys[who]===pub&&localStorage.getItem(deviceMailboxStorageKey)===envelope){
+      secret=key
+      if(page==='mail')mailPage()
+    }
+  }catch{/* Use the existing mailbox passphrase flow if this cache is lost or invalid. */}
+}
 function savedDeviceCredential(){
   try{return localStorage.getItem(deviceCredentialKey)}catch{return null}
 }
 function forgetDeviceCredential(){
-  try{localStorage.removeItem(deviceCredentialKey);return true}catch{return false}
+  const mailRemoved=forgetDeviceMailbox()
+  try{localStorage.removeItem(deviceCredentialKey);return mailRemoved}catch{return false}
 }
 function login(useToken=false){
   const saved=savedDeviceCredential()
@@ -239,7 +258,8 @@ function login(useToken=false){
     if(!pendingForm())return
     const view=await signIn(cred)
     if(!pendingForm()||!await loadSession(view,cred))return
-    const note=onSuccess?.()
+    const s=session, note=await onSuccess?.()
+    if(s!==session||!me)return
     toast('已连接小组 · '+me.login+(note?' · '+note:''))
     startSync()
   }
@@ -248,22 +268,36 @@ function login(useToken=false){
     dialog('解锁 Orbit OJ',`<p>本浏览器有一份加密保存的 GitHub Token。输入你为本站设置的解锁口令，不是 GitHub 密码。</p>
       <label>本机解锁口令<input type="password" name="vaultPass" autocomplete="current-password" maxlength="256" required></label>
       <div class="actions">${btn('loginToken','改用 GitHub Token')}${btn('forgetDeviceCredential','忘记此设备')}</div>`,
-    async data=>{const cred=await unsealDeviceCredential(saved,data.get('vaultPass'));if(savedDeviceCredential()!==saved)throw new Error('这份登录凭证已被更新或删除，请重新打开登录。');await finish(cred)},'解锁并登录')
+    async data=>{
+      const {credential,key}=await openDeviceCredential(saved,data.get('vaultPass'))
+      if(savedDeviceCredential()!==saved)throw new Error('这份登录凭证已被更新或删除，请重新打开登录。')
+      await finish(credential,async()=>{
+        if(savedDeviceCredential()!==saved)return '本机凭证已更改'
+        deviceRememberKey=key
+        await resumeRememberedMailbox()
+      })
+    },'解锁并登录')
     form=modal.querySelector('form')
     return
   }
   const available=!!globalThis.crypto?.subtle
-  dialog('登录 Orbit OJ',`<div class="bar wrap"><span class="sub">还没有 Orbit-OJ 账号？</span>${btn('register','注册新账号','plus','primary')}</div><p>使用本人 GitHub 账号创建的细粒度访问令牌。默认只保留到当前页面关闭或刷新。</p><div class="note">资源所有者选择 Orbit-Oj，仅选择 Users、Database 和 Submissions。如已获信箱库访问授权，再选择 Mail。授权 Contents 只读、Issues 读写。只在可信版本中输入，不要把令牌发给别人。</div><div class="actions">${ext(personalTokenUrl,'GitHub 创建个人令牌')}${ext(registrationStatus,'检查注册状态')}${saved?btn('loginUnlock','返回解锁'):''}</div><label>本次会话的 GitHub Token<input type="password" name="token" autocomplete="off" placeholder="github_pat_…" required></label>
-  ${available?`<label class="flex"><input type="checkbox" name="remember">记住此设备（加密保存）</label><fieldset class="device-vault-fields" disabled hidden><label>设置本机解锁口令<input type="password" name="vaultPass" autocomplete="new-password" minlength="12" maxlength="256" required></label><small>至少 12 个字符，请使用独立口令。下次刷新仍需解锁；不要在公共设备启用。</small></fieldset>`:''}`,
+  dialog('登录 Orbit OJ',`<div class="bar wrap"><span class="sub">还没有 Orbit-OJ 账号？</span>${btn('register','注册新账号','plus','primary')}</div><p>使用本人 GitHub 账号创建的细粒度访问令牌。记住此设备默认开启。不想保存时可取消勾选，只在当前页面使用。</p><div class="note">资源所有者选择 Orbit-Oj，仅选择 Users、Database 和 Submissions。如已获信箱库访问授权，再选择 Mail。授权 Contents 只读、Issues 读写。只在可信版本中输入，不要把令牌发给别人。</div><div class="actions">${ext(personalTokenUrl,'GitHub 创建个人令牌')}${ext(registrationStatus,'检查注册状态')}${saved?btn('loginUnlock','返回解锁'):''}</div><label>本次会话的 GitHub Token<input type="password" name="token" autocomplete="off" placeholder="github_pat_…" required></label>
+  ${available?`<label class="flex"><input type="checkbox" name="remember" checked>记住此设备（加密保存）</label><fieldset class="device-vault-fields"><label>设置本机解锁口令<input type="password" name="vaultPass" autocomplete="new-password" minlength="12" maxlength="256" required></label><small>至少 12 个字符，请使用独立口令。下次刷新仍需解锁；不要在公共设备启用。</small></fieldset>`:''}`,
   async data=>{
     const temp=data.get('token').trim()
     check(isOrbitCredential(temp),'请使用仅授权指定仓库的细粒度令牌')
     const remember=data.has('remember')
     let envelope
-    if(remember)envelope=await sealDeviceCredential(temp,data.get('vaultPass'))
+    if(remember)envelope=await prepareDeviceCredential(temp,data.get('vaultPass'))
     await finish(temp,()=>{
+      deviceRememberKey=null
       if(!remember)return saved&&!forgetDeviceCredential()?'未能删除旧的本机凭证':''
-      try{localStorage.setItem(deviceCredentialKey,envelope);return '已加密保存'}catch{return '浏览器无法保存，仅本次登录'}
+      try{
+        forgetDeviceMailbox()
+        localStorage.setItem(deviceCredentialKey,envelope.envelope)
+        deviceRememberKey=envelope.key
+        return '已加密保存'
+      }catch{return '浏览器无法保存，仅本次登录'}
     })
   },'验证成员身份')
   form=modal.querySelector('form')
@@ -275,7 +309,7 @@ function login(useToken=false){
   }
 }
 function confirmForgetDeviceCredential(){
-  dialog('忘记此设备',`<p>删除此浏览器加密保存的登录凭证。不会撤销 GitHub Token，也不会清除草稿和收藏。</p>`,
+  dialog('忘记此设备',`<p>删除此浏览器加密保存的登录凭证和信箱解锁缓存。不会撤销 GitHub Token，也不会清除信箱加密备份、草稿或收藏。</p>`,
     ()=>{check(forgetDeviceCredential(),'无法删除本机凭证，请清除该站点的浏览器数据');login(true);return false},'删除本机凭证')
 }
 function roleRequest(target){
@@ -302,7 +336,7 @@ async function loadSession(v,cred){
   return true
 }
 function logout(){
-  session++;secret=null;token='';me=null;mailAccess=false;mail=empty('Mail');records=empty('Submissions');roster={members:[]}
+  session++;secret=null;deviceRememberKey=null;token='';me=null;mailAccess=false;mail=empty('Mail');records=empty('Submissions');roster={members:[]}
   pending.clear();modal.close();modal.innerHTML='';sharedCatalog=null;localHeaders=[];assemble();restorePacks();active='';part='';thread='';statusLine=''
   currentList=currentTopic=contestId='';tabForum='全部';profileTab='overview';taskReturn='bank'
   setPrefs();matchClear();page='home';localPage=1;rememberRoute(true);render();window.scrollTo(0,0)
@@ -476,17 +510,25 @@ function mailboxSetup(){
   dialog(pub?'解锁信箱':'开通信箱',`<p>${pub?'用本机加密备份或从其他设备导入的备份解锁。':'密钥在本机生成。请保存加密备份，忘记口令或丢失备份将无法恢复历史正文。'}</p>
     <div class="note">只上传公钥与加密正文。参与人、时间和已读进度等元数据对可读私信库的成员可见。</div>
     <label>本机信箱口令（请勿使用 GitHub 密码）<input type="password" minlength="12" required autocomplete="off" name="pass" placeholder="至少 12 个字符"></label>
-    ${pub||copy?'<label>导入本人的加密备份<input name="backup" type="file" accept=".json" '+(copy?'':'required')+'></label>':''}`,
+    ${pub||copy?'<label>导入本人的加密备份<input name="backup" type="file" accept=".json" '+(copy?'':'required')+'></label>':''}
+    ${deviceRememberKey?'<label class="flex"><input type="checkbox" name="rememberMail" checked>在此设备加密记住信箱</label><small>下一次使用 Orbit OJ 的本机解锁口令登录后，信箱也会打开。不保存信箱口令。</small>':'<small>如需记住信箱，请先用「记住此设备」登录 Orbit OJ。</small>'}`,
     async d=>{
-      const who=me.id,s=session,pw=d.get('pass'),f=d.get('backup')
+      const who=me.id,s=session,pw=d.get('pass'),f=d.get('backup'),activeDeviceKey=deviceRememberKey
       let bundle=copy
       if(f?.size){check(f.size<16000);bundle=JSON.parse(await f.text())}
       if(!bundle&&!pub)bundle=await makeMailbox(who,pw)
-      const k=await unlock(bundle,who,pw,pub)
+      const cached=activeDeviceKey&&d.has('rememberMail')?await rememberMailboxOnDevice(bundle,who,pw,pub,activeDeviceKey):null
+      const k=cached?.key??await unlock(bundle,who,pw,pub)
       check(session===s&&modal.open)
       if(!pub||f?.size)check(save('mailkey',bundle),'无法保存加密备份')
       if(!pub){download('Orbit-Mail-'+who+'.json',bundle);await sendRequest('Mail',request('key',{pub:bundle.pub}))}
       if(session!==s)return
+      if(activeDeviceKey&&deviceRememberKey===activeDeviceKey){
+        if(!d.has('rememberMail'))forgetDeviceMailbox()
+        else if(cached?.envelope){
+          try{localStorage.setItem(deviceMailboxStorageKey,cached.envelope)}catch{toast('浏览器无法保存信箱，本次已解锁')}
+        }else toast('信箱未能加密保存，本次已解锁')
+      }
       secret=k;mailPage()
     },pub?'在此设备解锁':'生成备份并登记公钥')
 }
@@ -506,7 +548,7 @@ function mailPage(){
   if(me&&!mailAccess){$('#view').innerHTML=`<div class="page-head"><h1>站内信</h1></div>${blank('lock','信箱暂未授权','题库与评测记录仍可正常使用。信箱需要额外的隐私授权。')}`;return}
 
   const my=me?.id
-  $('#view').innerHTML=`<div class="bar wrap"><h1>站内信</h1><div class="actions">${my?btn('refresh','刷新','sync'):''}${secret&&mail.keys[my]?btn('group','建群','plus')+btn('compose','写私信','edit','primary'):''}</div></div><div class="space" id="box"></div>`
+  $('#view').innerHTML=`<div class="bar wrap"><h1>站内信</h1><div class="actions">${my?btn('refresh','刷新','sync'):''}${secret&&mail.keys[my]?icon('lock','锁定信箱并忘记本机解锁','lock')+btn('group','建群','plus')+btn('compose','写私信','edit','primary'):''}</div></div><div class="space" id="box"></div>`
   if(!my){$('#box').innerHTML=blank('lock','登录后打开信箱','与小组成员交换消息，或创建加密群聊。',btn('login','成员登录','lock','primary'));return}
   if(!secret||!mail.keys[my]){
     const awaiting=secret&&!mail.keys[my]
@@ -519,7 +561,7 @@ function mailPage(){
     return
   }
   const title=t=>t.ids.length===2?label(t.ids.find(uid=>uid!==my)):'群聊 · '+t.ids.map(label).join('、')
-  $('#box').innerHTML=`<div class="split"><div class="panel"><div class="bar"><h3>会话</h3>${icon('lock','锁定','lock')}</div>
+  $('#box').innerHTML=`<div class="split"><div class="panel"><div class="bar"><h3>会话</h3></div>
      ${conversations.map(([id,t])=>`<button class="choice ${id===thread?'selected':''}" data-a="thread:${h(id)}"><div class="bar"><b>${h(title(t))}</b>${inboxEntry(t,my)?'<span class="badge">'+inboxEntry(t,my)+'</span>':''}</div><small>${time(t.messages.at(-1).at)}</small></button>`).join('')}</div>
      <div id="letters" class="panel">${blank('mail','选择会话','打开会话后可以解密正文。')}</div></div>`
   if(mail.threads[thread]?.ids.includes(my))readLetters($('#letters'),thread,my).catch(e=>toast(friendly(e)))
@@ -645,7 +687,7 @@ async function act(action,button){
   }
   if(a==='unlock')mailboxSetup()
   if(a==='backup')download('Orbit-Mail-'+me.id+'.json',local('mailkey'))
-  if(a==='lock'){secret=null;mailPage()}
+  if(a==='lock'){secret=null;const forgotten=forgetDeviceMailbox();mailPage();if(!forgotten)toast('未能删除信箱解锁缓存，请清除该站点的浏览器数据')}
   if(a==='thread'){thread=k;localPage=1;mailPage()}
   if(a==='older'){localPage++;mailPage()}
   if(a==='compose'||a==='group')compose(a==='group')

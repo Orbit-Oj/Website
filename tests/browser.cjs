@@ -169,7 +169,7 @@ const assert=require('node:assert/strict')
       await click('close')
       for(role of ['member','admin']){
         if(role==='admin')submissions.bindings={...submissions.bindings,'225:ybt':{id:'deaddead-aaaa-4aaa-aaaa-aaaaaaaaaaaa',by:'225',oj:'ybt',handle:'Uid883263',status:'pending'}}
-        await click('login');await p.fill('input[name=token]','github_pat_'+'fixture')
+        await click('login');await p.locator('input[name=remember]').uncheck();await p.fill('input[name=token]','github_pat_'+'fixture')
         await p.locator('dialog button[type=submit]').click()
         await p.locator('dialog').waitFor({state:'hidden'})
         await click('nav:home')
@@ -324,7 +324,7 @@ const assert=require('node:assert/strict')
         await click('logout')
       }
       role='owner'
-      await click('login');await p.fill('input[name=token]','github_pat_fixture');await submit()
+      await click('login');await p.locator('input[name=remember]').uncheck();await p.fill('input[name=token]','github_pat_fixture');await submit()
       await click('nav:user');await click('profile:members');await within()
       await click('roleRequest:225')
       const roleUrl=new URL(await p.getByRole('link',{name:'提交角色变更'}).getAttribute('href'))

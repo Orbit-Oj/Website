@@ -29,3 +29,22 @@ test('remember-device encryption refuses weak input and malformed credentials',a
   await assert.rejects(sealDeviceCredential(token,'short'),/12–256/)
   await assert.rejects(sealDeviceCredential('not a token',pass),/细粒度/)
 })
+
+test('mailbox device cache restores a non-exportable key only under the matching account and vault',async()=>{
+  const {prepareDeviceCredential,openDeviceCredential}=await import('../lib/credentials.mjs')
+  const {makeMailbox,rememberMailboxOnDevice,restoreMailboxOnDevice}=await import('../lib/mail.mjs')
+  const mailPassword='Only a synthetic mailbox password'
+  const [vault,bundle]=await Promise.all([prepareDeviceCredential(token,pass),makeMailbox('123',mailPassword)])
+  const remembered=await rememberMailboxOnDevice(bundle,'123',mailPassword,bundle.pub,vault.key)
+  assert.equal(remembered.key.extractable,false)
+  assert.ok(remembered.envelope&&!remembered.envelope.includes(mailPassword))
+  const reopened=await openDeviceCredential(vault.envelope,pass)
+  const restored=await restoreMailboxOnDevice(remembered.envelope,'123',bundle.pub,reopened.key)
+  assert.equal(restored.extractable,false)
+  const ephemeral=await crypto.subtle.importKey('spki',Buffer.from(bundle.pub,'base64'),{name:'RSA-OAEP',hash:'SHA-256'},false,['encrypt'])
+  const cipher=await crypto.subtle.encrypt({name:'RSA-OAEP'},ephemeral,new Uint8Array([5,12]))
+  assert.deepEqual(new Uint8Array(await crypto.subtle.decrypt({name:'RSA-OAEP'},restored,cipher)),new Uint8Array([5,12]))
+  await assert.rejects(restoreMailboxOnDevice(remembered.envelope,'456',bundle.pub,reopened.key))
+  const replacement=await prepareDeviceCredential(token,pass)
+  await assert.rejects(restoreMailboxOnDevice(remembered.envelope,'123',bundle.pub,replacement.key))
+})
