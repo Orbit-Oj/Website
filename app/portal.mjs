@@ -446,6 +446,17 @@ function profilePage(){
     }
   }
 }
+const bindingReviewsInFlight=new Set()
+function bindingReviewPending(ticket){
+  return bindingReviewsInFlight.has(session+':'+ticket)||[...pending.values()].some(entry=>entry.bindingTicket===ticket)
+}
+async function submitBindingReview(payload){
+  const key=session+':'+payload.ticket
+  if(bindingReviewPending(payload.ticket)){toast('这条审核已提交，请等待处理');return}
+  bindingReviewsInFlight.add(key)
+  try{await sendRequest('Submissions',request('review',payload))}
+  finally{bindingReviewsInFlight.delete(key)}
+}
 function portalAction(a,k){
   if(a==='drawer')drawer(true)
   if(a==='drawer-close'){drawer(false);$('[data-a=drawer]')?.focus()}
@@ -456,14 +467,14 @@ function portalAction(a,k){
   if(a==='homebind'){go('home');$('.binds')?.scrollIntoView({block:'center'})}
   if(a==='reviews')reviews()
   if(a==='approve'||a==='reject'){
+    if(bindingReviewPending(k)){toast('这条审核已提交，请等待处理');return}
     const entry=Object.values(records.bindings||{}).find(b=>b.id===k)
     if(a==='approve'&&entry?.oj==='ybt'){
       dialog('审核信息学奥赛一本通绑定',`<p>请在原站核对 UID <strong>${h(entry.handle)}</strong> 确属 ${h(label(entry.by))}，不收集密码。</p>${ext(accessUrl('ybt',entry.handle),'查看原站资料')}<label class="flex"><input name="ownership" type="checkbox" required> 我已核对本人及其一本通账号</label>`,
-        async data=>{check(data.get('ownership')==='on','请先核对账号所有权');await sendRequest('Submissions',request('review',{ticket:k,accept:true,ownershipConfirmed:true}))},'确认通过')
+        async data=>{check(data.get('ownership')==='on','请先核对账号所有权');await submitBindingReview({ticket:k,accept:true,ownershipConfirmed:true})},'确认通过')
       return
     }
-    const req=request('review',{ticket:k,accept:a==='approve'})
-    return sendRequest('Submissions',req).then(()=>modal.close())
+    return submitBindingReview({ticket:k,accept:a==='approve'}).then(()=>modal.close())
   }
   if(a==='allbank'||a==='zone'){matchClear();if(a==='zone')filter.zone=k;go('bank')}
   if(a==='progressFilter'){taskFilter=k;localPage=1;catalog()}

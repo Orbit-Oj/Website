@@ -168,7 +168,9 @@ const assert=require('node:assert/strict')
       assert.equal(await p.locator('dialog input').count(),0)
       await click('close')
       for(role of ['member','admin']){
-        if(role==='admin')submissions.bindings={...submissions.bindings,'225:ybt':{id:'deaddead-aaaa-4aaa-aaaa-aaaaaaaaaaaa',by:'225',oj:'ybt',handle:'Uid883263',status:'pending'}}
+        if(role==='admin')submissions.bindings={...submissions.bindings,
+          '225:ybt':{id:'deaddead-aaaa-4aaa-aaaa-aaaaaaaaaaaa',by:'225',oj:'ybt',handle:'Uid883263',status:'pending'},
+          '225:cf':{id:'deaddead-bbbb-4aaa-aaaa-aaaaaaaaaaaa',by:'225',oj:'cf',handle:'mock_cf_user',status:'pending'}}
         await click('login');await p.locator('input[name=remember]').uncheck();await p.fill('input[name=token]','github_pat_'+'fixture')
         await p.locator('dialog button[type=submit]').click()
         await p.locator('dialog').waitFor({state:'hidden'})
@@ -200,7 +202,18 @@ const assert=require('node:assert/strict')
           await within()
         }else{
           await click('reviews')
-          assert.equal(await p.locator('[data-a^="approve:"]').count(),1)
+          assert.equal(await p.locator('[data-a^="approve:"]').count(),2)
+          const cfReview='deaddead-bbbb-4aaa-aaaa-aaaaaaaaaaaa'
+          const cfApprove=p.locator('[data-a="approve:'+cfReview+'"]')
+          // Two activations before the first Issue response must not enqueue two reviews.
+          await cfApprove.evaluate(button=>{button.click();button.click()})
+          await p.locator('dialog').waitFor({state:'hidden'})
+          const reviewsForCf=()=>commands.filter(command=>command.op==='review'&&command.p.ticket===cfReview)
+          assert.equal(reviewsForCf().length,1)
+          await click('reviews')
+          await cfApprove.click()
+          await p.getByText('这条审核已提交，请等待处理',{exact:true}).waitFor()
+          assert.equal(reviewsForCf().length,1)
           await click('approve:deaddead-aaaa-4aaa-aaaa-aaaaaaaaaaaa')
           assert(await p.locator('dialog input[name=ownership]').getAttribute('required')!==null)
           await p.locator('dialog input[name=ownership]').check();await submit()

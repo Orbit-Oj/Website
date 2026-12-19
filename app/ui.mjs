@@ -381,7 +381,7 @@ async function sendRequest(scope,req){
   check(scope!=='Mail'||mailAccess,'信箱尚未授权')
   const s=session, ticket=await enqueue(token,scope,req)
   if(s!==session)return
-  pending.set(req.id,{scope,ticket})
+  pending.set(req.id,{scope,ticket,bindingTicket:req.op==='review'?req.p.ticket:null})
   toast('请求 #'+ticket+' 已排队，可继续练习')
   async function poll(i){
     if(session!==s||!pending.has(req.id))return

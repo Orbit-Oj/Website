@@ -124,3 +124,42 @@ test('own imports cannot overwrite existing records or choose another handle',as
   await assert.rejects(run('3','ownImport',{oj:'ybt',rows:[fixture]},state))
   await assert.rejects(run('2','ownImport',{oj:'ybt',handle:'Uid999',rows:[fixture]},state))
 })
+
+test('only an identical, still-current binding review can be receipted again',async()=>{
+  const pending=(await run('2','bind',{oj:'ybt',handle:'123456'})).state
+  const ticket=pending.bindings['2:ybt'].id
+  const payload={ticket,accept:true,ownershipConfirmed:true}
+  const original=request('review',payload)
+  const done=await run('1','review',payload,pending,{req:original})
+  const repeat=await run('1','review',payload,done.state,{now:'2026-12-19T00:16:00.000Z'})
+  assert.equal(repeat.summary,'绑定已通过')
+  assert.deepEqual(repeat.state.bindings,done.state.bindings)
+  const receiptId=Object.keys(repeat.state.done).find(id=>!done.state.done[id])
+  assert.ok(receiptId)
+  assert.equal(repeat.state.done[receiptId].summary,'绑定已通过')
+  assert.equal(JSON.parse(repeat.files['audit/'+receiptId+'.json']).actor,'1')
+  assert.deepEqual(await run('1','review',payload,repeat.state,{req:original}),{duplicate:true,summary:'绑定已通过'})
+  await assert.rejects(run('1','review',{ticket,accept:false},repeat.state),/已处理/)
+  await assert.rejects(run('4','review',payload,repeat.state),/已处理/)
+  await assert.rejects(run('1','review',{ticket,accept:true},repeat.state),/核验/)
+  await assert.rejects(run('3','review',payload,repeat.state),/无权审核/)
+  const demoted={members:roster.members.map(m=>m.id==='1'?{...m,role:'member'}:m)}
+  await assert.rejects(run('1','review',payload,repeat.state,{roster:demoted}),/无权审核/)
+  const noApplicant={members:roster.members.filter(m=>m.id!=='2')}
+  await assert.rejects(run('1','review',payload,repeat.state,{roster:noApplicant}),/尚未受邀/)
+  const badOwnership=structuredClone(repeat.state)
+  delete badOwnership.bindings['2:ybt'].ownershipVerified
+  await assert.rejects(run('1','review',payload,badOwnership),/核验/)
+  const revoked=(await run('2','unlink',{oj:'ybt',ticket},repeat.state)).state
+  await assert.rejects(run('1','review',payload,revoked),/已处理/)
+  // Same request ID retrieves the immutable prior receipt but cannot rewrite revoked state.
+  assert.deepEqual(await run('1','review',payload,revoked,{req:original}),{duplicate:true,summary:'绑定已通过'})
+  assert.equal(linksFor(roster.members[1],revoked).ybt,null)
+  const newPending=(await run('2','bind',{oj:'ybt',handle:'123456'},revoked)).state
+  await assert.rejects(run('1','review',payload,newPending),/已处理/)
+  const rejected=await run('1','review',{ticket,accept:false},pending)
+  const rejectedRetry=await run('1','review',{ticket,accept:false},rejected.state)
+  assert.equal(rejectedRetry.summary,'绑定已驳回')
+  assert.deepEqual(rejectedRetry.state.bindings,rejected.state.bindings)
+  await assert.rejects(run('1','review',payload,rejectedRetry.state),/已处理/)
+})

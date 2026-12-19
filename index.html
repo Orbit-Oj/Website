@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#172449">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-4ygWJzJOhpAFON1yBCD1er26+cjDk8g+RAcJ7deT18g='; style-src 'unsafe-inline'; img-src data: https://cdn.luogu.com.cn https://img.atcoder.jp https://atcoder.jp https://codeforces.com https://espresso.codeforces.com https://assets.codeforces.com https://ybt.ssoier.cn; connect-src https://api.github.com https://cdn.luogu.com.cn 'self'; worker-src 'self'; manifest-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-bTXionETfqX322GT2k31+uWtlB3YsIs5b/Kvr4eeppk='; style-src 'unsafe-inline'; img-src data: https://cdn.luogu.com.cn https://img.atcoder.jp https://atcoder.jp https://codeforces.com https://espresso.codeforces.com https://assets.codeforces.com https://ybt.ssoier.cn; connect-src https://api.github.com https://cdn.luogu.com.cn 'self'; worker-src 'self'; manifest-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none'">
 <title>Orbit OJ · 算法训练</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Ccircle cx='20' cy='20' r='17' fill='%235062ff'/%3E%3Cellipse cx='20' cy='20' rx='19' ry='7' transform='rotate(-25 20 20)' stroke='white' stroke-width='2' fill='none'/%3E%3C/svg%3E">
 <style>*{box-sizing:border-box} :root{font:14px/1.6 Inter,"Segoe UI","PingFang SC","Microsoft Yahei",system-ui,sans-serif;color:#142340;background:#f6f8fc;--blue:#354fe1;--line:#e4e9f1;--sub:#687994;--mint:#11a888}body,h1,h2,h3,p{margin:0}body:has(dialog[open]){overflow:hidden}button,input,textarea,select{font:inherit;color:inherit}button,a,input,select{touch-action:manipulation}button,a{cursor:pointer;transition:background .15s,color .15s}button{border:none;background:none;padding:0}a{text-decoration:none;color:var(--blue)}[hidden]{display:none!important}svg{vertical-align:middle;flex-shrink:0}a:focus-visible,button:focus-visible{outline:3px solid #97a6ff;outline-offset:3px;border-radius:6px}button:disabled{opacity:.55;cursor:progress}h1{font-size:25px;line-height:1.35;letter-spacing:-.7px}h2{font-size:19px;line-height:1.45}h3{font-size:15px}p{line-height:1.85}small,.sub{color:var(--sub);font-size:13px}.tiny{font-size:12px}.mono,code,pre,textarea.code{font-family:ui-monospace,Consolas,monospace}pre{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.8;background:#f3f6fb;padding:14px;border-radius:10px;font-size:13px}summary{cursor:pointer}details{margin:12px 0}.flex,.bar,.actions,.btn,.nav,.brand,.icon,.pill{display:flex;align-items:center;gap:10px}.bar{justify-content:space-between}.actions{flex-wrap:wrap;gap:8px}.wrap{flex-wrap:wrap}.grow{flex:1;min-width:0}.stack{display:grid;gap:16px;align-content:start;min-width:0}.space{margin-top:16px}.panel{background:#fff;border:1px solid var(--line);border-radius:16px;padding:22px;min-width:0}.btn{display:inline-flex;justify-content:center;min-height:39px;background:white;border-radius:9px;border:1px solid #dfe4ed;padding:8px 14px;gap:7px;line-height:1.5;white-space:nowrap;font-weight:550;font-size:13px;color:#304062}.btn:hover,.icon:hover{background:#edf1fe;color:var(--blue)}.primary{background:var(--blue);color:white;border-color:transparent}.primary:hover{color:white;background:#243dc5}.icon{width:34px;height:34px;border-radius:8px;justify-content:center;color:#8391a9}.selected{color:var(--blue);background:#eff2ff}.star.on{color:#ea9a0a}.star.on svg{fill:#ffd677}.link{color:var(--blue);font-weight:550}.pill{display:inline-flex;font-weight:550;border-radius:6px;padding:3px 9px;font-size:12px;line-height:1.5;background:#f0f3f9;color:#586b8c;gap:5px}.green{color:#087b62;background:#e2f7f1}.blue{color:#3f54cc;background:#edf0ff}.amber{color:#a96007;background:#fff2d6}.badge{background:var(--blue);color:white;min-width:18px;border-radius:99px;font-size:11px;padding:0 6px;text-align:center}.iconlabel{color:var(--sub);font-size:12px;letter-spacing:.6px}
@@ -931,6 +931,22 @@ function ensureFree(oj,handle,actor,state,roster){
     check(!saved||saved.toLowerCase()!==handle.toLowerCase(),'该账号已绑定其他成员')
   }
 }
+// A stale retry is safe only while the same reviewer and decision remain current.
+function bindingReviewTarget(state,roster,user,p){
+  strict(p,['ticket','accept','ownershipConfirmed'])
+  check(elevated(user)&&isId(p.ticket)&&typeof p.accept==='boolean','无权审核')
+  const b=Object.values(state.bindings||{}).find(x=>x.id===p.ticket)
+  const status=p.accept?'approved':'rejected'
+  const repeat=b?.status===status&&b.reviewer===user.id
+  check(repeat||b?.status==='pending','请求已处理或撤回')
+  check(b.by!==user.id||user.role==='owner','管理员不能自审')
+  member(roster,b.by)
+  if(p.accept){
+    if(b.oj==='ybt')check(p.ownershipConfirmed===true&&(!repeat||b.ownershipVerified===true),'请核验一本通账号归属后再通过')
+    ensureFree(b.oj,b.handle,b.by,state,roster)
+  }
+  return {b,status,repeat}
+}
 function topicText(value,max){
   const t=field(value,max).trim()
   check(!/github_pat_|gh[pousr]_[A-Za-z0-9]{20,}|-----BEGIN .*PRIVATE KEY-----/.test(t),'内容包含疑似凭证')
@@ -951,18 +967,11 @@ function applyCommunity(s,roster,user,req,now){
     return '绑定已申请，等待核验'
   }
   if(op==='review'){
-    strict(p,['ticket','accept','ownershipConfirmed'])
-    check(elevated(user)&&isId(p.ticket)&&typeof p.accept==='boolean','无权审核')
-    const b=Object.values(s.bindings).find(x=>x.id===p.ticket)
-    check(b?.status==='pending','请求已处理或撤回')
-    check(b.by!==actor||user.role==='owner','管理员不能自审')
-    member(roster,b.by)
-    if(p.accept){
-      if(b.oj==='ybt')check(p.ownershipConfirmed===true,'请核验一本通账号归属后再通过')
-      ensureFree(b.oj,b.handle,b.by,s,roster)
-      if(b.oj==='ybt')b.ownershipVerified=true
+    const {b,status,repeat}=bindingReviewTarget(s,roster,user,p)
+    if(!repeat){
+      if(p.accept&&b.oj==='ybt')b.ownershipVerified=true
+      b.status=status;b.reviewer=actor;b.reviewed=now
     }
-    b.status=p.accept?'approved':'rejected';b.reviewer=actor;b.reviewed=now
     return p.accept?'绑定已通过':'绑定已驳回'
   }
   if(op==='unlink'){
@@ -1938,7 +1947,7 @@ async function sendRequest(scope,req){
   check(scope!=='Mail'||mailAccess,'信箱尚未授权')
   const s=session, ticket=await enqueue(token,scope,req)
   if(s!==session)return
-  pending.set(req.id,{scope,ticket})
+  pending.set(req.id,{scope,ticket,bindingTicket:req.op==='review'?req.p.ticket:null})
   toast('请求 #'+ticket+' 已排队，可继续练习')
   async function poll(i){
     if(session!==s||!pending.has(req.id))return
@@ -3173,6 +3182,17 @@ function profilePage(){
     }
   }
 }
+const bindingReviewsInFlight=new Set()
+function bindingReviewPending(ticket){
+  return bindingReviewsInFlight.has(session+':'+ticket)||[...pending.values()].some(entry=>entry.bindingTicket===ticket)
+}
+async function submitBindingReview(payload){
+  const key=session+':'+payload.ticket
+  if(bindingReviewPending(payload.ticket)){toast('这条审核已提交，请等待处理');return}
+  bindingReviewsInFlight.add(key)
+  try{await sendRequest('Submissions',request('review',payload))}
+  finally{bindingReviewsInFlight.delete(key)}
+}
 function portalAction(a,k){
   if(a==='drawer')drawer(true)
   if(a==='drawer-close'){drawer(false);$('[data-a=drawer]')?.focus()}
@@ -3183,14 +3203,14 @@ function portalAction(a,k){
   if(a==='homebind'){go('home');$('.binds')?.scrollIntoView({block:'center'})}
   if(a==='reviews')reviews()
   if(a==='approve'||a==='reject'){
+    if(bindingReviewPending(k)){toast('这条审核已提交，请等待处理');return}
     const entry=Object.values(records.bindings||{}).find(b=>b.id===k)
     if(a==='approve'&&entry?.oj==='ybt'){
       dialog('审核信息学奥赛一本通绑定',`<p>请在原站核对 UID <strong>${h(entry.handle)}</strong> 确属 ${h(label(entry.by))}，不收集密码。</p>${ext(accessUrl('ybt',entry.handle),'查看原站资料')}<label class="flex"><input name="ownership" type="checkbox" required> 我已核对本人及其一本通账号</label>`,
-        async data=>{check(data.get('ownership')==='on','请先核对账号所有权');await sendRequest('Submissions',request('review',{ticket:k,accept:true,ownershipConfirmed:true}))},'确认通过')
+        async data=>{check(data.get('ownership')==='on','请先核对账号所有权');await submitBindingReview({ticket:k,accept:true,ownershipConfirmed:true})},'确认通过')
       return
     }
-    const req=request('review',{ticket:k,accept:a==='approve'})
-    return sendRequest('Submissions',req).then(()=>modal.close())
+    return submitBindingReview({ticket:k,accept:a==='approve'}).then(()=>modal.close())
   }
   if(a==='allbank'||a==='zone'){matchClear();if(a==='zone')filter.zone=k;go('bank')}
   if(a==='progressFilter'){taskFilter=k;localPage=1;catalog()}
