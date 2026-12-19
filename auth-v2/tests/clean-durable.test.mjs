@@ -94,6 +94,12 @@ test('clean durable storage on real D1',async t=>{
     await db.prepare("UPDATE orbit_v2_members SET role='admin' WHERE github_id=43").run();
     assert.equal((await write('43','Submissions',review)).status,200);
     assert.equal((await factory('42').snapshot('Submissions')).state.bindings['42:cf'].status,'approved');
+    const profile=factory('42'), own=await profile.snapshot('Submissions',{profileBindingsOnly:true});
+    assert.deepEqual(Object.keys(own.state.bindings),['42:cf']);
+    assert.equal(own.state.bindings['42:cf'].status,'approved');
+    assert.deepEqual(own.state.records,{});
+    assert.deepEqual((await factory('44').snapshot('Submissions',{profileBindingsOnly:true})).state.bindings,{});
+    await assert.rejects(profile.compareAndWrite('Submissions',own.head,{}));
   });
   await t.test('proof finalization is scoped, atomic, replay-safe and never double-binds an external account',async()=>{
     assert.equal((await write('42','Submissions',{id:id(171),op:'bind',p:{oj:'at',handle:'sameAt'}})).status,200);

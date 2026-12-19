@@ -1,6 +1,7 @@
 // Authenticated metadata lives in memory only. User-selected statements stay on this device.
 let sharedCatalog=null,publicCatalog=null,publicCatalogStatus='idle',taskSearch,localHeaders=[],dbHandle
 const progressKeys=new Set()
+let bankHasLocalLayers=false
 function trackProgress(key,value){
   if(/^(?:fav|done|draft)\./.test(key)){
     if(value)progressKeys.add(key)
@@ -30,7 +31,9 @@ function assemble(){
         localKey:row.localKey||x.localKey,hasBody:row.hasBody||x.hasBody,hasSolution:row.hasSolution||x.hasSolution})
     }
   }
-  for(const old of local('pack',[])){
+  const localPack=local('pack',[])
+  bankHasLocalLayers=localHeaders.length>0||(Array.isArray(localPack)&&localPack.length>0)
+  for(const old of Array.isArray(localPack)?localPack:[]){
     try{add(localProblem(old))}catch{}
   }
   for(const row of localHeaders)add(row)

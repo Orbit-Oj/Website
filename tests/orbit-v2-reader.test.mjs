@@ -102,3 +102,18 @@ test('workspace resolves before catalog and private mail, and keeps catalog erro
   await assert.rejects(reader.loadCatalog(),{status:503})
   assert.deepEqual(await reader.loadWorkspaceMail(workspace),{keys:{},threads:{},done:{}})
 })
+
+test('uses validated inline profile capabilities without a second identity request',async()=>{
+  const seen=[]
+  const reader=createOrbitV2Reader({enabled:true,pageUrl:'https://test-oj.example/app',fetchImpl:async url=>{
+    seen.push(url.pathname)
+    if(url.pathname==='/api/oj/profile')return json({me:user,roster:{members:[user]},capabilities:{
+      submissionsWrite:true,mailPreview:true,atResults:'true',enrollmentAdmin:true,ignored:'secret'
+    }})
+    if(url.pathname==='/api/oj/records')return json({records:{}})
+    assert.fail('Unexpected endpoint '+url)
+  }})
+  const workspace=await reader.loadWorkspace()
+  assert.deepEqual(workspace.capabilities,{submissionsWrite:true,mailPreview:true})
+  assert.deepEqual(seen,['/api/oj/profile','/api/oj/records'])
+})

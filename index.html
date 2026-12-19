@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#172449">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-KQrS6tikgewGf4XpAPHxnWQNzcm1amRLR2tUI++n9kM='; style-src 'unsafe-inline'; img-src data: https://avatars.githubusercontent.com/u/ https://cdn.luogu.com.cn https://img.atcoder.jp https://atcoder.jp https://codeforces.com https://espresso.codeforces.com https://assets.codeforces.com https://ybt.ssoier.cn; connect-src https://api.github.com https://cdn.luogu.com.cn 'self'; worker-src 'self'; manifest-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-W4iqI+vPO3kLU5w8kgl4NfnFCMxFgr5292BlCEY9ksM='; style-src 'unsafe-inline'; img-src data: https://avatars.githubusercontent.com/u/ https://cdn.luogu.com.cn https://img.atcoder.jp https://atcoder.jp https://codeforces.com https://espresso.codeforces.com https://assets.codeforces.com https://ybt.ssoier.cn; connect-src https://api.github.com https://cdn.luogu.com.cn 'self'; worker-src 'self'; manifest-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none'">
 <title>Orbit OJ · 算法训练</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Ccircle cx='20' cy='20' r='17' fill='%235062ff'/%3E%3Cellipse cx='20' cy='20' rx='19' ry='7' transform='rotate(-25 20 20)' stroke='white' stroke-width='2' fill='none'/%3E%3C/svg%3E">
 <style>*{box-sizing:border-box} :root{font:14px/1.6 Inter,"Segoe UI","PingFang SC","Microsoft Yahei",system-ui,sans-serif;color:#142340;background:#f6f8fc;--blue:#354fe1;--line:#e4e9f1;--sub:#687994;--mint:#11a888}body,h1,h2,h3,p{margin:0}body:has(dialog[open]){overflow:hidden}button,input,textarea,select{font:inherit;color:inherit}button,a,input,select{touch-action:manipulation}button,a{cursor:pointer;transition:background .15s,color .15s}button{border:none;background:none;padding:0}a{text-decoration:none;color:var(--blue)}[hidden]{display:none!important}svg{vertical-align:middle;flex-shrink:0}a:focus-visible,button:focus-visible{outline:3px solid #97a6ff;outline-offset:3px;border-radius:6px}button:disabled{opacity:.55;cursor:progress}h1{font-size:25px;line-height:1.35;letter-spacing:-.7px}h2{font-size:19px;line-height:1.45}h3{font-size:15px}p{line-height:1.85}small,.sub{color:var(--sub);font-size:13px}.tiny{font-size:12px}.mono,code,pre,textarea.code{font-family:ui-monospace,Consolas,monospace}pre{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.8;background:#f3f6fb;padding:14px;border-radius:10px;font-size:13px}summary{cursor:pointer}details{margin:12px 0}.flex,.bar,.actions,.btn,.nav,.brand,.icon,.pill{display:flex;align-items:center;gap:10px}.bar{justify-content:space-between}.actions{flex-wrap:wrap;gap:8px}.wrap{flex-wrap:wrap}.grow{flex:1;min-width:0}.stack{display:grid;gap:16px;align-content:start;min-width:0}.space{margin-top:16px}.panel{background:#fff;border:1px solid var(--line);border-radius:16px;padding:22px;min-width:0}.btn{display:inline-flex;justify-content:center;min-height:39px;background:white;border-radius:9px;border:1px solid #dfe4ed;padding:8px 14px;gap:7px;line-height:1.5;white-space:nowrap;font-weight:550;font-size:13px;color:#304062}.btn:hover,.icon:hover{background:#edf1fe;color:var(--blue)}.primary{background:var(--blue);color:white;border-color:transparent}.primary:hover{color:white;background:#243dc5}.icon{width:34px;height:34px;border-radius:8px;justify-content:center;color:#8391a9}.selected{color:var(--blue);background:#eff2ff}.star.on{color:#ea9a0a}.star.on svg{fill:#ffd677}.link{color:var(--blue);font-weight:550}.pill{display:inline-flex;font-weight:550;border-radius:6px;padding:3px 9px;font-size:12px;line-height:1.5;background:#f0f3f9;color:#586b8c;gap:5px}.green{color:#087b62;background:#e2f7f1}.blue{color:#3f54cc;background:#edf0ff}.amber{color:#a96007;background:#fff2d6}.badge{background:var(--blue);color:white;min-width:18px;border-radius:99px;font-size:11px;padding:0 6px;text-align:center}.iconlabel{color:var(--sub);font-size:12px;letter-spacing:.6px}
@@ -318,7 +318,7 @@ html[data-theme=dark] .statement-meta a,html[data-theme=dark] .story .prose a{co
 #side [data-a="nav:admin"] svg{color:var(--blue)}
 @media(max-width:480px){.admin-row .actions{width:100%;flex-wrap:wrap}}
 </style></head>
-<body><main id="root"></main><dialog id="modal"></dialog><div id="toast" role="status" hidden></div>
+<body><main id="root"><div class="shell"><div class="inside"><h1>Orbit OJ</h1><p role="status">正在打开题库…</p></div></div></main><dialog id="modal"></dialog><div id="toast" role="status" hidden></div>
 <noscript>需要一个启用 JavaScript 的现代浏览器。</noscript>
 <script>(()=>{
 "use strict";
@@ -1553,12 +1553,23 @@ function createOrbitV2Reader({enabled=false,pageUrl,fetchImpl=globalThis.fetch}=
   try{page=new URL(pageUrl)}catch{throw new Error('新版登录试用必须从 HTTPS 站点打开')}
   check(page.protocol==='https:'&&!page.username&&!page.password,'新版登录试用必须从 HTTPS 站点打开')
   const origin=page.origin
+  const cleanApp=page.pathname==='/app'
+  // Match a small, audited list of booleans; client flags never grant API access.
+  const readCapabilities=(info,me)=>{
+    const caps={submissionsWrite:info?.submissionsWrite===true}
+    for(const key of ['mailPreview','luoguPracticeImport','cfPracticeImport','atResults','bindingProof','enrollmentAdmin']){
+      if(info?.[key]===true&&(key!=='enrollmentAdmin'||me.role==='owner'))caps[key]=true
+    }
+    return caps
+  }
   const get=async(path,{binary=false,logout=false,writeBody}={})=>{
     const url=new URL(path,origin)
     check(url.origin===origin,'新版登录只支持同源访问')
     const response=await fetchImpl(url,{
       method:logout||writeBody?'POST':'GET',credentials:'same-origin',cache:'no-store',redirect:'error',
-      referrerPolicy:'no-referrer',signal:AbortSignal.timeout(path===orbitV2MailPath&&writeBody?45000:21000),
+      referrerPolicy:'no-referrer',signal:AbortSignal.timeout(path===orbitV2MailPath&&writeBody?45000:
+        cleanApp&&!writeBody&&path==='/api/oj/profile'?9000:
+        cleanApp&&!writeBody&&[orbitV2MailPath,'/api/oj/records','/api/me'].includes(path)?12000:21000),
       headers:{Accept:binary?'application/octet-stream':'application/json',...(writeBody?{'Content-Type':'application/json'}:{})},
       ...(writeBody?{body:JSON.stringify(writeBody)}:{})
     })
@@ -1606,7 +1617,7 @@ function createOrbitV2Reader({enabled=false,pageUrl,fetchImpl=globalThis.fetch}=
     const members=rows.map(row=>orbitV2Identity(row))
     const mine=members.find(member=>member.id===me.id)
     check(mine?.login===me.login&&mine.role===me.role&&new Set(members.map(x=>x.id)).size===members.length,'无法验证新版登录身份')
-    return {me,roster:{members}}
+    return {me,roster:{members},...(orbitV2Plain(result.capabilities)?{capabilities:readCapabilities(result.capabilities,me)}:{})}
   }
   const records=async()=>{
     const value=await get('/api/oj/records'),result=empty('Submissions')
@@ -1629,7 +1640,7 @@ function createOrbitV2Reader({enabled=false,pageUrl,fetchImpl=globalThis.fetch}=
       throw e
     }
     const match=info?.login===me.login&&info.role===me.role
-    return {submissionsWrite:match&&info.submissionsWrite===true,...(match&&info.mailPreview===true?{mailPreview:true}:{}),...(match&&info.luoguPracticeImport===true?{luoguPracticeImport:true}:{}),...(match&&info.cfPracticeImport===true?{cfPracticeImport:true}:{}),...(match&&info.atResults===true?{atResults:true}:{}),...(match&&info.bindingProof===true?{bindingProof:true}:{}),...(match&&me.role==='owner'&&info.enrollmentAdmin===true?{enrollmentAdmin:true}:{})}
+    return readCapabilities(match?info:null,me)
   }
   const enrollment=async()=>{
     const result=await get('/api/oj/enrollment')
@@ -1723,8 +1734,8 @@ function createOrbitV2Reader({enabled=false,pageUrl,fetchImpl=globalThis.fetch}=
     return value.summary
   }
   const loadWorkspace=async (previous,knownProfile)=>{
-    const {me,roster}=knownProfile??await profile()
-    const [submissions,enabledCaps]=await Promise.all([records(),capabilities(me)])
+    const {me,roster,capabilities:profileCaps}=knownProfile??await profile()
+    const [submissions,enabledCaps]=await Promise.all([records(),profileCaps??capabilities(me)])
     return {me,roster,records:submissions,mail:empty('Mail'),mailAccess:false,bank:previous,checks:[],capabilities:enabledCaps}
   }
   const loadCatalog=async previous=>inflateCatalog(await catalog(),catalogFile,previous)
@@ -1733,7 +1744,7 @@ function createOrbitV2Reader({enabled=false,pageUrl,fetchImpl=globalThis.fetch}=
   return Object.freeze({
     authStart:new URL('/auth/start',origin).href,
     logout:()=>get('/auth/logout',{logout:true}),
-    profile,catalog,catalogFile,lookupProblem,resetLazyCatalog,records,submit,enrollment,decideEnrollment,archiveSource,importLuoguPractice,atcoderResult,bindingProof,mailIndex,mailLetter,mailWrite,
+    profile,capabilities,catalog,catalogFile,lookupProblem,resetLazyCatalog,records,submit,enrollment,decideEnrollment,archiveSource,importLuoguPractice,atcoderResult,bindingProof,mailIndex,mailLetter,mailWrite,
     loadWorkspace,loadCatalog,loadWorkspaceMail,
     async load(previous,{skipCatalog=false}={}){
       const workspace=await loadWorkspace(previous)
@@ -2209,10 +2220,73 @@ async function forgetDeviceCredential(){
 // Build-only opt-in: the legacy Pages artifact never calls an OAuth endpoint.
 const orbitV2Reader=orbitReadPreview&&location.protocol==='https:'?createOrbitV2Reader({enabled:true,pageUrl:location.href}):null
 let orbitV2Restoring=false,orbitIdentityUnavailable=false,orbitActiveCaps=null,orbitCatalogPhase='',orbitMailboxPhase='idle',liveMailRequest=null
+let orbitRecordsPhase='idle',liveRecordsRequest=null
+const orbitRecordsViews=new Set(['home','logs','forum','admin','contest','user'])
+function orbitRecordsProgress(){
+  if(!orbitCleanMode||!me||!orbitRecordsViews.has(page))return ''
+  const note=orbitRecordsPhase==='loading'?'小组数据正在后台加载，其他功能可以先用。':
+    orbitRecordsPhase==='error'?'暂时无法读取小组数据，已保留当前内容。 '+btn('retryLiveRecords','重试小组数据','sync'):''
+  return note?'<p class="note space" role="status">'+note+'</p>':''
+}
+async function loadLiveRecords(){
+  if(!orbitCleanMode||!me||liveRecordsRequest)return
+  const serial=session,who=me.id,ticket={},previous=records
+  const active=()=>session===serial&&me?.id===who&&liveRecordsRequest===ticket
+  liveRecordsRequest=ticket
+  orbitRecordsPhase='loading'
+  const notice=$('#orbit-record-status')
+  if(notice)notice.innerHTML=orbitRecordsProgress()
+  try{
+    const next=await orbitV2Reader.records()
+    if(!active()||records!==previous)return
+    records=next
+    me={...me,links:linksFor(me,records)}
+    orbitRecordsPhase='ready'
+    if(orbitActiveCaps?.atResults)queueMicrotask(maybeSyncReturnedAtCoder)
+  }catch(e){
+    if(!active()||records!==previous)return
+    if(e.status===401){logout();return}
+    orbitRecordsPhase='error'
+  }finally{
+    if(active()){
+      liveRecordsRequest=null
+      if(orbitRecordsPhase==='loading')orbitRecordsPhase='ready'
+      if(!modal.open&&orbitRecordsViews.has(page))render()
+    }
+  }
+}
+async function startLiveWorkspace(profile,active){
+  // Records and mailbox never wait on each other or on a second profile check.
+  void loadLiveRecords()
+  let caps=profile.capabilities
+  if(!caps)try{
+    // Compatibility for a previously deployed worker during a gradual update.
+    caps=await orbitV2Reader.capabilities(profile.me)
+    if(!active())return
+    orbitActiveCaps=caps
+    if(!modal.open)render()
+    if(caps.atResults)queueMicrotask(maybeSyncReturnedAtCoder)
+  }catch(e){
+    if(!active())return
+    if(e.status===401){logout();return}
+    orbitMailboxPhase='error'
+    if(!modal.open)render()
+    return
+  }
+  if(active())void loadLiveMailbox(caps)
+}
 function orbitCatalogProgress(){
   if(orbitCleanMode&&publicCatalogStatus==='loading'&&!sharedCatalog)return '<p class="note space" role="status">正在加载公开题目索引，其他功能可以先用。</p>'
   if(!orbitV2Reader||!me||!orbitCatalogPhase)return ''
   return '<p class="note space" role="status">'+(orbitCatalogPhase==='loading'?'正在加载完整题库，其他功能可以先用。':'完整题库暂未加载。 '+btn('reloadOrbitBank','重试加载','sync'))+'</p>'
+}
+function renderLiveMailboxState(){
+  if(modal.open)return
+  if(page==='mail')mailPage()
+  const control=$('.top .topmail'),badge=control?.querySelector('b'),unread=countUnread()
+  if(!unread)badge?.remove()
+  else if(badge)badge.textContent=String(unread)
+  else if(control){const added=document.createElement('b');added.textContent=String(unread);control.append(added)}
 }
 async function loadLiveMailbox(knownCaps=null){
   if(!orbitCleanMode||!me||liveMailRequest)return
@@ -2231,9 +2305,9 @@ async function loadLiveMailbox(knownCaps=null){
   }catch(e){
     if(!active())return
     if(e.status===401){logout();return}
-    if(e.status===403){revokeOrbitPreviewMail();orbitMailboxPhase='denied'}
+    if(e.status===403||e.status===404){orbitMailboxPhase='denied';revokeOrbitPreviewMail()}
     else orbitMailboxPhase='error'
-  }finally{if(active()){liveMailRequest=null;if(!modal.open)render()}}
+  }finally{if(active()){liveMailRequest=null;renderLiveMailboxState()}}
 }
 async function loadOrbitCatalog(){
   if(!orbitV2Reader||!me||orbitCatalogPhase==='loading')return
@@ -2258,26 +2332,28 @@ async function restoreOrbitV2(){
   if(orbitCleanMode)render()
   try{
     const profile=await orbitV2Reader.profile()
-    if(!waiting()||!await loadSession({...profile,bank:sharedCatalog,records:empty('Submissions'),mail:empty('Mail'),mailAccess:false,capabilities:null},'',waiting))return
+    if(!waiting()||!await loadSession({...profile,bank:sharedCatalog,records:empty('Submissions'),mail:empty('Mail'),mailAccess:false},'',waiting))return
     const active=()=>session===serial&&me?.id===profile.me.id
     if(!active())return
+    if(orbitCleanMode){
+      void startLiveWorkspace(profile,active)
+      void restorePublicCatalog().then(ok=>{if(!ok&&active())void loadOrbitCatalog()})
+      return
+    }
     const enteredRecords=records,workspace=orbitV2Reader.loadWorkspace(sharedCatalog,profile)
-    if(orbitCleanMode)void restorePublicCatalog().then(ok=>{if(!ok&&active())void loadOrbitCatalog()})
-    else void loadOrbitCatalog()
+    void loadOrbitCatalog()
     try{
       const data=await workspace
       if(!active()||records!==enteredRecords)return
       // Only decorate the identity that just rendered. Keep an already-loaded catalog.
       if(!await loadSession({...data,bank:sharedCatalog},'',active)||!active())return
-      if(orbitCleanMode)void loadLiveMailbox(data.capabilities)
-      else if(data.capabilities.mailPreview===true){
+      if(data.capabilities.mailPreview===true){
         const inbox=await orbitV2Reader.loadWorkspaceMail(data)
         if(inbox&&active()&&!mailAccess&&orbitActiveCaps?.mailPreview===true){mail=inbox;mailAccess=true;void resumeOAuthMailbox();render()}
       }
     }catch(error){
       if(!active())return
       if(error.status===401){logout();return}
-      if(orbitCleanMode)void loadLiveMailbox()
       toast('已登录，部分小组数据暂未加载。可稍后点「同步数据」重试。')
     }
   }catch(error){
@@ -2426,8 +2502,13 @@ async function loadSession(v,cred,stillValid=()=>modal.open){
   localHeaders=saved
   token=cred;roster=v.roster;mail=v.mail;records=v.records;mailAccess=v.mailAccess;orbitActiveCaps=v.capabilities??null
   me={...v.me,links:linksFor(v.me,records)}
-  if(changed){orbitV2Reader?.resetLazyCatalog();if(orbitCleanMode){liveMailRequest=null;orbitMailboxPhase='idle'}setPrefs();currentList=contestId=currentTopic='';taskReturn='bank'}
-  if(changed||v.bank!==sharedCatalog){sharedCatalog=v.bank;assemble()}
+  if(changed){orbitV2Reader?.resetLazyCatalog();if(orbitCleanMode){liveMailRequest=null;liveRecordsRequest=null;orbitMailboxPhase='idle';orbitRecordsPhase='idle'}setPrefs();currentList=contestId=currentTopic='';taskReturn='bank'}
+  if(v.bank!==sharedCatalog){sharedCatalog=v.bank;assemble()}
+  else if(changed){
+    const imported=local('pack',[])
+    if(!orbitCleanMode||bankHasLocalLayers||localHeaders.length||(Array.isArray(imported)&&imported.length))assemble()
+    else readProgress()
+  }
   void resumeOAuthMailbox()
   render()
   if(orbitReadPreview&&v.capabilities?.atResults)queueMicrotask(maybeSyncReturnedAtCoder)
@@ -2437,7 +2518,7 @@ async function loadSession(v,cred,stillValid=()=>modal.open){
 function logout(){
   cancelOAuthMailboxRestore();oauthMailboxLocked=null
   session++;autoLoginRun++;orbitMailReadRun++;secret=null;deviceRememberKey=null;token='';me=null;mailAccess=false;mail=empty('Mail');records=empty('Submissions');roster={members:[]}
-  orbitV2Reader?.resetLazyCatalog();liveRefresh=null;liveMailRequest=null;orbitMailboxPhase='idle';orbitActiveCaps=null;orbitCatalogPhase='';pending.clear();modal.close();modal.innerHTML='';sharedCatalog=null;localHeaders=[];assemble();restorePacks();active='';part='';thread='';statusLine='';statusFailed=false
+  orbitV2Reader?.resetLazyCatalog();liveRefresh=null;liveMailRequest=null;liveRecordsRequest=null;orbitMailboxPhase='idle';orbitRecordsPhase='idle';orbitActiveCaps=null;orbitCatalogPhase='';pending.clear();modal.close();modal.innerHTML='';sharedCatalog=null;localHeaders=[];assemble();restorePacks();active='';part='';thread='';statusLine='';statusFailed=false
   currentList=currentTopic=contestId='';tabForum='全部';profileTab='overview';taskReturn='bank'
   setPrefs();matchClear();page='home';localPage=1;rememberRoute(true);render();window.scrollTo(0,0)
 }
@@ -2466,6 +2547,7 @@ async function refreshLive(){
       if(!current())return
       if(data.me.id!==who){logout();return}
       const keepMail=data.capabilities.mailPreview===true&&mailAccess
+      orbitRecordsPhase='ready'
       await loadSession({...data,mail:keepMail?mail:data.mail,mailAccess:keepMail},'',current)
     }
     if(current()&&(!mailOnly||mailAccess))toast(mailOnly?'信箱已刷新':'小组数据已同步')
@@ -2530,7 +2612,8 @@ let orbitMailReadRun=0
 function revokeOrbitPreviewMail(){
   cancelOAuthMailboxRestore()
   orbitMailReadRun++;mailAccess=false;secret=null;thread='';localPage=1;mail=empty('Mail')
-  render()
+  if(orbitCleanMode)renderLiveMailboxState()
+  else render()
 }
 async function sendOrbitV2Mail(req){
   check(orbitV2Reader&&mailUiAvailable(),'联调信箱尚未授权')
@@ -2924,6 +3007,7 @@ async function act(action,button){
   await portalAction(a,k)
   if(a==='reloadOrbitBank'){if(!orbitCleanMode||!await restorePublicCatalog())await loadOrbitCatalog()}
   if(a==='mailRetry')await loadLiveMailbox()
+  if(a==='retryLiveRecords')await loadLiveRecords()
   if(a==='retryIdentity')await restoreOrbitV2()
   if(a==='login')login()
   if(a==='loginLegacy'||a==='loginUnlock')login(false,true)
@@ -3224,6 +3308,7 @@ function renderStatement(x,value){
 // Authenticated metadata lives in memory only. User-selected statements stay on this device.
 let sharedCatalog=null,publicCatalog=null,publicCatalogStatus='idle',taskSearch,localHeaders=[],dbHandle
 const progressKeys=new Set()
+let bankHasLocalLayers=false
 function trackProgress(key,value){
   if(/^(?:fav|done|draft)\./.test(key)){
     if(value)progressKeys.add(key)
@@ -3253,7 +3338,9 @@ function assemble(){
         localKey:row.localKey||x.localKey,hasBody:row.hasBody||x.hasBody,hasSolution:row.hasSolution||x.hasSolution})
     }
   }
-  for(const old of local('pack',[])){
+  const localPack=local('pack',[])
+  bankHasLocalLayers=localHeaders.length>0||(Array.isArray(localPack)&&localPack.length>0)
+  for(const old of Array.isArray(localPack)?localPack:[]){
     try{add(localProblem(old))}catch{}
   }
   for(const row of localHeaders)add(row)
@@ -3810,7 +3897,7 @@ function routeShell(){
    ${update?icon('nav:user','有新版本','dl'):''}
    ${me?(orbitHostedFrontDoor?btn('newLogin','新版登录'):'')+(orbitCleanMode?liveRefreshIcon():icon('refresh','同步数据','sync'))+(!showMailNav()?'':`<button class="topmail" data-a="nav:mail" aria-label="信箱">${ico('mail',20)}${unread?'<b>'+unread+'</b>':''}</button>`)+`<button class="avatar" data-a="nav:user" aria-label="个人中心">${ownAvatar()}</button>`:orbitCleanMode&&orbitV2Restoring?'<span class="sub" role="status">正在恢复 GitHub 登录…</span>':btn('login',orbitReadPreview?'登录':'登录 / 注册','user','primary')}
    </div></div></header>
-   <div class="inside">${orbitReadPreview?'<p class="note space">新版 GitHub 登录 · '+(orbitCleanMode?'新数据独立保存。支持代码归档、OJ 绑定申请与审核。':orbitV2CanSubmit()?'写入联调。支持代码归档、OJ 绑定申请与审核。':mailUiAvailable()?'信箱联调。可查看已授权题库、评测记录和讨论。':'只读预览。可查看已授权题库、评测记录和讨论；私信与在线写入暂未开放。')+(mailUiAvailable()?(orbitCleanMode?' 新版信箱不继承旧信件。':' 联调信箱与正式数据隔离。'):'')+'</p>':''}${orbitCleanMode&&!me&&orbitIdentityUnavailable?'<p class="note space" role="status">已打开本地页面，暂时无法确认登录。公开题库可以先用，私有数据未加载。 '+btn('retryIdentity','重新连接','sync')+'</p>':''}${orbitCatalogProgress()}<div id="view"></div></div>
+   <div class="inside">${orbitReadPreview?'<p class="note space">新版 GitHub 登录 · '+(orbitCleanMode?'新数据独立保存。支持代码归档、OJ 绑定申请与审核。':orbitV2CanSubmit()?'写入联调。支持代码归档、OJ 绑定申请与审核。':mailUiAvailable()?'信箱联调。可查看已授权题库、评测记录和讨论。':'只读预览。可查看已授权题库、评测记录和讨论；私信与在线写入暂未开放。')+(mailUiAvailable()?(orbitCleanMode?' 新版信箱不继承旧信件。':' 联调信箱与正式数据隔离。'):'')+'</p>':''}${orbitCleanMode&&!me&&orbitIdentityUnavailable?'<p class="note space" role="status">已打开本地页面，暂时无法确认登录。公开题库可以先用，私有数据未加载。 '+btn('retryIdentity','重新连接','sync')+'</p>':''}${orbitCatalogProgress()}<div id="orbit-record-status">${orbitRecordsProgress()}</div><div id="view"></div></div>
   </div>`
   drawer(false)
 }

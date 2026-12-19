@@ -60,7 +60,7 @@ async function resolvedMember(env,id,role){
   const a=level.indexOf(role), b=level.indexOf(found?.role);
   return a<0||b<0?null:{...found,role:level[Math.min(a,b)]};
 }
-const runtimeStorage=(env,session)=>createPreviewWriteStorage(env,{session,...(enrollmentEnabled(env)?{readRoster:()=>runtimeRoster(env)}:{})});
+const runtimeStorage=(env,session,readRoster)=>createPreviewWriteStorage(env,{session,...(enrollmentEnabled(env)?{readRoster:readRoster??(()=>runtimeRoster(env))}:{})});
 async function callback(req,env,u) {
   const params=u.searchParams, state=readCookie(req,flowCookie);
   if(!state || params.getAll('state').length!==1 || params.get('state')!==state) return badLogin('expired');
@@ -122,12 +122,14 @@ function optionsForMail(env,member,enabled) {
 }
 async function route(req,env,u) {
   const p=u.pathname;
-  if(p==='/app-cache-sw.js'||p==='/app-shell.html'){
-    if(u.search||!['GET','HEAD'].includes(req.method)||env.ORBIT_PREVIEW_STORAGE!=='d1-durable'||
-       !gatewayEnabled(env)||env.ORBIT_PREVIEW_ASSET!=='enabled')return reply(404,null);
+  const cleanData=env.ORBIT_PREVIEW_STORAGE==='d1-durable';
+  const previewEnabled=gatewayEnabled(env)&&env.ORBIT_PREVIEW_ASSET==='enabled';
+  if(p==='/app'||p==='/app-cache-sw.js'||p==='/app-shell.html'){
+    if(!cleanData||!previewEnabled||(p!=='/app'&&u.search))return reply(404,null);
+    if(!['GET','HEAD'].includes(req.method))return p==='/app'?reply(405,null,{Allow:'GET, HEAD'}):reply(404,null);
     // preview.html is a generic generated shell: no session, private data,
     // personalized HTML, or cookies are sent upstream or stored locally.
-    const shell=p==='/app-shell.html';
+    const shell=p!=='/app-cache-sw.js';
     const r=await env.ASSETS.fetch(new Request(u.origin+(shell?'/preview.html':p),{method:req.method}));
     if(!r.ok)return reply(404,null);
     const h=new Headers(r.headers);
@@ -159,11 +161,8 @@ async function route(req,env,u) {
     h.set('Content-Security-Policy',"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
     return new Response(r.body,{status:r.status,headers:h});
   }
-  const cleanData=env.ORBIT_PREVIEW_STORAGE==='d1-durable';
-  if(p==='/app'&&!cleanData)return json(404,{error:'not_found'});
   if(p==='/preview'&&cleanData&&['GET','HEAD'].includes(req.method))return redirect('/app');
-  const preview=p==='/preview'||p==='/app';
-  const previewEnabled=gatewayEnabled(env)&&env.ORBIT_PREVIEW_ASSET==='enabled';
+  const preview=p==='/preview';
   const mailReady=previewEnabled&&env.ORBIT_MAIL_PREVIEW==='enabled'&&previewBackendReady(env,'Mail');
   const archiveId=cleanData?/^\/api\/oj\/archives\/([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/.exec(p)?.[1]:null;
   const isMail=mailRoute(p), isEnrollment=p===ENROLLMENT_ROUTE;
@@ -228,10 +227,28 @@ async function route(req,env,u) {
     return json(200,{code:await store.readArchiveSource(snap.head,archiveId)});
   }
   if(p===SUBMISSIONS_ROUTE) return serveSubmissions(req,env,member,()=>runtimeStorage(env,member));
-  if(gatewayRoute(p)) return serveGateway(req,env,u,member,{
-    previewState:submissionsReady?()=>previewSubmissionsState(env,member,runtimeStorage(env,member)):null,
-    runtimeRoster:enrollmentEnabled(env)?()=>runtimeRoster(env):null,noLegacyState:cleanData
-  });
+  if(gatewayRoute(p)) {
+    // Reuse the same fresh roster for both authorization checks inside one
+    // read-only request. No cache across requests or reuse on write paths.
+    let roster;
+    const readRoster=enrollmentEnabled(env)?()=>roster??=runtimeRoster(env):null;
+    const profileCapabilities=cleanData?actor=>({
+      submissionsWrite:submissionsReady,
+      ...(luoguPracticeReady?{luoguPracticeImport:true}:{}),
+      ...(submissionsReady&&cfImportEnabled(env)?{cfPracticeImport:true}:{}),
+      ...(atResultsReady?{atResults:true}:{}),
+      ...(bindingProofReady?{bindingProof:true}:{}),
+      ...(enrollmentEnabled(env)&&actor.role==='owner'?{enrollmentAdmin:true}:{}),
+      // A configured mailbox can be loaded independently. Its API still
+      // verifies the session, membership and mailbox scope on each access.
+      ...(mailReady&&configuredMailIds(env).includes(actor.id)?{mailPreview:true}:{})
+    }):null;
+    return serveGateway(req,env,u,member,{
+      previewState:submissionsReady?path=>previewSubmissionsState(env,member,runtimeStorage(env,member,readRoster),
+        cleanData&&path==='/api/oj/profile'?{profileBindingsOnly:true}:undefined):null,
+      runtimeRoster:readRoster,noLegacyState:cleanData,profileCapabilities
+    });
+  }
   if(gatewayEnabled(env)) {
     const effective=await resolvedMember(env,member.github_id,member.role);
     if(!effective) return json(401,{error:'signed_out'});

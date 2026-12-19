@@ -43,7 +43,7 @@ test('fresh durable Orbit Worker: verified identity, explicit owner approval, fr
     },
     serviceBindings:{ASSETS:async req=>{
       assert.equal(req.headers.get('Cookie'),null);
-      return new Response(new URL(req.url).pathname==='/'?'sign-in page':'authenticated app');
+      return new Response(new URL(req.url).pathname==='/'?'sign-in page':req.method==='HEAD'?null:'generic app shell');
     }},
     outboundService:async req=>{
       const u=new URL(req.url);
@@ -142,7 +142,24 @@ test('fresh durable Orbit Worker: verified identity, explicit owner approval, fr
   assert.equal(ownerInfo.body.cleanData,true);
   assert.equal(ownerInfo.body.mailPreview,undefined);
   assert.equal((await raw('/preview',{headers:{Cookie:own.sid}})).headers.get('Location'),'/app');
-  assert.equal(await (await raw('/app',{headers:{Cookie:own.sid}})).text(),'authenticated app');
+  const appReads=upstream.length;
+  for(const headers of [{},{Cookie:own.sid}]){
+    const shell=await raw('/app',{headers});
+    assert.equal(shell.status,200);
+    assert.equal(shell.headers.get('Location'),null);
+    assert.equal(shell.headers.get('Set-Cookie'),null);
+    assert.equal(shell.headers.get('X-Orbit-Public-Shell'),'v1');
+    assert.equal(shell.headers.get('Content-Security-Policy'),"frame-ancestors 'none'; base-uri 'none'");
+    assert.equal(await shell.text(),'generic app shell');
+  }
+  assert.equal((await raw('/app',{method:'HEAD'})).status,200);
+  assert.equal((await raw('/app',{method:'POST'})).status,405);
+  assert.equal(upstream.length,appReads,'generic shell must not contact GitHub');
+  assert.equal((await api('/api/oj/profile')).status,401);
+  assert.equal((await api('/api/oj/records')).status,401);
+  const ownerProfile=await api('/api/oj/profile',own.sid);
+  assert.equal(ownerProfile.body.capabilities.enrollmentAdmin,true);
+  assert.equal(ownerProfile.body.capabilities.mailPreview,undefined);
   const pending=await api(endpoint,own.sid);
   assert.equal(pending.status,200);
   assert.deepEqual(pending.body.items.map(({id,login,state})=>[id,login,state]).sort(),[
@@ -162,11 +179,20 @@ test('fresh durable Orbit Worker: verified identity, explicit owner approval, fr
   assert.equal((await api(endpoint,activated.sid)).status,403);
   assert.equal((await api(endpoint,activated.sid,{id:'44',action:'approve'})).status,403);
   assert.equal((await api('/api/oj/mail',activated.sid)).status,403);
+  const rosterReads=()=>upstream.filter(([method,,path])=>method==='GET'&&path.endsWith('/members.json')).length;
+  const beforeProfile=rosterReads();
   const profile=await api('/api/oj/profile',activated.sid);
+  assert.equal(rosterReads()-beforeProfile,1,'profile uses one fresh roster read');
   assert.equal(profile.status,200);
+  assert.equal(profile.body.capabilities.submissionsWrite,true);
+  assert.equal(profile.body.capabilities.luoguPracticeImport,true);
+  assert.equal(profile.body.capabilities.enrollmentAdmin,undefined);
+  assert.equal(profile.body.capabilities.mailPreview,undefined);
   assert.deepEqual(profile.body.me,{id:'42',login:'renamed-member',role:'member',links:{}});
   assert.deepEqual(profile.body.roster.members.map(row=>row.id),['41','42']);
+  const beforeRecords=rosterReads();
   assert.deepEqual((await api('/api/oj/records',activated.sid)).body.records,{});
+  assert.equal(rosterReads()-beforeRecords,1,'records have their own fresh authorization');
   assert.deepEqual((await api('/api/oj/catalog',activated.sid)).body,{items:[]});
   const binding=request('bind',{oj:'cf',handle:'fresh_fixture'});
   assert.equal((await api(sub,activated.sid,binding)).status,200);

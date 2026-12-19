@@ -126,7 +126,7 @@ const routes = new Set(['/api/oj/profile','/api/oj/catalog','/api/oj/records']);
 const routePrefix='/api/oj/catalog-file/';
 const gatewayJson=(status,body)=>Response.json(body,{status,headers:gatewayHeaders});
 export const gatewayRoute = p=>p.startsWith('/api/oj/');
-export async function serveGateway(req,env,u,session,{previewState=null,runtimeRoster=null,noLegacyState=false}={}) {
+export async function serveGateway(req,env,u,session,{previewState=null,runtimeRoster=null,noLegacyState=false,profileCapabilities=null}={}) {
   const path=u.pathname, file=path.startsWith(routePrefix)?path.slice(routePrefix.length):null;
   if(!gatewayEnabled(env)||u.search||(!routes.has(path)&&!(file&&repoFile.test(file)))) return gatewayJson(404,{error:'not_found'});
   if(req.method!=='GET') return new Response(null,{status:405,headers:{...gatewayHeaders,Allow:'GET'}});
@@ -134,7 +134,7 @@ export async function serveGateway(req,env,u,session,{previewState=null,runtimeR
   const roster=runtimeRoster?validateRoster(await runtimeRoster()):await canonicalRoster(env), canonical=roster.get(String(session.github_id));
   const role=canonical?.active!==false&&canonical?.active!==0?finalRole(session.role,canonical?.role):null;
   if(!role) return gatewayJson(403,{error:'not_invited'});
-  const staging=previewState&&(path==='/api/oj/profile'||path==='/api/oj/records')?await previewState():null;
+  const staging=previewState&&(path==='/api/oj/profile'||path==='/api/oj/records')?await previewState(path):null;
   if(previewState&&(path==='/api/oj/profile'||path==='/api/oj/records')&&!staging) return gatewayJson(403,{error:'not_invited'});
   const effectiveRole=staging?finalRole(role,staging.role):role;
   if(!effectiveRole) return gatewayJson(403,{error:'not_invited'});
@@ -146,7 +146,8 @@ export async function serveGateway(req,env,u,session,{previewState=null,runtimeR
       const c=roster.get(String(d.github_id)); const r=c?.active!==false&&c?.active!==0?finalRole(d.role,c?.role):null;
       return r?{id:c.id,login:c.login,role:r}:null;
     }).filter(Boolean);
-    return gatewayJson(200,{me:{id:actor.id,login:actor.login,role:effectiveRole,links:accountLinks(actor,state)},roster:{members}});
+    return gatewayJson(200,{me:{id:actor.id,login:actor.login,role:effectiveRole,links:accountLinks(actor,state)},roster:{members},
+      ...(profileCapabilities?{capabilities:profileCapabilities(actor)}:{})});
   }
   if(path==='/api/oj/records') return gatewayJson(200,projectRecords(await loadState(),actor));
   if(path==='/api/oj/catalog') return gatewayJson(200,await boundedJSON(await readFile(env,'Database','index.json'),6*1024*1024));

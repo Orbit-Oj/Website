@@ -55,10 +55,10 @@ function limitSnapshot(s,actor) {
   const role=caller.length===1?clamp(actor.role,caller[0].role):null;
   return {...s,roster:{members:list.filter(m=>m.id!==actor.id||role).map(m=>m.id===actor.id?{...m,role}:m)}};
 }
-export async function previewSubmissionsState(env,session,storage) {
+export async function previewSubmissionsState(env,session,storage,intent) {
   const actor=await d1Session(env,session);
   if(!actor) return null;
-  const snapshot=limitSnapshot(await storage.snapshot('Submissions'),actor);
+  const snapshot=limitSnapshot(await storage.snapshot('Submissions',intent),actor);
   if(!plain(snapshot.state)||!plain(snapshot.state.done)||!plain(snapshot.state.records))throw Error('preview state unavailable');
   try {const effective=member(snapshot.roster,actor.id);return {state:snapshot.state,role:effective.role};}catch{return null;}
 }
