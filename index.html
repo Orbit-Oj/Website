@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#172449">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ik0DU+xWJ9UBlcV5kClN+36IrAJ32NEIQwsRTU8de1k='; style-src 'unsafe-inline'; img-src data:; connect-src https://api.github.com https://cdn.luogu.com.cn 'self'; worker-src 'self'; manifest-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-03ZCTMpR+uMCoiNM0OyiNyI0L+HA96Dqjqxs/w+wTj4='; style-src 'unsafe-inline'; img-src data:; connect-src https://api.github.com https://cdn.luogu.com.cn 'self'; worker-src 'self'; manifest-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none'">
 <title>Orbit OJ · 算法训练</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Ccircle cx='20' cy='20' r='17' fill='%235062ff'/%3E%3Cellipse cx='20' cy='20' rx='19' ry='7' transform='rotate(-25 20 20)' stroke='white' stroke-width='2' fill='none'/%3E%3C/svg%3E">
 <style>*{box-sizing:border-box} :root{font:14px/1.6 Inter,"Segoe UI","PingFang SC","Microsoft Yahei",system-ui,sans-serif;color:#142340;background:#f6f8fc;--blue:#354fe1;--line:#e4e9f1;--sub:#687994;--mint:#11a888}body,h1,h2,h3,p{margin:0}body:has(dialog[open]){overflow:hidden}button,input,textarea,select{font:inherit;color:inherit}button,a,input,select{touch-action:manipulation}button,a{cursor:pointer;transition:background .15s,color .15s}button{border:none;background:none;padding:0}a{text-decoration:none;color:var(--blue)}[hidden]{display:none!important}svg{vertical-align:middle;flex-shrink:0}a:focus-visible,button:focus-visible{outline:3px solid #97a6ff;outline-offset:3px;border-radius:6px}button:disabled{opacity:.55;cursor:progress}h1{font-size:25px;line-height:1.35;letter-spacing:-.7px}h2{font-size:19px;line-height:1.45}h3{font-size:15px}p{line-height:1.85}small,.sub{color:var(--sub);font-size:13px}.tiny{font-size:12px}.mono,code,pre,textarea.code{font-family:ui-monospace,Consolas,monospace}pre{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.8;background:#f3f6fb;padding:14px;border-radius:10px;font-size:13px}summary{cursor:pointer}details{margin:12px 0}.flex,.bar,.actions,.btn,.nav,.brand,.icon,.pill{display:flex;align-items:center;gap:10px}.bar{justify-content:space-between}.actions{flex-wrap:wrap;gap:8px}.wrap{flex-wrap:wrap}.grow{flex:1;min-width:0}.stack{display:grid;gap:16px;align-content:start;min-width:0}.space{margin-top:16px}.panel{background:#fff;border:1px solid var(--line);border-radius:16px;padding:22px;min-width:0}.btn{display:inline-flex;justify-content:center;min-height:39px;background:white;border-radius:9px;border:1px solid #dfe4ed;padding:8px 14px;gap:7px;line-height:1.5;white-space:nowrap;font-weight:550;font-size:13px;color:#304062}.btn:hover,.icon:hover{background:#edf1fe;color:var(--blue)}.primary{background:var(--blue);color:white;border-color:transparent}.primary:hover{color:white;background:#243dc5}.icon{width:34px;height:34px;border-radius:8px;justify-content:center;color:#8391a9}.selected{color:var(--blue);background:#eff2ff}.star.on{color:#ea9a0a}.star.on svg{fill:#ffd677}.link{color:var(--blue);font-weight:550}.pill{display:inline-flex;font-weight:550;border-radius:6px;padding:3px 9px;font-size:12px;line-height:1.5;background:#f0f3f9;color:#586b8c;gap:5px}.green{color:#087b62;background:#e2f7f1}.blue{color:#3f54cc;background:#edf0ff}.amber{color:#a96007;background:#fff2d6}.badge{background:var(--blue);color:white;min-width:18px;border-radius:99px;font-size:11px;padding:0 6px;text-align:center}.iconlabel{color:var(--sub);font-size:12px;letter-spacing:.6px}
@@ -19,6 +19,13 @@ dialog{padding:24px;width:min(510px,94vw);max-height:88dvh;overflow:auto;border:
 
 input[type=radio]{accent-color:var(--blue)}
 @media(max-width:640px){.hero .desc{max-width:175px}.hero h1{max-width:182px}.choice-list label{gap:10px}.panel button{max-width:100%}.wrapany,pre,.note{overflow-wrap:anywhere}}
+
+.ide-local{border-top:1px solid var(--line,#cbd5e1);padding-top:1rem;min-width:0}
+.ide-local label{display:grid;gap:.35rem}
+.ide-local textarea{width:100%;resize:vertical;font:inherit;font-family:ui-monospace,monospace;box-sizing:border-box}
+.ide-local pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:16rem;overflow:auto}
+.ide-local summary{cursor:pointer;font-weight:650}
+.ide-local .actions{flex-wrap:wrap}
 
 /* Main navigation and workspace */
 :root{--surface:#fff;--ink:#17243d;--rail:#272b32;--active:#eceef1;--soft:#f5f7fb;--hover:#eff3ff;--edge:clamp(22px,3.3vw,54px);--gap:20px;--sub:#62728a;--blue:#3659df;--line:#e3e8f1;background:#f5f7fb;color:var(--ink)}
@@ -909,6 +916,116 @@ async function* packRows(stream,name){
   }finally{await reader.cancel().catch(()=>{})}
 }
 
+let ideState=null,ideSequence=0
+function ideSamples(value){
+  const list=Array.isArray(value?.samples)?value.samples:value?.sample!=null?[[value.sample,value.answer]]:[]
+  return list.filter(row=>Array.isArray(row)&&row[0]!=null&&row[1]!=null).map(([input,expected])=>({input:String(input),expected:String(expected)}))
+}
+function ideSetSamples(el,value){
+  if(!el.isConnected||page!=='task'||!ideState||ideState.task!==active)return
+  ideState.samples=ideSamples(value)
+  ideRefresh()
+}
+function ideMarkup(task,value){
+  if(ideState?.task!==task){
+    ideStop()
+    ideState={task,samples:ideSamples(value),input:'',status:'',results:[]}
+  }
+  return `<section id="ideLocal" class="ide-local stack" aria-label="本地测试">
+    <div class="bar wrap"><h3>本地测试</h3><span class="sub">C++17 · 仅在此设备运行，不上传代码或输入</span></div>
+    <label>自定义输入<textarea class="mono" id="ideInput" maxlength="65536" rows="4" spellcheck="false">${h(ideState.input)}</textarea></label>
+    <div class="actions">${btn('ideSamples','运行样例','code','tint')}${btn('ideCustom','运行自定义输入','code','primary')}${btn('ideStop','停止')}</div>
+    <p class="sub" id="ideStatus" role="status" aria-live="polite"></p><div id="ideResults" class="stack"></div>
+  </section>`
+}
+function ideBind(){
+  const input=$('#ideInput')
+  if(!input)return
+  input.oninput=()=>{if(ideState?.task===active)ideState.input=input.value}
+  ideRefresh()
+}
+function ideRefresh(){
+  const host=$('#ideLocal'),s=ideState
+  if(!host||page!=='task'||s?.task!==active)return
+  const query=x=>host.querySelector('[data-a="'+x+'"]')
+  const official=query('ideSamples')
+  official.disabled=!!s.worker||!s.samples.length
+  official.textContent=s.samples.length?'运行样例（'+s.samples.length+'）':'暂无可运行样例'
+  query('ideCustom').disabled=!!s.worker
+  query('ideStop').disabled=!s.worker
+  $('#ideStatus').textContent=s.status
+  const output=$('#ideResults')
+  output.replaceChildren()
+  for(const row of s.results||[]){
+    const card=document.createElement('details'),title=document.createElement('summary')
+    card.open=true;title.textContent=row.label;card.append(title)
+    for(const [label,value] of row.fields){
+      const heading=document.createElement('h4'),pre=document.createElement('pre')
+      heading.textContent=label;pre.textContent=value===''?'（空）':String(value)
+      card.append(heading,pre)
+    }
+    output.append(card)
+  }
+}
+function ideStop(message){
+  const s=ideState
+  if(!s?.worker)return
+  clearTimeout(s.timer)
+  s.observer?.disconnect()
+  s.worker.terminate();s.worker=null
+  if(message)s.status=message
+  ideRefresh()
+}
+function ideCompare(actual,expected){
+  const lines=s=>String(s).replace(/\r\n?/g,'\n').trimEnd().split('\n').map(line=>line.trimEnd())
+  const a=lines(actual),b=lines(expected)
+  for(let i=0;i<Math.max(a.length,b.length);i++)if(a[i]!==b[i])
+    return '第 '+(i+1)+' 行不同\n预期：'+(b[i]??'（无）')+'\n实际：'+(a[i]??'（无）')
+  return ''
+}
+function ideRun(kind){
+  const s=ideState,code=$('#code')
+  if(!s||!code||s.worker)return
+  const cases=kind==='ideSamples'?s.samples:[{input:s.input}]
+  if(!cases.length)return
+  if(!/^https?:$/.test(location.protocol)){
+    s.results=[];s.status='请在网站地址打开本页。本地编译器无法从 file:// 直接加载。';ideRefresh();return
+  }
+  if(new Blob([code.value]).size>256*1024||cases.length>16||cases.some(x=>new Blob([x.input]).size>64*1024)){
+    s.results=[];s.status='代码或样例过大：代码最多 256 KB，每个输入最多 64 KB，最多同时运行 16 组。';ideRefresh();return
+  }
+  s.results=[];s.status='正在初始化本机编译器，首次可能需要下载工具文件…'
+  const id=++ideSequence
+  let worker
+  try{
+    worker=new Worker(new URL('./ide-runner.js',document.baseURI),{type:'module'})
+    s.worker=worker
+    s.timer=setTimeout(()=>{if(s.worker===worker)ideStop('运行超时，已停止。')},250000)
+    s.observer=new MutationObserver(()=>{if(s.worker===worker&&(page!=='task'||active!==s.task))ideStop()})
+    s.observer.observe($('#view'),{childList:true})
+    worker.onerror=()=>{if(s.worker===worker)ideStop('本机编译器加载失败，请检查站点工具文件及浏览器支持。')}
+    worker.onmessage=event=>{
+      const m=event.data
+      if(s.worker!==worker||m?.id!==id)return
+      if(m.type==='progress'){s.status=String(m.message||'正在本机运行…');ideRefresh();return}
+      if(m.type==='error'){ideStop(String(m.message||'本机运行失败。'));return}
+      if(m.type!=='result')return
+      if(m.compile?.stderr||m.compile?.stdout||m.compile?.exitCode)
+        s.results.push({label:m.compile.exitCode?'编译失败':'编译信息',fields:[['诊断',m.compile.stderr||m.compile.stdout||'']]})
+      for(const [i,row] of (m.results||[]).entries()){
+        const expected=cases[i]?.expected
+        const diff=expected==null?'':ideCompare(row.stdout??'',expected)
+        const outcome=row.timedOut?'超时':row.exitCode!==0?'运行错误':diff?'输出不同':expected==null?'已完成':'输出一致'
+        s.results.push({label:(expected==null?'自定义测试':'样例 '+(i+1))+' · '+outcome,
+          fields:[['实际输出',row.stdout??''],...(row.stderr?[['标准错误',row.stderr]]:[]),...(diff?[['预期输出',expected],['首处差异',diff]]:[])]})
+      }
+      ideStop(m.compile?.exitCode?'编译未通过。':'本地测试结束，未提交原站。')
+    }
+    worker.postMessage({id,source:code.value,cases})
+  }catch{ideStop('无法启动本机编译器。');s.status='无法启动本机编译器。'}
+  ideRefresh()
+}
+
 // Static, dependency-free workbench. Plain content is escaped before HTML rendering.
 const VERSION='0.3.0', $=s=>document.querySelector(s), root=$('#root'),modal=$('#modal')
 const h=s=>String(s??'').replace(/[<>"'&]/g,c=>({'<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','&':'&amp;'}[c]))
@@ -1121,6 +1238,7 @@ function taskPage(){
   <section class="panel stack editor-panel"><div class="bar"><h3>${ico('code')}　C++17</h3><span class="sub" id="autosave">本机草稿</span><div class="flex">${icon('toStory','返回题面','up','mobile')}${icon('downloadCode','下载 .cpp 文件','dl')}</div></div>
   <div class="editor"><div class="gutter mono" aria-hidden="true"></div><textarea class="code" wrap="off" aria-label="C++17 代码" spellcheck="false" autocorrect="off" autocapitalize="off" id="code">${h(draft)}</textarea></div>
   <div class="actions">${btn('copy','复制代码')}${x.url?ext(x.url,'原站提交'):''}${btn('archive','归档代码','dl','primary')}</div>
+  ${ideMarkup(x.id,x.detail)}
   <div class="note">归档后代码对登录且获邀的小组成员可见，普通成员无法修改。归档不会触发评测。${x.oj==='orbit'?'本题用于离线练习。':'请在原站完成提交。'}</div></section></div>`
   const area=$('#code')
   area.style.fontSize=prefs().font+'px';area.style.tabSize=prefs().indent
@@ -1139,6 +1257,7 @@ function taskPage(){
   lineNumbers()
   area.oninput=()=>{lineNumbers();save('recent',active);$('#autosave').textContent=save('draft.'+active,area.value)?'草稿已保存':'未能保存'}
   area.onkeydown=e=>{if(e.key==='Tab'){e.preventDefault();area.setRangeText(' '.repeat(prefs().indent),area.selectionStart,area.selectionEnd,'end');area.oninput()}}
+  ideBind()
   problemContent(x,part)
 }
 function logPage(){
@@ -1309,6 +1428,8 @@ async function act(action,button){
   if(a==='toCode'||a==='toStory'){
     $(a==='toCode'?'.editor-panel':'.story').scrollIntoView({block:'start'})
   }
+  if(a==='ideSamples'||a==='ideCustom'){ideRun(a);return}
+  if(a==='ideStop'){ideStop('已停止本地测试。');return}
   if(a==='downloadCode'){
     const link=document.createElement('a')
     link.href=URL.createObjectURL(new Blob([$('#code').value],{type:'text/plain;charset=utf-8'}))
@@ -1621,6 +1742,7 @@ async function problemContent(x,part){
     catch{tip='私库内容暂时不可用。'}
   }
   if(!el.isConnected)return
+  if(!isSol)ideSetSamples(el,value)
   const link=isSol?x.solutionUrl||x.url:x.url
   const paper=!isSol&&x.paper?paperBlock(x.paper):''
   if(!value){

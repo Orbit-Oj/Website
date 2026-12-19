@@ -214,6 +214,7 @@ async function problemContent(x,part){
     catch{tip='私库内容暂时不可用。'}
   }
   if(!el.isConnected)return
+  if(!isSol)ideSetSamples(el,value)
   const link=isSol?x.solutionUrl||x.url:x.url
   const paper=!isSol&&x.paper?paperBlock(x.paper):''
   if(!value){

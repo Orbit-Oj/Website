@@ -210,6 +210,7 @@ function taskPage(){
   <section class="panel stack editor-panel"><div class="bar"><h3>${ico('code')}　C++17</h3><span class="sub" id="autosave">本机草稿</span><div class="flex">${icon('toStory','返回题面','up','mobile')}${icon('downloadCode','下载 .cpp 文件','dl')}</div></div>
   <div class="editor"><div class="gutter mono" aria-hidden="true"></div><textarea class="code" wrap="off" aria-label="C++17 代码" spellcheck="false" autocorrect="off" autocapitalize="off" id="code">${h(draft)}</textarea></div>
   <div class="actions">${btn('copy','复制代码')}${x.url?ext(x.url,'原站提交'):''}${btn('archive','归档代码','dl','primary')}</div>
+  ${ideMarkup(x.id,x.detail)}
   <div class="note">归档后代码对登录且获邀的小组成员可见，普通成员无法修改。归档不会触发评测。${x.oj==='orbit'?'本题用于离线练习。':'请在原站完成提交。'}</div></section></div>`
   const area=$('#code')
   area.style.fontSize=prefs().font+'px';area.style.tabSize=prefs().indent
@@ -228,6 +229,7 @@ function taskPage(){
   lineNumbers()
   area.oninput=()=>{lineNumbers();save('recent',active);$('#autosave').textContent=save('draft.'+active,area.value)?'草稿已保存':'未能保存'}
   area.onkeydown=e=>{if(e.key==='Tab'){e.preventDefault();area.setRangeText(' '.repeat(prefs().indent),area.selectionStart,area.selectionEnd,'end');area.oninput()}}
+  ideBind()
   problemContent(x,part)
 }
 function logPage(){
@@ -398,6 +400,8 @@ async function act(action,button){
   if(a==='toCode'||a==='toStory'){
     $(a==='toCode'?'.editor-panel':'.story').scrollIntoView({block:'start'})
   }
+  if(a==='ideSamples'||a==='ideCustom'){ideRun(a);return}
+  if(a==='ideStop'){ideStop('已停止本地测试。');return}
   if(a==='downloadCode'){
     const link=document.createElement('a')
     link.href=URL.createObjectURL(new Blob([$('#code').value],{type:'text/plain;charset=utf-8'}))
