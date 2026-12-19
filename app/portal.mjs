@@ -36,7 +36,7 @@ function acFor(id){
 }
 const finished=id=>progressKeys.has('done.'+id)||acFor(id)
 const prettyDay=d=>new Date(d).toLocaleDateString('zh-CN',{month:'long',day:'numeric',weekday:'short',timeZone:'Asia/Shanghai'})
-const accessUrl=(oj,id)=>({cf:'https://codeforces.com/profile/',at:'https://atcoder.jp/users/',lg:'https://www.luogu.com.cn/user/'})[oj]+encodeURIComponent(id)
+const accessUrl=(oj,id)=>({cf:'https://codeforces.com/profile/',at:'https://atcoder.jp/users/',lg:'https://www.luogu.com.cn/user/',ybt:'https://ybt.ssoier.cn/userinfo.php?name='})[oj]+encodeURIComponent(id)
 const scheme=[
  ['基础算法','code','#345ae5','前缀和 数组 模拟 枚举 排序'],
  ['二分与贪心','search','#cf7311','二分 贪心 双指针 滑动窗口'],
@@ -120,33 +120,36 @@ function profileNumbers(){
   return `<div class="bar counts">${ring(done,bank.length)}<div class="grow">${[['完成题目',done+' / '+bank.length],['我的收藏',bank.filter(x=>progressKeys.has('fav.'+x.id)).length],['代码草稿',bank.filter(x=>progressKeys.has('draft.'+x.id)).length]].map(([t,v])=>`<div class="bar"><span class="sub">${t}</span><b>${v}</b></div>`).join('')}</div></div>`
 }
 function platformIcon(oj){
-  return oj==='cf'?'<span class="ojlogo cf"><i></i><i></i><i></i></span>':oj==='at'?'<span class="ojlogo at">AC</span>':'<span class="ojlogo lg">洛</span>'
+  return oj==='cf'?'<span class="ojlogo cf"><i></i><i></i><i></i></span>':oj==='at'?'<span class="ojlogo at">AC</span>':oj==='ybt'?'<span class="ojlogo ybt">本</span>':'<span class="ojlogo lg">洛</span>'
 }
+const bindingName=oj=>oj==='ybt'?'信息学奥赛一本通':platName[oj]
+const bindingHandle=oj=>oj==='lg'?'洛谷数字 UID':oj==='ybt'?'一本通 UID（如 Uid123456）':'原站用户名'
+const ybtRecords=uid=>'https://ybt.ssoier.cn/status.php?showname='+encodeURIComponent(uid)
 function bindings(){
   const waiting=Object.values(records.bindings||{}).filter(b=>b.status==='pending'&&me&&elevated(me))
   return `<section class="panel binds">${heading('绑定 OJ',waiting.length?btn('reviews','待审核 '+waiting.length):ico('link',18))}
-    ${['cf','at','lg'].map(oj=>{
+    ${['cf','at','lg','ybt'].map(oj=>{
       const b=records.bindings?.[me?.id+':'+oj],handle=me?.links?.[oj],pending=b?.status==='pending'
       return `<div class="providerline flex">${platformIcon(oj)}<div class="grow"><strong>${platName[oj]}</strong><small class="cut">${h(handle|| (pending?'待核验 · '+b.handle:b?.status==='rejected'?'申请已驳回':'未绑定'))}</small></div>${btn('bind:'+oj,handle?'管理':pending?'查看':'绑定','',!handle&&!pending?'tint':'')}</div>`
     }).join('')}
-    ${!me?'<small class="footnote">登录小组后可绑定账号并同步成绩。</small>':''}</section>`
+    ${!me?'<small class="footnote">登录小组后可绑定账号。CF 和 AtCoder 支持公开成绩同步。</small>':''}</section>`
 }
 function bindingBox(oj){
-  check(['cf','at','lg'].includes(oj))
+  check(['cf','at','lg','ybt'].includes(oj))
   const b=records.bindings?.[me?.id+':'+oj],handle=me?.links?.[oj]
-  if(!me)return dialog('绑定 '+platName[oj],`<p>请先登录 Orbit OJ。绑定只需填写${oj==='lg'?'洛谷 UID':'原站用户名'}，由管理员核对本人身份。请勿提供原站密码。</p>${btn('login','成员登录','lock','primary')}`)
+  if(!me)return dialog('绑定 '+bindingName(oj),`<p>请先登录 Orbit OJ。绑定只需填写${h(bindingHandle(oj))}，由管理员核对本人身份。请勿提供原站密码。</p>${btn('login','成员登录','lock','primary')}`)
   if(handle||b?.status==='pending'){
     const uid=handle||b.handle
-    dialog(platName[oj]+' · '+uid,`${handle?pill('已绑定','green'):'<p>等待管理员核验。可将下方校验串临时写入原站可编辑的公开资料，或请管理员当面核对。</p><pre>ORBIT-'+h(b.id.slice(0,8))+'</pre>'}
-      <div class="actions">${ext(accessUrl(oj,uid),'查看原站资料')}${handle&&oj!=='lg'?btn('sync:'+oj,'同步记录','sync'):''}</div>
-      <small>${oj==='lg'?'洛谷成绩由管理员导入。':''}取消后将停止同步，保留已经归档的历史。</small>`,
+    dialog(bindingName(oj)+' · '+uid,`${handle?pill('已绑定','green'):'<p>等待管理员核验。'+(oj==='ybt'?'请让管理员当面核对本人账号。</p>':'可将下方校验串临时写入原站可编辑的公开资料，或请管理员当面核对。</p><pre>ORBIT-'+h(b.id.slice(0,8))+'</pre>')}
+      <div class="actions">${ext(accessUrl(oj,uid),'查看原站资料')}${handle&&['cf','at'].includes(oj)?btn('sync:'+oj,'同步记录','sync'):''}${oj==='ybt'?ext(ybtRecords(uid),'原站提交记录'):''}</div>
+      <small>${oj==='lg'?'洛谷成绩由管理员导入。':oj==='ybt'?'一本通不自动同步成绩。':''}${oj==='ybt'?'取消后保留已经归档的历史。':'取消后将停止同步，保留已经归档的历史。'}</small>`,
       async()=>sendRequest('Submissions',request('unlink',{oj,ticket:b?.id||'legacy'})),handle?'解除绑定':'撤回申请')
     return
   }
   const id=uuid()
-  dialog('绑定 '+platName[oj],`<label>${oj==='lg'?'洛谷数字 UID':'原站用户名'}<input name="handle" required maxlength="32" autocomplete="off" placeholder="${oj==='cf'?'Handle':oj==='at'?'Username':'UID'}"></label>
-   <div class="note">校验串　<b class="mono">ORBIT-${id.slice(0,8)}</b></div>
-   <p class="sub">请管理员核对本人身份，可在原站公开资料中临时填写校验串。申请通过后，账号及可获取的公开成绩会对受邀成员可见。${oj==='lg'?'洛谷采用文件导入。':'登录后可同步历史。'}</p>`,
+  dialog('绑定 '+bindingName(oj),`<label>${h(bindingHandle(oj))}<input name="handle" required maxlength="32" autocomplete="off" placeholder="${oj==='cf'?'Handle':oj==='at'?'Username':oj==='ybt'?'Uid123456':'UID'}"></label>
+   ${oj==='ybt'?'':'<div class="note">校验串　<b class="mono">ORBIT-'+id.slice(0,8)+'</b></div>'}
+   <p class="sub">${oj==='ybt'?'请输入原站资料页显示的 UID，可以带或不带 Uid 前缀；请管理员当面核对本人账号。无需密码。':'请管理员核对本人身份，可在原站公开资料中临时填写校验串。'}申请通过后，账号及组内记录会对受邀成员可见。${oj==='lg'?'洛谷采用文件导入。':oj==='ybt'?'一本通不自动同步。':'登录后可同步历史。'}</p>`,
    async d=>{const handle=validHandle(oj,d.get('handle').trim());check(!/^\.+$/.test(handle));await sendRequest('Submissions',request('bind',{oj,handle},id))},'提交绑定申请')
 }
 function reviews(){
@@ -447,6 +450,12 @@ function portalAction(a,k){
   if(a==='homebind'){go('home');$('.binds')?.scrollIntoView({block:'center'})}
   if(a==='reviews')reviews()
   if(a==='approve'||a==='reject'){
+    const entry=Object.values(records.bindings||{}).find(b=>b.id===k)
+    if(a==='approve'&&entry?.oj==='ybt'){
+      dialog('审核信息学奥赛一本通绑定',`<p>请在原站核对 UID <strong>${h(entry.handle)}</strong> 确属 ${h(label(entry.by))}，不收集密码。</p>${ext(accessUrl('ybt',entry.handle),'查看原站资料')}<label class="flex"><input name="ownership" type="checkbox" required> 我已核对本人及其一本通账号</label>`,
+        async data=>{check(data.get('ownership')==='on','请先核对账号所有权');await sendRequest('Submissions',request('review',{ticket:k,accept:true,ownershipConfirmed:true}))},'确认通过')
+      return
+    }
     const req=request('review',{ticket:k,accept:a==='approve'})
     return sendRequest('Submissions',req).then(()=>modal.close())
   }
