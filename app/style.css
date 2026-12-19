@@ -77,3 +77,5 @@ input[type=radio]{accent-color:var(--blue)}
   .bank-diff summary{padding-inline:7px;gap:5px;font-size:12px}
   .problem-chip[data-kind=difficulty]{font-size:12px;padding:3px 6px}
 }
+
+.device-vault-fields{margin:0;padding:10px 12px;border:1px solid var(--line);border-radius:8px;min-width:0}.device-vault-fields small{display:block;margin-top:8px;color:var(--sub)}
