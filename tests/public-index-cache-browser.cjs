@@ -28,6 +28,7 @@ const {chromium}=require('playwright-core')
     await p.getByRole('button',{name:/P1001 A\+B Problem/}).waitFor()
   }
   await p.goto(host+'/app');await search()
+  await p.waitForFunction(()=>!document.querySelector('#total').textContent.startsWith('已载入范围'))
   assert.equal(publicHits,1)
   await p.reload();await search();assert.equal(publicHits,1,'warm refresh must not download index again')
   await p.getByText('fixture-member',{exact:true}).first().waitFor({state:'attached'})

@@ -18,6 +18,46 @@ function clean(row){
   }
   return result
 }
+// The starter is deliberately part of the public app shell: it works with
+// zero extra requests and is covered by the shell's build-time script hash.
+const starterOrder=['lg','cf','at','ybt']
+const starterReserved=new Set(['P1001','P3374','P3805','P4779','P10086','CF4A','CF71A','CF580A','abc350_f','YBT1000'])
+const starterBudget=19*1024, starterRawBudget=96*1024
+const inline=items=>JSON.stringify(items).replace(/</g,'\\u003c')
+function starterCandidates(rows,oj){
+  // Take the curated exercises at the beginning of each judge, then spread
+  // the remainder across common difficulty groups. Keep full, true metadata.
+  const source=rows.filter(x=>x.oj===oj&&!x.paper)
+  const front=source.filter(x=>starterReserved.has(x.id))
+  const ids=new Set(front.map(x=>x.id))
+  const first=source.filter(x=>!ids.has(x.id)).slice(0,20)
+  for(const x of first)ids.add(x.id)
+  const groups=new Map()
+  for(const x of source){
+    if(ids.has(x.id))continue
+    // AtCoder positions after H are less useful as starter examples.
+    const group=oj==='at'&&!/^[A-H]$/.test(x.level)?'other':String(x.level??'')
+    if(!groups.has(group))groups.set(group,[])
+    groups.get(group).push(x)
+  }
+  const spread=[], values=[...groups.values()]
+  for(let n=0;n<200;n++)for(const g of values)if(g[n])spread.push(g[n])
+  return front.concat(first,spread)
+}
+export function buildPublicStarter(rows){
+  const groups=starterOrder.map(oj=>starterCandidates(rows,oj))
+  let chosen=[]
+  for(let n=0;n<250;n++){
+    const layer=groups.map(g=>g[n]).filter(Boolean)
+    if(!layer.length)break
+    const next=chosen.concat(layer),serialized=inline(next)
+    if(Buffer.byteLength(serialized)>starterRawBudget||gzipSync(serialized).length>starterBudget)break
+    chosen=next
+  }
+  if(groups.some(g=>g.length&&!chosen.some(x=>x.oj===g[0].oj))||
+    rows.some(x=>starterReserved.has(x.id)&&!x.paper&&!chosen.includes(x)))throw Error('Public starter missing required exercises')
+  return inline(chosen)
+}
 export async function buildFastPublicBank(path){
   const manifest=JSON.parse(await read('index.json'))
   if(manifest.version!==2||!Array.isArray(manifest.parts)||!Array.isArray(manifest.items))throw Error('Invalid public manifest')
@@ -34,5 +74,7 @@ export async function buildFastPublicBank(path){
   const zipped=gzipSync(JSON.stringify({version:1,items}))
   await writeFile(path,zipped)
   console.log('Fast public index: '+items.length+' metadata rows, '+zipped.length+' bytes')
-  return sha(zipped)
+  const starter=buildPublicStarter(items)
+  console.log('Public starter: '+JSON.parse(starter).length+' metadata rows, '+gzipSync(starter).length+' gzip bytes embedded')
+  return {digest:sha(zipped),starter}
 }

@@ -101,7 +101,7 @@ function routeShell(){
    ${update?icon('nav:user','有新版本','dl'):''}
    ${me?(orbitHostedFrontDoor?btn('newLogin','新版登录'):'')+(orbitCleanMode?liveRefreshIcon():icon('refresh','同步数据','sync'))+(!showMailNav()?'':`<button class="topmail" data-a="nav:mail" aria-label="信箱">${ico('mail',20)}${unread?'<b>'+unread+'</b>':''}</button>`)+`<button class="avatar" data-a="nav:user" aria-label="个人中心">${ownAvatar()}</button>`:orbitCleanMode&&orbitV2Restoring?'<span class="sub" role="status">正在恢复 GitHub 登录…</span>':btn('login',orbitReadPreview?'登录':'登录 / 注册','user','primary')}
    </div></div></header>
-   <div class="inside">${orbitReadPreview?'<p class="note space">新版 GitHub 登录 · '+(orbitCleanMode?'新数据独立保存。支持代码归档、OJ 绑定申请与审核。':orbitV2CanSubmit()?'写入联调。支持代码归档、OJ 绑定申请与审核。':mailUiAvailable()?'信箱联调。可查看已授权题库、评测记录和讨论。':'只读预览。可查看已授权题库、评测记录和讨论；私信与在线写入暂未开放。')+(mailUiAvailable()?(orbitCleanMode?' 新版信箱不继承旧信件。':' 联调信箱与正式数据隔离。'):'')+'</p>':''}${orbitCleanMode&&!me&&orbitIdentityUnavailable?'<p class="note space" role="status">已打开本地页面，暂时无法确认登录。公开题库可以先用，私有数据未加载。 '+btn('retryIdentity','重新连接','sync')+'</p>':''}${orbitCatalogProgress()}<div id="orbit-record-status">${orbitRecordsProgress()}</div><div id="view"></div></div>
+   <div class="inside">${orbitReadPreview?'<p class="note space">新版 GitHub 登录 · '+(orbitCleanMode?'新数据独立保存。支持代码归档、OJ 绑定申请与审核。':orbitV2CanSubmit()?'写入联调。支持代码归档、OJ 绑定申请与审核。':mailUiAvailable()?'信箱联调。可查看已授权题库、评测记录和讨论。':'只读预览。可查看已授权题库、评测记录和讨论；私信与在线写入暂未开放。')+(mailUiAvailable()?(orbitCleanMode?' 新版信箱不继承旧信件。':' 联调信箱与正式数据隔离。'):'')+'</p>':''}${orbitCleanMode&&!me&&orbitIdentityUnavailable?'<p class="note space" role="status">已打开本地页面，暂时无法确认登录。公开题库可以先用，私有数据未加载。 '+btn('retryIdentity','重新连接','sync')+'</p>':''}<div id="orbit-catalog-status">${orbitCatalogProgress()}</div><div id="orbit-record-status">${orbitRecordsProgress()}</div><div id="view"></div></div>
   </div>`
   drawer(false)
 }
@@ -112,12 +112,13 @@ document.addEventListener('keydown',e=>{
 matchMedia('(max-width:820px)').addEventListener('change',()=>drawer(false))
 function findProblem(){
   drawer(false)
-  dialog('查找题目','<label class="search"><input autocomplete="off" autofocus id="searchEvery" placeholder="CF4A、P10086、ABC350F 或原题链接"></label><div id="matches" class="choice-list"></div>')
+  dialog('查找题目','<label class="search"><input autocomplete="off" autofocus id="searchEvery" placeholder="CF4A、P10086、ABC350F 或原题链接"></label><p id="public-search-scope" class="sub" hidden></p><div id="matches" class="choice-list"></div>')
   const input=$('#searchEvery')
   input.oninput=()=>{
     const q=input.value.trim().toLowerCase()
-    const matches=taskSearch.find(q)
-    $('#matches').innerHTML=matches.slice(0,18).map(x=>`<button type="button" data-a="jump:${h(x.id)}" class="choice bar"><b>${h(x.title)}</b>${pill(x.id)}</button>`).join('')||'<small>没有找到题目</small>'
+    const matches=taskSearch.find(q),scope=$('#public-search-scope')
+    scope.hidden=!partialPublicBank();scope.textContent=scope.hidden?'':'仅搜索已载入题目，完整题库尚未加载。'
+    $('#matches').innerHTML=matches.slice(0,18).map(x=>`<button type="button" data-a="jump:${h(x.id)}" class="choice bar"><b>${h(x.title)}</b>${pill(x.id)}</button>`).join('')||(partialPublicBank()?'<small>已载入的题目里暂无匹配</small>':'<small>没有找到题目</small>')
   }
   input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('#matches button')?.click()}}
   input.oninput();input.focus()
@@ -128,7 +129,8 @@ function ring(done,total){
 }
 function profileNumbers(){
   const done=bank.filter(x=>finished(x.id)).length
-  return `<div class="bar counts">${ring(done,bank.length)}<div class="grow">${[['完成题目',done+' / '+bank.length],['我的收藏',bank.filter(x=>progressKeys.has('fav.'+x.id)).length],['代码草稿',bank.filter(x=>progressKeys.has('draft.'+x.id)).length]].map(([t,v])=>`<div class="bar"><span class="sub">${t}</span><b>${v}</b></div>`).join('')}</div></div>`
+  const partial=partialPublicBank()
+  return `<div class="bar counts">${partial?'':ring(done,bank.length)}<div class="grow">${partial?'<p class="sub">仅统计已载入的题目</p>':''}${[['完成题目',partial?done:done+' / '+bank.length],['我的收藏',bank.filter(x=>progressKeys.has('fav.'+x.id)).length],['代码草稿',bank.filter(x=>progressKeys.has('draft.'+x.id)).length]].map(([t,v])=>`<div class="bar"><span class="sub">${t}</span><b>${v}</b></div>`).join('')}</div></div>`
 }
 function platformIcon(oj){
   return oj==='cf'?'<span class="ojlogo cf"><i></i><i></i><i></i></span>':oj==='at'?'<span class="ojlogo at">AC</span>':oj==='ybt'?'<span class="ojlogo ybt">本</span>':'<span class="ojlogo lg">洛</span>'
@@ -240,7 +242,7 @@ function homePage(){
    <div class="maincol stack">
      ${focusCard()}
      <section class="panel sectors">${heading('算法分区',more('allbank','进入题库'))}<div class="zone-grid">
-       ${scheme.map(([name,ic,tint],i)=>`<button class="zone" style="--zone:${tint}" data-a="zone:${i}"><span class="zoneicon">${ico(ic,22)}</span><span>${name}</span><small>${bank.filter(x=>inSection(x,i)).length} 道</small></button>`).join('')}
+       ${scheme.map(([name,ic,tint],i)=>`<button class="zone" style="--zone:${tint}" data-a="zone:${i}"><span class="zoneicon">${ico(ic,22)}</span><span>${name}</span><small>${partialPublicBank()?'已载入 ':''}${bank.filter(x=>inSection(x,i)).length} 道</small></button>`).join('')}
      </div></section>
      <section class="panel">${heading('训练题单',more('nav:lists'))}${list.map((l,i)=>listLine(l,i)).join('')}</section>
      <section class="panel">${heading('最新讨论',more('nav:forum','进入讨论区'))}${t.map(topicLine).join('')||'<p class="sub">'+(me?'还没有话题，发起第一次讨论吧。':'登录后可和小组成员讨论题目、分享思路。')+'</p>'}</section>

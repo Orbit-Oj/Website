@@ -222,3 +222,5 @@ html[data-theme=dark] .statement-meta a,html[data-theme=dark] .story .prose a{co
 .admin-row small{display:block;color:var(--sub);margin-top:3px}
 #side [data-a="nav:admin"] svg{color:var(--blue)}
 @media(max-width:480px){.admin-row .actions{width:100%;flex-wrap:wrap}}
+
+.statement-plaintext{white-space:pre-wrap;overflow-wrap:anywhere}

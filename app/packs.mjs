@@ -1,5 +1,8 @@
 // Authenticated metadata lives in memory only. User-selected statements stay on this device.
 let sharedCatalog=null,publicCatalog=null,publicCatalogStatus='idle',taskSearch,localHeaders=[],dbHandle
+let starterCatalog=null
+const partialPublicBank=()=>orbitCleanMode&&!publicCatalog&&!sharedCatalog
+const hasPublicStarter=()=>orbitCleanMode&&fastPublicStarter.length>0
 const progressKeys=new Set()
 let bankHasLocalLayers=false
 function trackProgress(key,value){
@@ -21,7 +24,8 @@ function readProgress(){
 window.addEventListener('storage',readProgress)
 function assemble(){
   const map=new Map(seeds.map(x=>[x.id,x]))
-  for(const x of (sharedCatalog||publicCatalog)?.items||[])if(!map.has(x.id))map.set(x.id,x)
+  if(orbitCleanMode&&starterCatalog===null)starterCatalog={items:fastPublicStarter.map(normalizeProblem)}
+  for(const x of (sharedCatalog||publicCatalog||starterCatalog)?.items||[])if(!map.has(x.id))map.set(x.id,x)
   function add(row){
     const x=map.get(row.id)
     if(!x)map.set(row.id,{...row,personalOnly:true})
@@ -65,10 +69,12 @@ function restorePublicCatalog(){
   if(!['http:','https:'].includes(location.protocol)||publicCatalog)return Promise.resolve(!!publicCatalog)
   if(publicCatalogLoad)return publicCatalogLoad
   publicCatalogStatus='loading'
+  const note=$('#orbit-catalog-status')
+  if(note)note.innerHTML=orbitCatalogProgress()
   publicCatalogLoad=(async()=>{
     try{
       const get=async path=>{
-        const res=await fetch(path,{credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',...(orbitCleanMode?{cache:'reload'}:{}),signal:AbortSignal.timeout(orbitCleanMode?13000:60000)})
+        const res=await fetch(path,{credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',...(orbitCleanMode?{cache:'reload'}:{}),signal:AbortSignal.timeout(orbitCleanMode?120000:60000)})
         check(res.ok,'公开题目索引暂时不可用')
         return res
       }
@@ -89,7 +95,19 @@ function restorePublicCatalog(){
       }
       publicCatalogStatus='ready'
     }catch{publicCatalogStatus='failed'}
-    if(!me||orbitCleanMode){assemble();if(!modal.open&&['home','bank','saved','user'].includes(page))render()}
+    if(!me||orbitCleanMode){
+      const search=$('#q'),focused=search&&document.activeElement===search
+      const range=focused?[search.selectionStart,search.selectionEnd]:null
+      assemble()
+      if(!modal.open&&['home','bank','saved','user'].includes(page)){
+        render()
+        if(focused&&$('#q')){$('#q').focus({preventScroll:true});$('#q').setSelectionRange(...range)}
+      }else if(orbitCleanMode){
+        const note=$('#orbit-catalog-status')
+        if(note)note.innerHTML=orbitCatalogProgress()
+        $('#searchEvery')?.dispatchEvent(new Event('input'))
+      }
+    }
     return !!publicCatalog
   })().finally(()=>{publicCatalogLoad=null})
   return publicCatalogLoad
@@ -299,5 +317,17 @@ async function problemContent(x,part){
     return
   }
   if(isSol){el.innerHTML='<p>'+h(value)+'</p>';return}
-  el.innerHTML=paper+renderStatement(x,value)+(link?'<div class="actions space">'+ext(link,'打开原题')+'</div>':'')
+  const show=note=>{
+    el.innerHTML=paper+note+renderStatement(x,value)+(link?'<div class="actions space">'+ext(link,'打开原题')+'</div>':'')
+  }
+  if(orbitStatementBundle&&!orbitMarkdown){
+    show('<p class="note space" role="status">正在加载题面排版，纯文字已可阅读。</p>')
+    const formatted=await loadStatementRuntime()
+    if(!el.isConnected)return
+    if(!formatted){
+      show('<p class="note space" role="status">题面排版暂不可用，已保留纯文字。 '+btn('part:'+part,'重新加载排版','sync')+'</p>')
+      return
+    }
+  }
+  show('')
 }

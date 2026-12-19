@@ -105,7 +105,7 @@ function catalog(){
   const heading=fav?'我的收藏':scheme[filter.zone]?.[0]||'题库'
   $('#view').innerHTML=`<div class="page-head bar wrap"><div class="flex"><h1>${h(heading)}</h1><span class="sub" id="total"></span></div><div class="actions">${icon('hide',filter.hide?'显示标签':'隐藏标签','eye',filter.hide?'selected':'')}${btn('pack','导入题包','plus')}</div></div>
   <div class="bar wrap progress-filters"><div class="actions">${[['all','全部'],['todo','未完成'],['draft','有草稿'],['done','已完成']].map(([k,t])=>btn('progressFilter:'+k,t,'',taskFilter===k?'tint':'quiet')).join('')}</div>${btn('clear','重置筛选','sync','quiet')}</div>
-  <section class="filters"><label class="search">${ico('search')}<input id="q" aria-label="搜索题目" placeholder="题号、标题、标签或原题链接" value="${h(filter.q)}"></label>${opts('oj','全部平台',Object.entries(platName))}${opts('tag','算法标签',[...new Set(bank.flatMap(x=>x.tags))].map(t=>[t,t]))}${bankDifficultyFilter()}</section><section id="rows"></section>${!me?'<div class="sub space">'+(publicCatalogStatus==='ready'?'访客可检索全部公开题号、难度、标签及原题链接；自编题、授权原卷与本机导入题面可直接阅读。':publicCatalogStatus==='loading'?'正在加载公开题目索引，请稍候…':'当前为离线自编题或公开索引暂不可用。')+' 登录后可载入小组归档、记录和信箱。'+(publicCatalogStatus==='failed'?btn('reloadPublic','重新加载公开题库','sync'):'')+'</div>':''}`
+  <section class="filters"><label class="search">${ico('search')}<input id="q" aria-label="搜索题目" placeholder="题号、标题、标签或原题链接" value="${h(filter.q)}"></label>${opts('oj','全部平台',Object.entries(platName))}${opts('tag','算法标签',[...new Set(bank.flatMap(x=>x.tags))].map(t=>[t,t]))}${bankDifficultyFilter()}</section><section id="rows"></section>${!me?'<div class="sub space">'+(publicCatalogStatus==='ready'?'访客可检索全部公开题号、难度、标签及原题链接；自编题、授权原卷与本机导入题面可直接阅读。':hasPublicStarter()?'当前搜索范围仅限已载入题目。':publicCatalogStatus==='loading'?'正在加载公开题目索引，请稍候…':'当前为离线自编题或公开索引暂不可用。')+' 登录后可载入小组归档、记录和信箱。'+(publicCatalogStatus==='failed'&&!hasPublicStarter()?btn('reloadPublic','重新加载公开题库','sync'):'')+'</div>':''}`
   for(const key of ['q','oj','tag'])$('#'+key).oninput=e=>{
     filter[key]=e.target.value
     if(key==='oj'){
@@ -226,8 +226,8 @@ function rows(){
   const list=taskSearch.browse(filter.q).filter(x=>(filter.zone==null||inSection(x,filter.zone))&&
     (taskFilter==='all'||taskFilter==='done'&&finished(x.id)||taskFilter==='draft'&&progressKeys.has('draft.'+x.id)||taskFilter==='todo'&&!finished(x.id))&&
     (page!=='saved'||progressKeys.has('fav.'+x.id))&&(!filter.oj||filter.oj===x.oj)&&(!filter.tag||x.tags.includes(filter.tag))&&(!filter.difficulty||filter.difficulty===bankDifficultyKey(x.oj,bankLevel(x))))
-  $('#total').textContent=list.length+' 道'
-  if(!list.length){localPage=1;$('#rows').innerHTML=blank('search','没有找到题目','试试更换关键词或调整筛选条件。',btn('clear','重置筛选'));return}
+  $('#total').textContent=partialPublicBank()?'已载入范围：'+list.length+' 道匹配':list.length+' 道'
+  if(!list.length){localPage=1;$('#rows').innerHTML=blank('search',partialPublicBank()?'已载入的题目里暂无匹配':'没有找到题目',partialPublicBank()?'完整题库尚未加载，此题可能仍在完整题库中。':'试试更换关键词或调整筛选条件。',btn('clear','重置筛选'));return}
   const size=25,totalPages=Math.ceil(list.length/size)
   localPage=Math.max(1,Math.min(localPage,totalPages))
   $('#rows').innerHTML=`<div class="table problem-table"><div class="row thead"><span></span><span>题目与标签</span><span>难度</span><span>收藏</span></div>${list.slice((localPage-1)*size,localPage*size).map(x=>{
@@ -391,6 +391,11 @@ async function startLiveWorkspace(profile,active){
   if(active())void loadLiveMailbox(caps)
 }
 function orbitCatalogProgress(){
+  if(partialPublicBank()&&hasPublicStarter()){
+    const note=publicCatalogStatus==='failed'?'完整公开题库暂未加载，已载入题目仍可搜索和练习。 '+btn('reloadPublic','重试加载完整题库','sync'):
+      '完整公开题库正在后台加载。'
+    return '<p class="note space" role="status">快速题库已就绪（部分题目）。 '+note+'</p>'
+  }
   if(orbitCleanMode&&publicCatalogStatus==='loading'&&!sharedCatalog)return '<p class="note space" role="status">正在加载公开题目索引，其他功能可以先用。</p>'
   if(!orbitV2Reader||!me||!orbitCatalogPhase)return ''
   return '<p class="note space" role="status">'+(orbitCatalogPhase==='loading'?'正在加载完整题库，其他功能可以先用。':'完整题库暂未加载。 '+btn('reloadOrbitBank','重试加载','sync'))+'</p>'
@@ -452,7 +457,7 @@ async function restoreOrbitV2(){
     if(!active())return
     if(orbitCleanMode){
       void startLiveWorkspace(profile,active)
-      void restorePublicCatalog().then(ok=>{if(!ok&&active())void loadOrbitCatalog()})
+      void restorePublicCatalog().then(ok=>{if(!ok&&active()&&!hasPublicStarter())void loadOrbitCatalog()})
       return
     }
     const enteredRecords=records,workspace=orbitV2Reader.loadWorkspace(sharedCatalog,profile)
@@ -1120,7 +1125,7 @@ async function act(action,button){
   }
   if(a.startsWith('admin-')){await adminAction(a,k);return}
   await portalAction(a,k)
-  if(a==='reloadOrbitBank'){if(!orbitCleanMode||!await restorePublicCatalog())await loadOrbitCatalog()}
+  if(a==='reloadOrbitBank'){if(!orbitCleanMode||(!await restorePublicCatalog()&&!hasPublicStarter()))await loadOrbitCatalog()}
   if(a==='mailRetry')await loadLiveMailbox()
   if(a==='retryLiveRecords')await loadLiveRecords()
   if(a==='retryIdentity')await restoreOrbitV2()

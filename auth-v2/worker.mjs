@@ -146,6 +146,18 @@ async function route(req,env,u) {
     }
     return new Response(r.body,{status:r.status,headers:h});
   }
+  if(/^\/statement-renderer-[a-f0-9]{64}\.js$/.test(p)){
+    if(!previewEnabled||u.search||!['GET','HEAD'].includes(req.method))return reply(404,null);
+    // Serve only the explicit public build asset; never send session cookies upstream.
+    const r=await env.ASSETS.fetch(new Request(u.origin+p,{method:req.method,redirect:'manual'}));
+    if(!r.ok||! /^(?:application|text)\/javascript(?:;|$)/i.test(r.headers.get('Content-Type')||''))return reply(404,null);
+    const h=new Headers(r.headers);
+    for(const [k,v] of Object.entries(headers))h.set(k,v);
+    h.delete('Set-Cookie');
+    h.set('Cache-Control','public, max-age=31536000, immutable');
+    h.set('Cross-Origin-Resource-Policy','same-origin');
+    return new Response(r.body,{status:r.status,headers:h});
+  }
   if(p==='/public-index.bin'){
     if(u.search||!['GET','HEAD'].includes(req.method))return reply(404,null);
     const r=await env.ASSETS.fetch(new Request(u.origin+p,{method:req.method}));
