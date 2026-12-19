@@ -9,7 +9,7 @@ const args=process.argv.slice(2)
 if(args.length&&(args.length!==2||args[0]!=='--auth-v2-read'||!args[1].endsWith('.html')))throw Error('Usage: node build.mjs [--auth-v2-read /temporary/output.html]')
 const orbitReadPreview=args.length===2,output=orbitReadPreview?resolve(args[1]):mainOutput
 if(orbitReadPreview&&output===mainOutput)throw Error('OAuth read preview must not overwrite the legacy index.html')
-const modules=['lib/core.mjs','lib/mail.mjs','lib/github.mjs','lib/catalog.mjs','lib/credentials.mjs','lib/orbit-v2.mjs','app/ide.mjs','app/ui.mjs','app/statements.mjs','app/packs.mjs','app/remote.mjs','app/portal.mjs']
+const modules=['lib/core.mjs','lib/mail.mjs','lib/github.mjs','lib/catalog.mjs','lib/credentials.mjs','lib/orbit-v2.mjs','app/ide.mjs','app/ui.mjs','app/statements.mjs','app/packs.mjs','app/remote.mjs','app/admin.mjs','app/portal.mjs']
 const math='/* '+load('vendor/KaTeX-LICENSE.txt')+' */\nconst orbitMath=(()=>{const module={exports:{}},exports=module.exports;\n'+load('vendor/katex.min.js')+'\nreturn module.exports})()\n'
 const markdown='/* '+load('vendor/markdown-it-LICENSE.txt')+' */\nconst orbitMarkdown=(()=>{const module={exports:{}},exports=module.exports;\n'+load('vendor/markdown-it.min.js')+'\nreturn module.exports})()\n'
 const program='(()=>{\n"use strict";\n'+math+markdown+'const orbitReadPreview='+JSON.stringify(orbitReadPreview)+';\nconst seeds='+load('app/seeds.json')+';\n'+modules.map(m=>

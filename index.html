@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#172449">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-C00FiKdYjx3IhQQ0lMVCtSpSBZhVDb6hXvT9PmHHzSA='; style-src 'unsafe-inline'; img-src data: https://avatars.githubusercontent.com/u/ https://cdn.luogu.com.cn https://img.atcoder.jp https://atcoder.jp https://codeforces.com https://espresso.codeforces.com https://assets.codeforces.com https://ybt.ssoier.cn; connect-src https://api.github.com https://cdn.luogu.com.cn 'self'; worker-src 'self'; manifest-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-HHRUHloktGlKy6q7jeGyLjT+uuXbI/Fw9RT9KgwjDOk='; style-src 'unsafe-inline'; img-src data: https://avatars.githubusercontent.com/u/ https://cdn.luogu.com.cn https://img.atcoder.jp https://atcoder.jp https://codeforces.com https://espresso.codeforces.com https://assets.codeforces.com https://ybt.ssoier.cn; connect-src https://api.github.com https://cdn.luogu.com.cn 'self'; worker-src 'self'; manifest-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none'">
 <title>Orbit OJ · 算法训练</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Ccircle cx='20' cy='20' r='17' fill='%235062ff'/%3E%3Cellipse cx='20' cy='20' rx='19' ry='7' transform='rotate(-25 20 20)' stroke='white' stroke-width='2' fill='none'/%3E%3C/svg%3E">
 <style>*{box-sizing:border-box} :root{font:14px/1.6 Inter,"Segoe UI","PingFang SC","Microsoft Yahei",system-ui,sans-serif;color:#142340;background:#f6f8fc;--blue:#354fe1;--line:#e4e9f1;--sub:#687994;--mint:#11a888}body,h1,h2,h3,p{margin:0}body:has(dialog[open]){overflow:hidden}button,input,textarea,select{font:inherit;color:inherit}button,a,input,select{touch-action:manipulation}button,a{cursor:pointer;transition:background .15s,color .15s}button{border:none;background:none;padding:0}a{text-decoration:none;color:var(--blue)}[hidden]{display:none!important}svg{vertical-align:middle;flex-shrink:0}a:focus-visible,button:focus-visible{outline:3px solid #97a6ff;outline-offset:3px;border-radius:6px}button:disabled{opacity:.55;cursor:progress}h1{font-size:25px;line-height:1.35;letter-spacing:-.7px}h2{font-size:19px;line-height:1.45}h3{font-size:15px}p{line-height:1.85}small,.sub{color:var(--sub);font-size:13px}.tiny{font-size:12px}.mono,code,pre,textarea.code{font-family:ui-monospace,Consolas,monospace}pre{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.8;background:#f3f6fb;padding:14px;border-radius:10px;font-size:13px}summary{cursor:pointer}details{margin:12px 0}.flex,.bar,.actions,.btn,.nav,.brand,.icon,.pill{display:flex;align-items:center;gap:10px}.bar{justify-content:space-between}.actions{flex-wrap:wrap;gap:8px}.wrap{flex-wrap:wrap}.grow{flex:1;min-width:0}.stack{display:grid;gap:16px;align-content:start;min-width:0}.space{margin-top:16px}.panel{background:#fff;border:1px solid var(--line);border-radius:16px;padding:22px;min-width:0}.btn{display:inline-flex;justify-content:center;min-height:39px;background:white;border-radius:9px;border:1px solid #dfe4ed;padding:8px 14px;gap:7px;line-height:1.5;white-space:nowrap;font-weight:550;font-size:13px;color:#304062}.btn:hover,.icon:hover{background:#edf1fe;color:var(--blue)}.primary{background:var(--blue);color:white;border-color:transparent}.primary:hover{color:white;background:#243dc5}.icon{width:34px;height:34px;border-radius:8px;justify-content:center;color:#8391a9}.selected{color:var(--blue);background:#eff2ff}.star.on{color:#ea9a0a}.star.on svg{fill:#ffd677}.link{color:var(--blue);font-weight:550}.pill{display:inline-flex;font-weight:550;border-radius:6px;padding:3px 9px;font-size:12px;line-height:1.5;background:#f0f3f9;color:#586b8c;gap:5px}.green{color:#087b62;background:#e2f7f1}.blue{color:#3f54cc;background:#edf0ff}.amber{color:#a96007;background:#fff2d6}.badge{background:var(--blue);color:white;min-width:18px;border-radius:99px;font-size:11px;padding:0 6px;text-align:center}.iconlabel{color:var(--sub);font-size:12px;letter-spacing:.6px}
@@ -308,6 +308,15 @@ html[data-theme=dark] .statement-meta a,html[data-theme=dark] .story .prose a{co
 .editor[data-editor-theme=light]{color-scheme:light;background:#f8fafc}
 .editor[data-editor-theme=light] .code{color:#172541;caret-color:#172541}
 .editor[data-editor-theme=light] .gutter{color:#536483;background:#edf2f8;border-color:#d6e0ed}
+
+.admin-head{margin-bottom:20px}.admin-head h1{margin-bottom:4px}
+.admin-stack,.admin-section{display:grid;gap:12px}
+.admin-section h2,.admin-section p{margin:0}
+.admin-list{list-style:none;padding:0;margin:0}
+.admin-row{display:flex;justify-content:space-between;align-items:center;gap:10px 16px;flex-wrap:wrap;padding:12px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.admin-row small{display:block;color:var(--sub);margin-top:3px}
+#side [data-a="nav:admin"] svg{color:var(--blue)}
+@media(max-width:480px){.admin-row .actions{width:100%;flex-wrap:wrap}}
 </style></head>
 <body><main id="root"></main><dialog id="modal"></dialog><div id="toast" role="status" hidden></div>
 <noscript>需要一个启用 JavaScript 的现代浏览器。</noscript>
@@ -1569,7 +1578,20 @@ function createOrbitV2Reader({enabled=false,pageUrl,fetchImpl=globalThis.fetch}=
       throw e
     }
     const match=info?.login===me.login&&info.role===me.role
-    return {submissionsWrite:match&&info.submissionsWrite===true,...(match&&info.mailPreview===true?{mailPreview:true}:{}),...(match&&info.luoguPracticeImport===true?{luoguPracticeImport:true}:{}),...(match&&info.cfPracticeImport===true?{cfPracticeImport:true}:{}),...(match&&info.atResults===true?{atResults:true}:{})}
+    return {submissionsWrite:match&&info.submissionsWrite===true,...(match&&info.mailPreview===true?{mailPreview:true}:{}),...(match&&info.luoguPracticeImport===true?{luoguPracticeImport:true}:{}),...(match&&info.cfPracticeImport===true?{cfPracticeImport:true}:{}),...(match&&info.atResults===true?{atResults:true}:{}),...(match&&me.role==='owner'&&info.enrollmentAdmin===true?{enrollmentAdmin:true}:{})}
+  }
+  const enrollment=async()=>{
+    const result=await get('/api/oj/enrollment')
+    check(Array.isArray(result?.items)&&result.items.length<=750,'无法读取成员申请')
+    return result.items.filter(x=>typeof x?.id==='string'&&/^[1-9]\d{0,15}$/.test(x.id)&&typeof x.login==='string'&&/^[A-Za-z0-9][A-Za-z0-9-]{0,38}$/.test(x.login)&&
+      ['pending','approved','rejected','revoked'].includes(x.state)&&Number.isSafeInteger(x.requestedAt)&&x.requestedAt>0)
+  }
+  const decideEnrollment=async(id,action)=>{
+    const state=({approve:'approved',reject:'rejected',revoke:'revoked'})[action]
+    check(typeof id==='string'&&/^[1-9]\d{0,15}$/.test(id)&&['approve','reject','revoke'].includes(action),'无效的成员申请操作')
+    const result=await get('/api/oj/enrollment',{writeBody:{id,action}})
+    check(result?.id===id&&result.state===state,'未收到有效审核回执，请刷新核对')
+    return result
   }
   const importLuoguPractice=async id=>{
     check(isId(id),'无效的导入编号')
@@ -1654,7 +1676,7 @@ function createOrbitV2Reader({enabled=false,pageUrl,fetchImpl=globalThis.fetch}=
   return Object.freeze({
     authStart:new URL('/auth/start',origin).href,
     logout:()=>get('/auth/logout',{logout:true}),
-    profile,catalog,catalogFile,records,submit,archiveSource,importLuoguPractice,atcoderResult,mailIndex,mailLetter,mailWrite,
+    profile,catalog,catalogFile,records,submit,enrollment,decideEnrollment,archiveSource,importLuoguPractice,atcoderResult,mailIndex,mailLetter,mailWrite,
     loadWorkspace,loadCatalog,loadWorkspaceMail,
     async load(previous){
       const workspace=await loadWorkspace(previous)
@@ -1827,7 +1849,7 @@ const art=`<svg class="art" viewBox="0 0 470 250" aria-hidden="true">
 <path fill="white" d="M193 52l2 8 8 2-8 2-2 8-2-8-8-2 8-2zM369 156l2 7 7 2-7 2-2 7-2-7-7-2 7-2z"/></svg>`
 let token='',me=null,mailAccess=false,roster={members:[]},records=empty('Submissions'),mail=empty('Mail'),bank=[...seeds],secret=null,allReleases=[],update=null
 let page='home',filter={q:'',oj:'',tag:'',difficulty:'',hide:false},active='',part='',thread='',localPage=1,noticeTimer
-const pages={home:['home','主页'],bank:['book','题库'],lists:['list','训练题单'],contest:['bars','比赛'],logs:['chart','评测记录'],forum:['chat','讨论区'],mail:['mail','站内信'],saved:['star','我的收藏'],user:['user','个人中心']}
+const pages={home:['home','主页'],bank:['book','题库'],lists:['list','训练题单'],contest:['bars','比赛'],logs:['chart','评测记录'],forum:['chat','讨论区'],mail:['mail','站内信'],saved:['star','我的收藏'],user:['user','个人中心'],admin:['shield','管理后台']}
 const roleName={owner:'站长',admin:'管理员',member:'成员'}
 const storeKey=k=>(orbitCleanMode?'orbit.oauth.live.1.':'orbit.1.')+(me?.id||'guest')+'.'+k
 function local(k,fallback=null){try{return JSON.parse(localStorage.getItem(storeKey(k)))??fallback}catch{return fallback}}
@@ -1873,6 +1895,7 @@ function dialog(title,html,submit,go='确认'){
 function friendly(e){return e?.message==='Failed to fetch'?'网络不可用，请检查 GitHub 连接。':e.message||'操作失败'}
 function countUnread(){return me?Object.values(mail.threads).filter(t=>t.ids.includes(me.id)).reduce((n,t)=>n+inboxEntry(t,me.id),0):0}
 function render(){
+  if(page==='admin'&&!canOpenAdmin())page='home'
   routeShell()
   document.title=(pages[page]?.[1]||(itemOf(active)?itemOf(active).id+' '+itemOf(active).title:'做题'))+' · Orbit OJ'
   if(page==='home')homePage()
@@ -1884,6 +1907,7 @@ function render(){
   if(page==='forum')forumPage()
   if(page==='mail')mailPage()
   if(page==='user')profilePage()
+  if(page==='admin')adminPage()
 }
 function go(next){
   if(page==='task'&&next!=='task'){ideLayoutTask=null;idePanelOpen=false;ideStop()}
@@ -2720,6 +2744,7 @@ async function act(action,button){
   if(a==='close')modal.close()
   if(a==='requestFeedback'){modal.close();$('#toast').hidden=true;currentTopic='';tabForum='站务反馈';go('forum');return}
   if(a==='nav'){
+    if(k==='admin'&&!canOpenAdmin())return
     if(k==='bank'||k==='saved')matchClear()
     if(k==='lists')currentList=''
     if(k==='contest')contestId=''
@@ -2727,6 +2752,7 @@ async function act(action,button){
     if(k==='user')profileTab='overview'
     go(k);return
   }
+  if(a.startsWith('admin-')){await adminAction(a,k);return}
   await portalAction(a,k)
   if(a==='reloadOrbitBank')await loadOrbitCatalog()
   if(a==='login')login()
@@ -3370,8 +3396,80 @@ function maybeSyncReturnedAtCoder(){
 window.addEventListener('focus',maybeSyncReturnedAtCoder)
 document.addEventListener('visibilitychange',maybeSyncReturnedAtCoder)
 
+const canOpenAdmin=()=>orbitCleanMode&&(me?.role==='admin'||me?.role==='owner')
+const canReviewMembers=()=>canOpenAdmin()&&me.role==='owner'&&orbitActiveCaps?.enrollmentAdmin===true
+const adminEnrollmentLabels={pending:'待审核',approved:'已加入',rejected:'已驳回',revoked:'已撤销'}
+const adminDecisionLabels={approve:'批准加入',reject:'驳回',revoke:'撤销成员资格'}
+let adminState=null
+function adminViewState(){
+  if(!adminState||adminState.session!==session||adminState.who!==me.id||adminState.role!==me.role){
+    adminState={session,who:me.id,role:me.role,phase:'idle',items:[],message:'',tab:'pending'}
+  }
+  return adminState
+}
+function adminMemberMarkup(s){
+  const count=s.items.filter(i=>i.state==='pending').length
+  const rows=s.items.filter(i=>s.tab==='history'?['rejected','revoked'].includes(i.state):i.state===s.tab)
+  return `<section class="panel admin-section" aria-labelledby="admin-members">
+    <div class="bar wrap"><h2 id="admin-members">成员申请</h2>${btn('admin-load','刷新申请','sync')}</div>
+    <p class="sub">批准后，对方用同一个 GitHub 账号重新登录即可加入，默认是普通成员。</p>
+    <div class="actions" aria-label="申请状态">${[['pending','待审核'+(count?' '+count:'')],['approved','已加入'],['history','处理历史']].map(([key,title])=>`<button type="button" class="btn ${s.tab===key?'tint':'quiet'}" data-a="admin-tab:${key}" aria-pressed="${s.tab===key}">${h(title)}</button>`).join('')}</div>
+    <p role="status" class="sub">${h(s.message||({idle:'正在准备…',loading:'正在读取申请…',writing:'正在保存审核结果…',ready:rows.length?'':'此分类暂无申请。',error:'暂时无法读取申请，请刷新重试。'})[s.phase])}</p>
+    <ul class="admin-list">${rows.map(i=>`<li class="admin-row"><div><strong>@${h(i.login)}</strong><small>${h(adminEnrollmentLabels[i.state])} · 申请于 ${h(time(i.requestedAt*1000))}</small></div>
+    <div class="actions">${['loading','writing','error'].includes(s.phase)?'':(i.state==='pending'?['approve','reject']:i.state==='approved'?['revoke']:[]).map(a=>btn('admin-decision:'+a+':'+i.id,adminDecisionLabels[a],a==='approve'?'ok':'',a==='approve'?'primary':'')).join('')}</div></li>`).join('')}</ul></section>`
+}
+function adminPage(){
+  if(!canOpenAdmin())return
+  const s=adminViewState(), rows=pendingBindings()
+  $('#view').innerHTML=`<div class="page-head admin-head"><h1>管理后台</h1><p class="sub">集中处理 Orbit OJ 的审核事务。当前身份：${h(roleName[me.role])}</p></div>
+    <div class="admin-stack">
+    ${canReviewMembers()?adminMemberMarkup(s):''}
+    <section class="panel admin-section" aria-labelledby="admin-bindings">
+      <div class="bar wrap"><h2 id="admin-bindings">OJ 绑定审核</h2>${orbitV2CanSubmit()?btn('refresh','刷新绑定','sync'):''}</div>
+      <p class="sub">核对申请人和原站账号后再通过。管理员不能审核自己的绑定。</p>
+      ${orbitV2CanSubmit()?(rows.length?'<ul class="admin-list">'+bindingReviewRows(rows)+'</ul>':'<p class="sub">暂无待审核的 OJ 绑定。</p>'):'<p class="sub">等成员数据加载完成后即可审核。若持续无法加载，请点「同步数据」重试。</p>'}
+      ${requestStatusMarkup()}
+    </section>
+    ${me.role==='owner'?'<section class="panel admin-section"><h2>管理人员</h2><ul class="admin-list">'+roster.members.filter(m=>m.role==='admin'||m.role==='owner').map(m=>`<li class="admin-row"><strong>@${h(m.login)}</strong>${pill(roleName[m.role])}</li>`).join('')+'</ul></section>':''}
+    </div>`
+  if(canReviewMembers()&&s.phase==='idle')queueMicrotask(()=>{if(page==='admin'&&canReviewMembers()&&s===adminViewState()&&s.phase==='idle')void adminRead()})
+}
+async function adminRead(id=null,action=null){
+  if(!canReviewMembers())return
+  const s=adminViewState(),active=()=>canReviewMembers()&&s===adminViewState(),visible=()=>active()&&page==='admin'
+  if(['loading','writing'].includes(s.phase))return
+  s.phase=action?'writing':'loading';s.message=''
+  if(visible())adminPage()
+  let saved=false
+  try{
+    if(action){await orbitV2Reader.decideEnrollment(id,action);saved=true;if(!active())return}
+    const rows=await orbitV2Reader.enrollment()
+    if(!active())return
+    s.items=rows;s.phase='ready'
+    if(action)s.message=({approve:'已批准加入。',reject:'已驳回申请。',revoke:'已撤销成员资格。'})[action]
+  }catch(e){
+    if(!active())return
+    s.phase='error'
+    if([401,403].includes(e.status))s.items=[]
+    s.message=e.status===401?'登录已失效，请重新登录。':e.status===403?'当前账号无权审核成员申请。':e.status===409?'申请状态已变化，请刷新后查看。':saved?'审核已保存，列表未刷新。请刷新后查看。':action?'暂时无法确认审核结果，请刷新核对。':'暂时无法读取申请，请刷新重试。'
+  }finally{if(visible())adminPage()}
+}
+async function adminAction(a,k){
+  if(page!=='admin'||!canReviewMembers())return
+  const s=adminViewState()
+  if(a==='admin-load')return adminRead()
+  if(a==='admin-tab'&&['pending','approved','history'].includes(k)){s.tab=k;s.message='';adminPage();return}
+  if(a==='admin-decision'&&s.phase==='ready'){
+    const [action,id]=k.split(':'), row=s.items.find(i=>i.id===id)
+    const valid=row&&(row.state==='pending'&&['approve','reject'].includes(action)||row.state==='approved'&&action==='revoke')
+    if(!valid)return
+    dialog('确认成员审核',`<p>${h(adminDecisionLabels[action])} <strong>@${h(row.login)}</strong>？${action==='revoke'?'撤销后该成员将不能继续登录。':''}</p>`,()=>adminRead(id,action),adminDecisionLabels[action])
+  }
+}
+
 // Orbit workspace pages. Account-specific local state uses the existing storeKey namespace.
 Object.assign(paths,{
+ shield:'M12 22c5-2.5 8-7 8-12V5l-8-3-8 3v5c0 5 3 9.5 8 12Zm-3-10 2 2 4-4',
  home:'M2 10.5 12 2l10 8.5M4.5 9v11a1 1 0 0 0 1 1H9v-6a3 3 0 0 1 6 0v6h3.5a1 1 0 0 0 1-1V9',
  book:'M6 3h14v15H6a2.5 2.5 0 0 0 0 5h14M3.5 20.5V6A3 3 0 0 1 6 3M8 8h8M8 12h8M18 18v4',
  list:'M8 5H6a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M9 2h6v5H9zM8 12l1 1 2-3m2 2h3M8 17l1 1 2-3m2 2h3',
@@ -3460,7 +3558,7 @@ function routeShell(){
   root.innerHTML=`<div id="shade" data-a="drawer-close"></div>
   <aside id="side" aria-label="侧边导航">
     <div class="bar sidebrand"><button type="button" data-a="nav:home" aria-label="Orbit OJ 主页">${logo}</button>${icon('drawer-close','关闭菜单','close','mobile')}</div>
-    <nav>${['home','bank','lists','contest','logs'].map(nav).join('')}<hr>${(mailUiAvailable()?['forum','mail']:['forum']).map(nav).join('')}<hr>${['saved','user'].map(nav).join('')}</nav>
+    <nav>${['home','bank','lists','contest','logs'].map(nav).join('')}<hr>${(mailUiAvailable()?['forum','mail']:['forum']).map(nav).join('')}<hr>${['saved','user'].map(nav).join('')}${canOpenAdmin()?'<hr>'+nav('admin'):''}</nav>
     <div class="userbox"><button class="user flex" data-a="nav:user"><span class="avatar">${ownAvatar()}</span><span class="grow"><b class="cut">${h(nameMe())}</b><small>${me?roleName[me.role]:'访客模式'}</small></span>${ico('right',17)}</button></div>
   </aside>
   <div class="shell"><header class="mainbar"><div class="bar top">
@@ -3509,7 +3607,7 @@ const bindingHandle=oj=>oj==='lg'?'洛谷数字 UID':oj==='ybt'?'一本通 UID�
 const ybtRecords=uid=>'https://ybt.ssoier.cn/status.php?showname='+encodeURIComponent(uid)
 function bindings(){
   const waiting=Object.values(records.bindings||{}).filter(b=>b.status==='pending'&&me&&elevated(me))
-  return `<section class="panel binds">${heading(orbitReadPreview&&!orbitV2CanSubmit()?'OJ 账号':'绑定 OJ',waiting.length?btn('reviews','待审核 '+waiting.length):ico('link',18))}
+  return `<section class="panel binds">${heading(orbitReadPreview&&!orbitV2CanSubmit()?'OJ 账号':'绑定 OJ',waiting.length?btn(canOpenAdmin()?'nav:admin':'reviews','待审核 '+waiting.length):ico('link',18))}
     ${['cf','at','lg','ybt'].map(oj=>{
       const b=records.bindings?.[me?.id+':'+oj],handle=me?.links?.[oj],pending=b?.status==='pending'
       return `<div class="providerline flex">${platformIcon(oj)}<div class="grow"><strong>${platName[oj]}</strong><small class="cut">${h(handle|| (pending?'待核验 · '+b.handle:b?.status==='rejected'?'申请已驳回':'未绑定'))}</small></div>${btn('bind:'+oj,handle?'管理':pending?'查看':'绑定','',!handle&&!pending?'tint':'')}</div>`
@@ -3534,10 +3632,16 @@ function bindingBox(oj){
    <p class="sub">${oj==='ybt'?'请输入原站资料页显示的 UID，可以带或不带 Uid 前缀；请管理员当面核对本人账号。无需密码。':'请管理员核对本人身份，可在原站公开资料中临时填写校验串。'}申请通过后，账号及组内记录会对已注册成员可见。${oj==='lg'?'洛谷采用文件导入。':oj==='ybt'?'一本通不自动同步。':'登录后可同步历史。'}</p>`,
    async d=>{const handle=validHandle(oj,d.get('handle').trim());check(!/^\.+$/.test(handle));await sendRequest('Submissions',request('bind',{oj,handle},id))},'提交绑定申请')
 }
+function pendingBindings(){return Object.values(records.bindings||{}).filter(b=>b.status==='pending')}
+function bindingReviewRows(rows){
+  return rows.map(b=>`<li class="admin-row">
+    <div><strong>${h(label(b.by))} · ${h(bindingName(b.oj))}</strong><small>${h(b.handle)}${b.oj==='ybt'?'':' · 核验串 ORBIT-'+h(b.id.slice(0,8))}</small></div>
+    <div class="actions">${ext(accessUrl(b.oj,b.handle),'原站资料')}${b.by===me.id&&me.role!=='owner'?pill('请其他人审核'):btn('approve:'+b.id,'核对通过','ok','primary')+btn('reject:'+b.id,'驳回')}</div></li>`).join('')
+}
 function reviews(){
   check(me&&elevated(me))
-  const rows=Object.values(records.bindings||{}).filter(b=>b.status==='pending')
-  dialog('账号审核',`<p>核对原站校验串或本人身份后再通过。管理员本人申请须请其他管理员或站长审核。</p>${rows.map(b=>`<section class="stack panel"><b>${h(label(b.by))} · ${platName[b.oj]} · ${h(b.handle)}</b><code>ORBIT-${h(b.id.slice(0,8))}</code><div class="actions">${ext(accessUrl(b.oj,b.handle),'原站资料')}${b.by===me.id&&me.role!=='owner'?pill('请其他人审核'):btn('approve:'+b.id,'核对通过','ok','primary')+btn('reject:'+b.id,'驳回')}</div></section>`).join('')}`)
+  if(canOpenAdmin()){go('admin');return}
+  dialog('账号审核',`<p>核对原站校验串或本人身份后再通过。管理员本人申请须请其他管理员或站长审核。</p><ul class="admin-list">${bindingReviewRows(pendingBindings())}</ul>`)
 }
 
 function focusCard(){
@@ -3793,7 +3897,7 @@ function forumPage(){
 function profilePage(){
   const cfg=prefs()
   $('#view').innerHTML=`<div class="page-head bar"><h1>个人中心</h1>${me?btn('logout','退出登录'):btn('register','注册账号','plus','primary')}</div>
-   <div class="tabs profile-tabs">${[['overview','个人主页'],['prefs','个人设置'],['data','备份与更新'],...(me?.role==='owner'?[['members','成员管理']]:[])].map(([key,title])=>`<button data-a="profile:${key}" class="${key===profileTab?'chosen':''}">${title}</button>`).join('')}</div><div id="tabContent"></div>`
+   <div class="tabs profile-tabs">${[['overview','个人主页'],['prefs','个人设置'],['data','备份与更新'],...(!orbitCleanMode&&me?.role==='owner'?[['members','成员管理']]:[])].map(([key,title])=>`<button data-a="profile:${key}" class="${key===profileTab?'chosen':''}">${title}</button>`).join('')}</div><div id="tabContent"></div>`
   const el=$('#tabContent')
   if(profileTab==='data'){dataPanel(el);return}
   if(profileTab==='members'){

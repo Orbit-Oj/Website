@@ -1,5 +1,6 @@
 // Orbit workspace pages. Account-specific local state uses the existing storeKey namespace.
 Object.assign(paths,{
+ shield:'M12 22c5-2.5 8-7 8-12V5l-8-3-8 3v5c0 5 3 9.5 8 12Zm-3-10 2 2 4-4',
  home:'M2 10.5 12 2l10 8.5M4.5 9v11a1 1 0 0 0 1 1H9v-6a3 3 0 0 1 6 0v6h3.5a1 1 0 0 0 1-1V9',
  book:'M6 3h14v15H6a2.5 2.5 0 0 0 0 5h14M3.5 20.5V6A3 3 0 0 1 6 3M8 8h8M8 12h8M18 18v4',
  list:'M8 5H6a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M9 2h6v5H9zM8 12l1 1 2-3m2 2h3M8 17l1 1 2-3m2 2h3',
@@ -88,7 +89,7 @@ function routeShell(){
   root.innerHTML=`<div id="shade" data-a="drawer-close"></div>
   <aside id="side" aria-label="侧边导航">
     <div class="bar sidebrand"><button type="button" data-a="nav:home" aria-label="Orbit OJ 主页">${logo}</button>${icon('drawer-close','关闭菜单','close','mobile')}</div>
-    <nav>${['home','bank','lists','contest','logs'].map(nav).join('')}<hr>${(mailUiAvailable()?['forum','mail']:['forum']).map(nav).join('')}<hr>${['saved','user'].map(nav).join('')}</nav>
+    <nav>${['home','bank','lists','contest','logs'].map(nav).join('')}<hr>${(mailUiAvailable()?['forum','mail']:['forum']).map(nav).join('')}<hr>${['saved','user'].map(nav).join('')}${canOpenAdmin()?'<hr>'+nav('admin'):''}</nav>
     <div class="userbox"><button class="user flex" data-a="nav:user"><span class="avatar">${ownAvatar()}</span><span class="grow"><b class="cut">${h(nameMe())}</b><small>${me?roleName[me.role]:'访客模式'}</small></span>${ico('right',17)}</button></div>
   </aside>
   <div class="shell"><header class="mainbar"><div class="bar top">
@@ -137,7 +138,7 @@ const bindingHandle=oj=>oj==='lg'?'洛谷数字 UID':oj==='ybt'?'一本通 UID�
 const ybtRecords=uid=>'https://ybt.ssoier.cn/status.php?showname='+encodeURIComponent(uid)
 function bindings(){
   const waiting=Object.values(records.bindings||{}).filter(b=>b.status==='pending'&&me&&elevated(me))
-  return `<section class="panel binds">${heading(orbitReadPreview&&!orbitV2CanSubmit()?'OJ 账号':'绑定 OJ',waiting.length?btn('reviews','待审核 '+waiting.length):ico('link',18))}
+  return `<section class="panel binds">${heading(orbitReadPreview&&!orbitV2CanSubmit()?'OJ 账号':'绑定 OJ',waiting.length?btn(canOpenAdmin()?'nav:admin':'reviews','待审核 '+waiting.length):ico('link',18))}
     ${['cf','at','lg','ybt'].map(oj=>{
       const b=records.bindings?.[me?.id+':'+oj],handle=me?.links?.[oj],pending=b?.status==='pending'
       return `<div class="providerline flex">${platformIcon(oj)}<div class="grow"><strong>${platName[oj]}</strong><small class="cut">${h(handle|| (pending?'待核验 · '+b.handle:b?.status==='rejected'?'申请已驳回':'未绑定'))}</small></div>${btn('bind:'+oj,handle?'管理':pending?'查看':'绑定','',!handle&&!pending?'tint':'')}</div>`
@@ -162,10 +163,16 @@ function bindingBox(oj){
    <p class="sub">${oj==='ybt'?'请输入原站资料页显示的 UID，可以带或不带 Uid 前缀；请管理员当面核对本人账号。无需密码。':'请管理员核对本人身份，可在原站公开资料中临时填写校验串。'}申请通过后，账号及组内记录会对已注册成员可见。${oj==='lg'?'洛谷采用文件导入。':oj==='ybt'?'一本通不自动同步。':'登录后可同步历史。'}</p>`,
    async d=>{const handle=validHandle(oj,d.get('handle').trim());check(!/^\.+$/.test(handle));await sendRequest('Submissions',request('bind',{oj,handle},id))},'提交绑定申请')
 }
+function pendingBindings(){return Object.values(records.bindings||{}).filter(b=>b.status==='pending')}
+function bindingReviewRows(rows){
+  return rows.map(b=>`<li class="admin-row">
+    <div><strong>${h(label(b.by))} · ${h(bindingName(b.oj))}</strong><small>${h(b.handle)}${b.oj==='ybt'?'':' · 核验串 ORBIT-'+h(b.id.slice(0,8))}</small></div>
+    <div class="actions">${ext(accessUrl(b.oj,b.handle),'原站资料')}${b.by===me.id&&me.role!=='owner'?pill('请其他人审核'):btn('approve:'+b.id,'核对通过','ok','primary')+btn('reject:'+b.id,'驳回')}</div></li>`).join('')
+}
 function reviews(){
   check(me&&elevated(me))
-  const rows=Object.values(records.bindings||{}).filter(b=>b.status==='pending')
-  dialog('账号审核',`<p>核对原站校验串或本人身份后再通过。管理员本人申请须请其他管理员或站长审核。</p>${rows.map(b=>`<section class="stack panel"><b>${h(label(b.by))} · ${platName[b.oj]} · ${h(b.handle)}</b><code>ORBIT-${h(b.id.slice(0,8))}</code><div class="actions">${ext(accessUrl(b.oj,b.handle),'原站资料')}${b.by===me.id&&me.role!=='owner'?pill('请其他人审核'):btn('approve:'+b.id,'核对通过','ok','primary')+btn('reject:'+b.id,'驳回')}</div></section>`).join('')}`)
+  if(canOpenAdmin()){go('admin');return}
+  dialog('账号审核',`<p>核对原站校验串或本人身份后再通过。管理员本人申请须请其他管理员或站长审核。</p><ul class="admin-list">${bindingReviewRows(pendingBindings())}</ul>`)
 }
 
 function focusCard(){
@@ -421,7 +428,7 @@ function forumPage(){
 function profilePage(){
   const cfg=prefs()
   $('#view').innerHTML=`<div class="page-head bar"><h1>个人中心</h1>${me?btn('logout','退出登录'):btn('register','注册账号','plus','primary')}</div>
-   <div class="tabs profile-tabs">${[['overview','个人主页'],['prefs','个人设置'],['data','备份与更新'],...(me?.role==='owner'?[['members','成员管理']]:[])].map(([key,title])=>`<button data-a="profile:${key}" class="${key===profileTab?'chosen':''}">${title}</button>`).join('')}</div><div id="tabContent"></div>`
+   <div class="tabs profile-tabs">${[['overview','个人主页'],['prefs','个人设置'],['data','备份与更新'],...(!orbitCleanMode&&me?.role==='owner'?[['members','成员管理']]:[])].map(([key,title])=>`<button data-a="profile:${key}" class="${key===profileTab?'chosen':''}">${title}</button>`).join('')}</div><div id="tabContent"></div>`
   const el=$('#tabContent')
   if(profileTab==='data'){dataPanel(el);return}
   if(profileTab==='members'){

@@ -32,7 +32,7 @@ const art=`<svg class="art" viewBox="0 0 470 250" aria-hidden="true">
 <path fill="white" d="M193 52l2 8 8 2-8 2-2 8-2-8-8-2 8-2zM369 156l2 7 7 2-7 2-2 7-2-7-7-2 7-2z"/></svg>`
 let token='',me=null,mailAccess=false,roster={members:[]},records=empty('Submissions'),mail=empty('Mail'),bank=[...seeds],secret=null,allReleases=[],update=null
 let page='home',filter={q:'',oj:'',tag:'',difficulty:'',hide:false},active='',part='',thread='',localPage=1,noticeTimer
-const pages={home:['home','主页'],bank:['book','题库'],lists:['list','训练题单'],contest:['bars','比赛'],logs:['chart','评测记录'],forum:['chat','讨论区'],mail:['mail','站内信'],saved:['star','我的收藏'],user:['user','个人中心']}
+const pages={home:['home','主页'],bank:['book','题库'],lists:['list','训练题单'],contest:['bars','比赛'],logs:['chart','评测记录'],forum:['chat','讨论区'],mail:['mail','站内信'],saved:['star','我的收藏'],user:['user','个人中心'],admin:['shield','管理后台']}
 const roleName={owner:'站长',admin:'管理员',member:'成员'}
 const storeKey=k=>(orbitCleanMode?'orbit.oauth.live.1.':'orbit.1.')+(me?.id||'guest')+'.'+k
 function local(k,fallback=null){try{return JSON.parse(localStorage.getItem(storeKey(k)))??fallback}catch{return fallback}}
@@ -78,6 +78,7 @@ function dialog(title,html,submit,go='确认'){
 function friendly(e){return e?.message==='Failed to fetch'?'网络不可用，请检查 GitHub 连接。':e.message||'操作失败'}
 function countUnread(){return me?Object.values(mail.threads).filter(t=>t.ids.includes(me.id)).reduce((n,t)=>n+inboxEntry(t,me.id),0):0}
 function render(){
+  if(page==='admin'&&!canOpenAdmin())page='home'
   routeShell()
   document.title=(pages[page]?.[1]||(itemOf(active)?itemOf(active).id+' '+itemOf(active).title:'做题'))+' · Orbit OJ'
   if(page==='home')homePage()
@@ -89,6 +90,7 @@ function render(){
   if(page==='forum')forumPage()
   if(page==='mail')mailPage()
   if(page==='user')profilePage()
+  if(page==='admin')adminPage()
 }
 function go(next){
   if(page==='task'&&next!=='task'){ideLayoutTask=null;idePanelOpen=false;ideStop()}
@@ -925,6 +927,7 @@ async function act(action,button){
   if(a==='close')modal.close()
   if(a==='requestFeedback'){modal.close();$('#toast').hidden=true;currentTopic='';tabForum='站务反馈';go('forum');return}
   if(a==='nav'){
+    if(k==='admin'&&!canOpenAdmin())return
     if(k==='bank'||k==='saved')matchClear()
     if(k==='lists')currentList=''
     if(k==='contest')contestId=''
@@ -932,6 +935,7 @@ async function act(action,button){
     if(k==='user')profileTab='overview'
     go(k);return
   }
+  if(a.startsWith('admin-')){await adminAction(a,k);return}
   await portalAction(a,k)
   if(a==='reloadOrbitBank')await loadOrbitCatalog()
   if(a==='login')login()
