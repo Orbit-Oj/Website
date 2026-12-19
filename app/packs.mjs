@@ -39,25 +39,59 @@ function assemble(){
   lastSnapshot=undefined
   readProgress()
 }
-async function restorePublicCatalog(){
-  // The guest snapshot contains only public metadata; no token, private API,
-  // copyrighted body or workspace state is ever requested by the guest.
-  if(!['http:','https:'].includes(location.protocol)||publicCatalogStatus==='loading'||publicCatalog)return
-  publicCatalogStatus='loading'
-  try{
-    const base=new URL('./public-bank/',location.href)
-    const fetchStatic=async path=>{
-      check(path==='index.json'||/^catalog\/(?:cf|lg|at|ybt)-\d+\.json\.gz$/.test(path),'非法公开分片')
-      const res=await fetch(new URL(path,base),{credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',signal:AbortSignal.timeout(60000)})
-      check(res.ok,'公开题目索引暂时不可用')
-      return res
+let publicCatalogLoad=null
+async function readFastPublicIndex(get){
+  // This is the explicitly public artifact, never a protected response. Use a
+  // single local entry, validate build digest before reuse, and fall back safely.
+  let cache,key
+  if(fastPublicIndexSha&&globalThis.caches)try{
+    cache=await caches.open('orbit-public-index-v1')
+    key=new URL('/public-index.bin',location.origin).href
+    const saved=await cache.match(key)
+    if(saved?.headers.get('X-Orbit-Public-Index')===fastPublicIndexSha){
+      const bytes=await saved.arrayBuffer()
+      if(bytes.byteLength<=3500000&&await hash(bytes)===fastPublicIndexSha)return bytes
     }
-    const index=await (await fetchStatic('index.json')).json()
-    publicCatalog=await inflateCatalog(index,async file=>(await fetchStatic(file)).arrayBuffer())
-    publicCatalogStatus='ready'
-  }catch{publicCatalogStatus='failed'}
-  if(!me){assemble();if(!modal.open&&['home','bank','saved','user'].includes(page))render()}
+  }catch{cache=null}
+  const bytes=await (await get('/public-index.bin')).arrayBuffer()
+  check(bytes.byteLength<=3500000&&(!fastPublicIndexSha||await hash(bytes)===fastPublicIndexSha),'公开索引版本未同步，请稍后重试')
+  if(cache&&key)void cache.put(key,new Response(bytes,{headers:{'X-Orbit-Public-Index':fastPublicIndexSha}})).catch(()=>{})
+  return bytes
 }
+function restorePublicCatalog(){
+  if(!['http:','https:'].includes(location.protocol)||publicCatalog)return Promise.resolve(!!publicCatalog)
+  if(publicCatalogLoad)return publicCatalogLoad
+  publicCatalogStatus='loading'
+  publicCatalogLoad=(async()=>{
+    try{
+      const get=async path=>{
+        const res=await fetch(path,{credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',...(orbitCleanMode?{cache:'reload'}:{}),signal:AbortSignal.timeout(orbitCleanMode?13000:60000)})
+        check(res.ok,'公开题目索引暂时不可用')
+        return res
+      }
+      if(orbitCleanMode){
+        const bytes=await readFastPublicIndex(get)
+        const raw=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
+        const listing=await new Response(raw).json()
+        check(listing?.version===1&&Array.isArray(listing.items)&&listing.items.length<=100000,'公开题目索引格式无效')
+        publicCatalog=await inflateCatalog(listing)
+      }else{
+        const base=new URL('./public-bank/',location.href)
+        const fetchStatic=path=>{
+          check(path==='index.json'||/^catalog\/(?:cf|lg|at|ybt)-\d+\.json\.gz$/.test(path),'非法公开分片')
+          return get(new URL(path,base))
+        }
+        const index=await (await fetchStatic('index.json')).json()
+        publicCatalog=await inflateCatalog(index,async file=>(await fetchStatic(file)).arrayBuffer())
+      }
+      publicCatalogStatus='ready'
+    }catch{publicCatalogStatus='failed'}
+    if(!me||orbitCleanMode){assemble();if(!modal.open&&['home','bank','saved','user'].includes(page))render()}
+    return !!publicCatalog
+  })().finally(()=>{publicCatalogLoad=null})
+  return publicCatalogLoad
+}
+
 const sourceType=x=>x.hasBody?'本机题面':x.detail||x.detailFile||x.packet?.detail?'有题面':x.paper?'原卷 PDF':'原站查看'
 function openPacks(){
   if(!dbHandle)dbHandle=new Promise((resolve,reject)=>{
@@ -215,24 +249,35 @@ async function loadPaper(){
 }
 async function problemContent(x,part){
   const el=$('#body'),isSol=part==='1',key=isSol?'solution':'detail'
-  let value=x[key],tip=''
+  let value=x[key],tip='',remote=x
   if(x.localKey&&(isSol?x.hasSolution:x.hasBody)){
     el.textContent='正在读取本机题包…'
     try{value=(await getPackValue('text',x.localKey))?.[key]||value}
     catch{tip='本机题包暂时无法读取。'}
   }
   if(!el.isConnected)return
-  if(!value&&me&&x.packet?.[key]){
+  if(!value&&orbitCleanMode&&me&&!x.personalOnly&&!seeds.includes(x)&&!x.packet&&x.oj!=='orbit'&&!sharedCatalog){
+    el.textContent=isSol?'正在查找题解…':'正在读取题面…'
+    const s=session,who=me.id
+    try{
+      remote=await orbitV2Reader.lookupProblem(x.id,x.oj)||x
+      if(!el.isConnected||s!==session||me?.id!==who)return
+      value=remote[key]
+    }catch{tip='题面暂未读到。可在原站查看，或重试。'}
+  }
+  if(!el.isConnected)return
+  if(!value&&me&&remote.packet?.[key]){
+
     el.textContent='正在读取小组题包…'
     try{
-      const raw=await (orbitV2Reader?orbitV2Reader.catalogFile(x.packet.file):databaseFile(token,x.packet.file))
-      check(await hash(raw)===x.packet.sha256,'小组题包未通过校验')
+      const raw=await (orbitV2Reader?orbitV2Reader.catalogFile(remote.packet.file):databaseFile(token,remote.packet.file))
+      check(await hash(raw)===remote.packet.sha256,'小组题包未通过校验')
       const stream=new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))
       const group=await new Response(stream).json()
       check(Object.hasOwn(group,x.id))
       value=group[x.id][key]
-      x[key]=value
-    }catch{tip='小组题包暂时不可用，请同步题库。'}
+      if(!orbitCleanMode||sharedCatalog)x[key]=value
+    }catch{tip='小组题包暂时不可用。可在原站查看，或重试。'}
   }
   if(!el.isConnected)return
   if(!value&&me&&!orbitReadPreview&&x[key+'File']){
@@ -246,7 +291,7 @@ async function problemContent(x,part){
   const paper=!isSol&&x.paper?paperBlock(x.paper):''
   if(!value){
     const links=(link?ext(link,isSol&&x.solutionUrl?'在原站看题解':'打开原题'):'')+
-      (!isSol&&!x.paper?btn('pack','导入本机题面','plus','tint'):'')
+      (tip&&orbitCleanMode?btn('part:'+part,'重试读取','sync'):'')+(!isSol&&!x.paper?btn('pack','导入本机题面','plus','tint'):'')
     el.innerHTML=paper+(paper?'':blank('out',isSol?'题解尚未归档':'当前仅收录题目索引',tip+(link?'可直接在原站查看题面，无需登录 Orbit-OJ；编辑器会保留草稿。':'暂无原站地址。'),'<div class="actions center-links">'+links+'</div>'))
     return
   }

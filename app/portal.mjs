@@ -89,7 +89,7 @@ function routeShell(){
   root.innerHTML=`<div id="shade" data-a="drawer-close"></div>
   <aside id="side" aria-label="侧边导航">
     <div class="bar sidebrand"><button type="button" data-a="nav:home" aria-label="Orbit OJ 主页">${logo}</button>${icon('drawer-close','关闭菜单','close','mobile')}</div>
-    <nav>${['home','bank','lists','contest','logs'].map(nav).join('')}<hr>${(mailUiAvailable()?['forum','mail']:['forum']).map(nav).join('')}<hr>${['saved','user'].map(nav).join('')}${canOpenAdmin()?'<hr>'+nav('admin'):''}</nav>
+    <nav>${['home','bank','lists','contest','logs'].map(nav).join('')}<hr>${(showMailNav()?['forum','mail']:['forum']).map(nav).join('')}<hr>${['saved','user'].map(nav).join('')}${canOpenAdmin()?'<hr>'+nav('admin'):''}</nav>
     <div class="userbox"><button class="user flex" data-a="nav:user"><span class="avatar">${ownAvatar()}</span><span class="grow"><b class="cut">${h(nameMe())}</b><small>${me?roleName[me.role]:'访客模式'}</small></span>${ico('right',17)}</button></div>
   </aside>
   <div class="shell"><header class="mainbar"><div class="bar top">
@@ -99,7 +99,7 @@ function routeShell(){
    <button class="global desktop" data-a="find">${ico('search',16)} 搜索题目 <kbd>Ctrl K</kbd></button>
    ${icon('find','搜索题目','search','mobile')}
    ${update?icon('nav:user','有新版本','dl'):''}
-   ${me?(orbitHostedFrontDoor?btn('newLogin','新版登录'):'')+icon('refresh','同步数据','sync')+(!mailUiAvailable()?'':`<button class="topmail" data-a="nav:mail" aria-label="信箱">${ico('mail',20)}${unread?'<b>'+unread+'</b>':''}</button>`)+`<button class="avatar" data-a="nav:user" aria-label="个人中心">${ownAvatar()}</button>`:orbitCleanMode&&orbitV2Restoring?'<span class="sub" role="status">正在恢复 GitHub 登录…</span>':btn('login',orbitReadPreview?'登录':'登录 / 注册','user','primary')}
+   ${me?(orbitHostedFrontDoor?btn('newLogin','新版登录'):'')+(orbitCleanMode?liveRefreshIcon():icon('refresh','同步数据','sync'))+(!showMailNav()?'':`<button class="topmail" data-a="nav:mail" aria-label="信箱">${ico('mail',20)}${unread?'<b>'+unread+'</b>':''}</button>`)+`<button class="avatar" data-a="nav:user" aria-label="个人中心">${ownAvatar()}</button>`:orbitCleanMode&&orbitV2Restoring?'<span class="sub" role="status">正在恢复 GitHub 登录…</span>':btn('login',orbitReadPreview?'登录':'登录 / 注册','user','primary')}
    </div></div></header>
    <div class="inside">${orbitReadPreview?'<p class="note space">新版 GitHub 登录 · '+(orbitCleanMode?'新数据独立保存。支持代码归档、OJ 绑定申请与审核。':orbitV2CanSubmit()?'写入联调。支持代码归档、OJ 绑定申请与审核。':mailUiAvailable()?'信箱联调。可查看已授权题库、评测记录和讨论。':'只读预览。可查看已授权题库、评测记录和讨论；私信与在线写入暂未开放。')+(mailUiAvailable()?(orbitCleanMode?' 新版信箱不继承旧信件。':' 联调信箱与正式数据隔离。'):'')+'</p>':''}${orbitCatalogProgress()}<div id="view"></div></div>
   </div>`
@@ -566,13 +566,13 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(pre
 setPrefs()
 assemble()
 restorePacks()
-if(!orbitReadPreview)restorePublicCatalog()
+if(!orbitReadPreview||orbitCleanMode)void restorePublicCatalog()
 render()
 rememberRoute(true)
 if(!orbitReadPreview&&location.protocol==='https:'&&location.hostname==='orbit-oj.github.io'&&'serviceWorker' in navigator){
   navigator.serviceWorker.register('./sw.js').then(reg=>reg.update()).catch(()=>{})
 }
-if(navigator.onLine)versions().catch(()=>{})
+if(!orbitCleanMode&&navigator.onLine)versions().catch(()=>{})
 
 
 

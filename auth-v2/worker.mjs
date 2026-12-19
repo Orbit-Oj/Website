@@ -121,6 +121,12 @@ function optionsForMail(env,member,enabled) {
 }
 async function route(req,env,u) {
   const p=u.pathname;
+  if(p==='/public-index.bin'){
+    if(u.search||!['GET','HEAD'].includes(req.method))return reply(404,null);
+    const r=await env.ASSETS.fetch(new Request(u.origin+p,{method:req.method}));
+    if(!r.ok)return reply(404,null);
+    return new Response(r.body,{status:r.status,headers:{'Content-Type':'application/octet-stream','Cache-Control':'public, max-age=300','X-Content-Type-Options':'nosniff','Cross-Origin-Resource-Policy':'same-origin'}});
+  }
   if(assets.has(p)) {
     if(!['GET','HEAD'].includes(req.method)) return reply(405,null,{Allow:'GET, HEAD'});
     // No browser cookies or callback query strings passed to the asset handler.

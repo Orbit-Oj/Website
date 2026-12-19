@@ -12,7 +12,8 @@ if(orbitReadPreview&&output===mainOutput)throw Error('OAuth read preview must no
 const modules=['lib/core.mjs','lib/mail.mjs','lib/github.mjs','lib/catalog.mjs','lib/credentials.mjs','lib/orbit-v2.mjs','app/ide.mjs','app/ui.mjs','app/statements.mjs','app/packs.mjs','app/remote.mjs','app/admin.mjs','app/portal.mjs']
 const math='/* '+load('vendor/KaTeX-LICENSE.txt')+' */\nconst orbitMath=(()=>{const module={exports:{}},exports=module.exports;\n'+load('vendor/katex.min.js')+'\nreturn module.exports})()\n'
 const markdown='/* '+load('vendor/markdown-it-LICENSE.txt')+' */\nconst orbitMarkdown=(()=>{const module={exports:{}},exports=module.exports;\n'+load('vendor/markdown-it.min.js')+'\nreturn module.exports})()\n'
-const program='(()=>{\n"use strict";\n'+math+markdown+'const orbitReadPreview='+JSON.stringify(orbitReadPreview)+';\nconst seeds='+load('app/seeds.json')+';\n'+modules.map(m=>
+const fastIndexSha=orbitReadPreview&&/^[a-f0-9]{64}$/.test(process.env.ORBIT_FAST_INDEX_SHA256||'')?process.env.ORBIT_FAST_INDEX_SHA256:''
+const program='(()=>{\n"use strict";\n'+math+markdown+'const orbitReadPreview='+JSON.stringify(orbitReadPreview)+';\nconst fastPublicIndexSha='+JSON.stringify(fastIndexSha)+';\nconst seeds='+load('app/seeds.json')+';\n'+modules.map(m=>
   load(m).replace(/^import .*$/gm,'').replace(/^export /gm,'')).join('\n')+'\n})();'
 new Function(program)
 const sha=createHash('sha256').update(program).digest('base64')
