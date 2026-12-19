@@ -1,0 +1,36 @@
+name: Orbit | registration and roles
+on:
+  issues:
+    types: [opened, reopened]
+  schedule:
+    - cron: '11,26,41,56 * * * *'
+  workflow_dispatch:
+    inputs:
+      check_only:
+        description: Verify app installation and roster access without inviting anyone
+        type: boolean
+        default: true
+permissions:
+  contents: read
+  issues: write
+  id-token: write
+concurrency:
+  group: orbit-registration-main
+  cancel-in-progress: false
+jobs:
+  register:
+    if: vars.ORBIT_REGISTRATION_CONFIGURED == 'true' && github.ref == 'refs/heads/main' && (github.event_name != 'issues' || github.event.issue.title == '[Orbit] register v1' || github.event.issue.title == '[Orbit] role v1')
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Process registration queue
+        env:
+          ORBIT_APP_CLIENT_ID: Iv23liHunB0EwklEbGdS
+          ORBIT_OPEN_REGISTRATION: ${{ vars.ORBIT_OPEN_REGISTRATION }}
+          ORBIT_CHECK_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.check_only && 'true' || 'false' }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node tools/registration.mjs

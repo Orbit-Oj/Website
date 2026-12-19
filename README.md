@@ -13,7 +13,7 @@
 - 训练题单支持新建、修改、排序与计时练习。个人题单和计时数据留在当前浏览器。站长与管理员可发布公开题练习赛。小组排名只统计比赛时段内绑定账号的原站查询 AC，资料对组内公开，不适合保密赛。
 - 讨论区支持按题目关联发帖、搜索、回复、管理员锁帖。个人中心可设置本机昵称、主题、标签、字号和缩进。备份导出只含草稿、收藏与自记状态。
 - 8 道自编题含完整题面、样例和题解。按题号、难度、标签过滤，支持本地 JSON 题包、收藏、标记、C++17 草稿和导入导出。
-- 小组成员用个人 GitHub 账号受限授权，按数字 ID 匹配邀请名单。题库、训练记录和站内信各自存放于独立私库。
+- 小组成员开放注册，通过本人 GitHub 账号接收组织邀请，以数字 ID 匹配成员名单。题库、训练记录和站内信各自存放于独立私库。
 - 通过 GitHub Issues 请求私库工作流验证发起人，成员可追加代码，管理员和站长可导入、校正并留存修订历史。归档和原站评测独立，当前使用原站提交。
 - 支持 CF 与 AtCoder Problems 公开成绩的分批查询。洛谷和一本通只由管理员手动导入有权共享的记录文件，不自动同步。一本通只作为记录来源之一，本站不代交，也不收集原站密码、Cookie 或源码。
 - 信箱使用 Web Crypto。每条消息以随机 AES-GCM 密钥加密，并为每位会话成员分别封装密钥。私钥由个人口令加密后保存在本机，请另存备份。元数据对可读私信库的成员可见。
@@ -49,9 +49,20 @@ python -m http.server 8765 --bind 127.0.0.1
 
 ## 成员接入
 
-需被授予 Users、Database、Submissions、Mail 四个私库的只读访问并登记成员。使用本人限时细粒度令牌，仅选择这些库，Contents 只读、Issues 读写。只在已核对来源的页面输入。令牌仅存在本次页面内存中，直接请求 GitHub API，不写入仓库、日志、草稿或备份。不要共享令牌。组织策略可能需要审批。
+点击网页的「登录 / 注册」→「注册新账号」。通过预填的公开 GitHub Issue 申请注册，不填写密码、Token 或 OJ 账号凭证。机器人按 Issue 的真实 GitHub 发起人发送组织邀请；接受邀请后，后台默认登记为普通成员。看到注册完成回执后，在网页提供的链接创建本人限时细粒度 Token，Resource owner 选择 Orbit-Oj，Repos 选择 Users、Database、Submissions（额外获得 Mail 读取权限时才能使用信箱），Contents 只读、Issues 读写。GitHub 的组织 Token 审批策略仍然生效。
 
-成员以 Read 身份创建请求。Issues、提交源码和请求历史都可被获邀读者看到，敏感内容请勿归档。工作流有排队时间。只有页面确认入库才算完成。移除成员应先撤销 GitHub 访问权限。私人设备也应注意保护草稿与密钥备份。
+令牌仅存在本次页面内存中，直接请求 GitHub API，不写入仓库、日志、草稿或备份。不要共享令牌。开放注册意味着任何符合 GitHub 邀请条件的注册者都可读取成员共享的记录、源码与资料。信箱库独立授予读取权限，消息正文加密，但会话信息、时间、已读状态等元数据对可读该库的用户可见。
+
+服主在个人中心 → 成员管理中任免管理员。通过本人 GitHub 账号提交角色变更申请，Actions 校验服主的不可变数字 ID 与组织所有者身份后同步成员清单。站内管理员没有 GitHub 组织所有者或仓库写权限。注册与角色变更的申请及回执是公开记录，不得填写私密信息。
+
+成员以 Read 身份创建私库请求。工作流有排队时间。只有页面确认入库才算完成。移除成员应先撤销 GitHub 访问权限；开放注册模式需另行维护封禁名单才能永久拒绝重新注册。
+
+### 服主：部署注册自动化
+
+- 注册应用 [Orbit-OJ Registration](https://github.com/organizations/Orbit-Oj/settings/apps/orbit-oj-registration) 只安装于 Users、Mail、Submissions，使用 Members 组织级读写和 `members.json` 单文件读写权限。
+- 组织基础仓库权限设为 None；团队 [orbit-members](https://github.com/orgs/Orbit-Oj/teams/orbit-members/repositories) 授予 Users、Database、Submissions 的 Read。Mail 不默认开放；需经隐私政策确认后单独授权。不要设置为 Write、Triage 或 Admin。
+- GitHub App 的 Workload federation 策略信任 `Orbit-Oj/Website` 的 `.github/workflows/registration.yml`，`main` 分支，事件仅 `issues`、`schedule`、`workflow_dispatch`。使用 OIDC 获取短期安装令牌，不需要私钥 Secret。该功能当前为 GitHub 公测。
+- 在 Website 的 Actions variables 配置 `ORBIT_REGISTRATION_CONFIGURED=true`。在 [注册工作流](https://github.com/Orbit-Oj/Website/actions/workflows/registration.yml) 运行 `check_only=true`，确认三个成员清单和团队权限可读，再设置 `ORBIT_OPEN_REGISTRATION=true`。设置为非 true 可暂停邀请。每 15 分钟检查接受邀请的注册人；操作系统或 GitHub 延迟不保证精确时间。
 
 ## 本地开发
 

@@ -25,7 +25,7 @@ const art=`<svg class="art" viewBox="0 0 470 250" aria-hidden="true">
 <circle cx="287" cy="121" r="62" fill="url(#orb)"/><g clip-path="url(#ball)" transform="rotate(-24 287 121)" opacity=".32" stroke="#d9eaff" fill="none">${[18,38,53,61].map(n=>'<ellipse cx="287" cy="121" rx="'+n+'" ry="62"/>').join('')}${[-48,-30,-8,15,37,52].map(n=>'<path d="M218 '+(121+n)+'q69 26 138 0"/>').join('')}</g>
 <path d="M159 121a128 33 0 0 0 256 0" transform="rotate(-21 287 121)" fill="none" stroke="url(#ring)" stroke-width="7"/>
 <path fill="white" d="M193 52l2 8 8 2-8 2-2 8-2-8-8-2 8-2zM369 156l2 7 7 2-7 2-2 7-2-7-7-2 7-2z"/></svg>`
-let token='',me=null,roster={members:[]},records=empty('Submissions'),mail=empty('Mail'),bank=[...seeds],secret=null,allReleases=[],update=null
+let token='',me=null,mailAccess=false,roster={members:[]},records=empty('Submissions'),mail=empty('Mail'),bank=[...seeds],secret=null,allReleases=[],update=null
 let page='home',filter={q:'',oj:'',tag:'',difficulty:'',hide:false},active='',part='',thread='',localPage=1,noticeTimer
 const pages={home:['home','主页'],bank:['book','题库'],lists:['list','训练题单'],contest:['bars','比赛'],logs:['chart','评测记录'],forum:['chat','讨论区'],mail:['mail','站内信'],saved:['star','我的收藏'],user:['user','个人中心']}
 const roleName={owner:'站长',admin:'管理员',member:'成员'}
@@ -143,8 +143,19 @@ function rows(){
 }
 
 let statusLine='',pending=new Map(),session=0
+const registrationIssue='https://github.com/Orbit-Oj/Website/issues/new?'+new URLSearchParams({title:'[Orbit] register v1',body:'orbit.registration.v1'}).toString()
+const registrationStatus='https://github.com/Orbit-Oj/Website/issues?q='+encodeURIComponent('is:issue author:@me "[Orbit] register v1"')
+const inviteAccept='https://github.com/orgs/Orbit-Oj/invitation'
+const personalTokenUrl='https://github.com/settings/personal-access-tokens/new?name=Orbit-OJ&target_name=Orbit-Oj&expires_in=90&contents=read&issues=write'
+function register(){
+  dialog('注册 Orbit OJ',`<p>开放注册：使用本人 GitHub 账号，无需邀请码或站长逐人审核。</p>
+  <div class="note">注册申请会公开显示 GitHub 用户名。不要在申请中填写任何 Token、密码或 OJ 凭证。所有已注册成员可以查看组内公开的提交代码和记录，私信正文仍加密。</div>
+  <section class="stack"><h3>1. 绑定 GitHub</h3><p class="sub">在 GitHub 登录后，保持预填内容不变，点击 Submit new issue。系统只认实际申请人，自动发送普通成员邀请。</p><div class="actions">${ext(registrationIssue,'使用 GitHub 注册')}</div>
+  <h3>2. 接受组织邀请</h3><p class="sub">等待自动化处理，接受邀请后系统将同步成员身份。无需创建新的 GitHub 账号。</p><div class="actions">${ext(inviteAccept,'接受组织邀请')}${ext(registrationStatus,'查询我的注册申请')}</div>
+  <h3>3. 登录 Orbit OJ</h3><p class="sub">看到注册完成回执后，创建本人细粒度 Token。令牌不会被上传到注册申请或我们的仓库。</p><div class="actions">${btn('login','已注册，去登录','user','primary')}</div></section>`)
+}
 function login(){
-  dialog('登录小组',`<p>使用本人 GitHub 账号的细粒度访问令牌。仅保留在当前页面的内存中，刷新或退出后需重新登录。</p><div class="note">仅选择 Orbit-Oj 的 Users、Database、Submissions 和 Mail。授权 Contents 只读、Issues 读写。只在可信版本中输入，不要把令牌发给别人。</div>${ext('https://github.com/settings/personal-access-tokens/new','GitHub 创建个人令牌')}<label>本次会话的 GitHub Token<input type="password" name="token" autocomplete="off" placeholder="github_pat_…" required></label>`,
+  dialog('登录 Orbit OJ',`<div class="bar wrap"><span class="sub">还没有 Orbit-OJ 账号？</span>${btn('register','注册新账号','plus','primary')}</div><p>使用本人 GitHub 账号创建的细粒度访问令牌。仅保留在当前页面的内存中，刷新或退出后需重新登录。</p><div class="note">资源所有者选择 Orbit-Oj，仅选择 Users、Database 和 Submissions。如已获信箱库访问授权，再选择 Mail。授权 Contents 只读、Issues 读写。只在可信版本中输入，不要把令牌发给别人。</div><div class="actions">${ext(personalTokenUrl,'GitHub 创建个人令牌')}${ext(registrationStatus,'检查注册状态')}</div><label>本次会话的 GitHub Token<input type="password" name="token" autocomplete="off" placeholder="github_pat_…" required></label>`,
   async data=>{
     const temp=data.get('token').trim()
     check(/^github_pat_[A-Za-z0-9_]+$/.test(temp),'请使用仅授权指定仓库的细粒度令牌')
@@ -155,13 +166,22 @@ function login(){
     startSync()
   },'验证成员身份')
 }
+function roleRequest(target){
+  check(me?.role==='owner','仅服主可管理管理员')
+  const selected=member(roster,target)
+  check(selected.role!=='owner','不能修改服主角色')
+  const next=selected.role==='admin'?'member':'admin'
+  const url='https://github.com/Orbit-Oj/Website/issues/new?'+new URLSearchParams({title:'[Orbit] role v1',body:'orbit.role.v1:'+selected.id+':'+next}).toString()
+  dialog('确认成员权限',`<p>将 ${h(selected.login)} 的站内角色调整为 ${h(roleName[next])}。</p><p class="note">在 GitHub 提交预填的角色变更申请，系统只接受服主 ID 的申请。申请是公开的，不包含密码或令牌。管理员不会获得 GitHub 写仓库或组织所有者权限。</p><div class="actions">${ext(url,'提交角色变更')}</div><small>回执显示同步成功后，刷新成员数据。</small>`)
+}
+
 async function loadSession(v,cred){
   const changed=me?.id!==v.me.id
   const before=session
   const saved=changed?await packHeaders(v.me.id):localHeaders
   if(before!==session||changed&&!modal.open)return
   localHeaders=saved
-  token=cred;roster=v.roster;mail=v.mail;records=v.records
+  token=cred;roster=v.roster;mail=v.mail;records=v.records;mailAccess=v.mailAccess
   me={...v.me,links:linksFor(v.me,records)}
   if(changed){setPrefs();currentList=contestId=currentTopic='';taskReturn='bank'}
   if(changed||v.bank!==sharedCatalog){sharedCatalog=v.bank;assemble()}
@@ -170,7 +190,7 @@ async function loadSession(v,cred){
   return true
 }
 function logout(){
-  session++;secret=null;token='';me=null;mail=empty('Mail');records=empty('Submissions');roster={members:[]}
+  session++;secret=null;token='';me=null;mailAccess=false;mail=empty('Mail');records=empty('Submissions');roster={members:[]}
   pending.clear();modal.close();modal.innerHTML='';sharedCatalog=null;localHeaders=[];assemble();restorePacks();active='';part='';thread='';statusLine=''
   currentList=currentTopic=contestId='';tabForum='全部';profileTab='overview';taskReturn='bank'
   setPrefs();matchClear();page='home';localPage=1;rememberRoute(true);render();window.scrollTo(0,0)
@@ -187,6 +207,7 @@ async function refresh(){
 }
 async function sendRequest(scope,req){
   check(me&&token,'请先登录')
+  check(scope!=='Mail'||mailAccess,'信箱尚未授权')
   const s=session, ticket=await enqueue(token,scope,req)
   if(s!==session)return
   pending.set(req.id,{scope,ticket})
@@ -232,7 +253,7 @@ async function startSync(){
 }
 // Refresh an idle mailbox without destroying drafts or polling in hidden tabs.
 setInterval(async()=>{
-  if(!me||page!=='mail'||document.hidden||modal.open||$('#letterText')?.value)return
+  if(!me||!mailAccess||page!=='mail'||document.hidden||modal.open||$('#letterText')?.value)return
   const sid=session
   try{
     const latest=await content(token,'Mail','data/state.json')
@@ -298,7 +319,7 @@ function taskPage(){
 function logPage(){
   const entries=Object.values(records.records).sort((a,b)=>Date.parse(b.time)-Date.parse(a.time))
   $('#view').innerHTML=`<div class="bar wrap"><h1>评测记录</h1><div class="actions">${me&&elevated(me)?btn('import','导入用户记录','plus','primary'):''}${me?btn('refresh','刷新','sync'):''}</div></div>
-  <p class="sub space">${me?'代码仅向受邀成员开放。外站成绩与本地归档分开标注。':'登录后可查看组内代码和已同步的原站记录。'}</p>
+  <p class="sub space">${me?'代码向所有已注册成员开放。外站成绩与本地归档分开标注。':'登录后可查看组内代码和已同步的原站记录。'}</p>
   ${statusLine||pending.size?'<div class="note space">'+h(statusLine)+' 待确认 '+pending.size+' 项</div>':''}
   ${entries.length?`<div class="filters space recfilter">
     <label class="search">${ico('search')}<input type="search" aria-label="筛选评测记录" id="findRecord" placeholder="用户名、题号或语言"></label>
@@ -360,7 +381,7 @@ function mailboxSetup(){
 function compose(group){
   const people=roster.members.filter(x=>x.id!==me.id)
   dialog(group?'建立群聊':'新私信',`<input id="findMember" type="search" placeholder="搜索成员昵称" autocomplete="off"><div class="choice-list stack">
-    ${people.map(m=>`<label class="flex check" data-person="${h(m.login.toLowerCase())}"><input type="${group?'checkbox':'radio'}" name="who" value="${h(m.id)}" ${mail.keys[m.id]?'':'disabled'}>${h(m.login)} ${mail.keys[m.id]?'':'（未开通）'}</label>`).join('')||'<small>暂时没有其他受邀成员</small>'}</div>
+    ${people.map(m=>`<label class="flex check" data-person="${h(m.login.toLowerCase())}"><input type="${group?'checkbox':'radio'}" name="who" value="${h(m.id)}" ${mail.keys[m.id]?'':'disabled'}>${h(m.login)} ${mail.keys[m.id]?'':'（未开通）'}</label>`).join('')||'<small>暂时没有其他已注册成员</small>'}</div>
     ${group?'<label>群名<input name="topic" maxlength="40" required></label>':''}
     <label>消息<textarea name="text" maxlength="3500" required placeholder="仅会话成员能够解密"></textarea></label>`,async data=>{
       const ids=data.getAll('who');check(group?ids.length>=2:ids.length===1,group?'至少另选两名成员':'请选择一名收件人')
@@ -370,6 +391,8 @@ function compose(group){
   $('#findMember').oninput=e=>document.querySelectorAll('[data-person]').forEach(n=>n.hidden=!n.dataset.person.includes(e.target.value.toLowerCase()))
 }
 function mailPage(){
+  if(me&&!mailAccess){$('#view').innerHTML=`<div class="page-head"><h1>站内信</h1></div>${blank('lock','信箱暂未授权','题库与评测记录仍可正常使用。信箱需要额外的隐私授权。')}`;return}
+
   const my=me?.id
   $('#view').innerHTML=`<div class="bar wrap"><h1>站内信</h1><div class="actions">${my?btn('refresh','刷新','sync'):''}${secret&&mail.keys[my]?btn('group','建群','plus')+btn('compose','写私信','edit','primary'):''}</div></div><div class="space" id="box"></div>`
   if(!my){$('#box').innerHTML=blank('lock','登录后打开信箱','与小组成员交换消息，或创建加密群聊。',btn('login','成员登录','lock','primary'));return}
@@ -449,6 +472,8 @@ async function act(action,button){
   }
   await portalAction(a,k)
   if(a==='login')login()
+  if(a==='register')register()
+  if(a==='roleRequest')roleRequest(k)
   if(a==='logout')logout()
   if(a==='refresh')await refresh()
   if(a==='hide'){filter.hide=!filter.hide;catalog()}
@@ -479,7 +504,7 @@ async function act(action,button){
     if(!me)return login()
     const code=validateSource($('#code').value)
     const req=request('record',{task:active,code,language:'C++17'})
-    dialog('归档到小组',`<p>${h(active)} · C++17 · ${enc.encode(code).length} 字节</p><p class="note">本次代码会向所有获邀成员公开。归档后普通成员不能修改。此操作不发往原站评测。</p>`,async()=>sendRequest('Submissions',req),'确认归档')
+    dialog('归档到小组',`<p>${h(active)} · C++17 · ${enc.encode(code).length} 字节</p><p class="note">本次代码会向所有已注册成员公开。归档后普通成员不能修改。此操作不发往原站评测。</p>`,async()=>sendRequest('Submissions',req),'确认归档')
   }
   if(a==='code'||a==='edit'){
     const original=records.records[k],s=session
