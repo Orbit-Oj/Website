@@ -83,3 +83,22 @@ test('refuses arbitrary catalog file paths and stops reads on denied or inconsis
   const mismatch=createOrbitV2Reader({enabled:true,pageUrl,fetchImpl:async()=>json({me:user,roster:{members:[{...user,role:'admin'}]}})})
   await assert.rejects(mismatch.load(),/身份/)
 })
+
+test('workspace resolves before catalog and private mail, and keeps catalog errors out of sign-in', async()=>{
+  const seen=[]
+  const reader=createOrbitV2Reader({enabled:true,pageUrl,fetchImpl:async url=>{
+    seen.push(url.pathname)
+    if(url.pathname==='/api/oj/profile')return json({me:user,roster:{members:[user]}})
+    if(url.pathname==='/api/oj/records')return json({records:{}})
+    if(url.pathname==='/api/me')return json({login:user.login,role:user.role,submissionsWrite:true,mailPreview:true})
+    if(url.pathname==='/api/oj/catalog')return new Response(null,{status:503})
+    if(url.pathname==='/api/oj/mail')return json({keys:{},threads:{},done:{}})
+    assert.fail('Unexpected endpoint '+url)
+  }})
+  const workspace=await reader.loadWorkspace()
+  assert.equal(workspace.me.id,user.id)
+  assert.equal(workspace.mailAccess,false)
+  assert.deepEqual(seen.sort(),['/api/me','/api/oj/profile','/api/oj/records'])
+  await assert.rejects(reader.loadCatalog(),{status:503})
+  assert.deepEqual(await reader.loadWorkspaceMail(workspace),{keys:{},threads:{},done:{}})
+})

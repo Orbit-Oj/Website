@@ -20,7 +20,8 @@ const publicProblem={id:'P2000',oj:'lg',title:'Public catalog fixture',level:'�
     for(const width of [1280,360]){
       const page=await browser.newPage({viewport:{width,height:850}})
       page.setDefaultTimeout(7500)
-      let signedIn=false,allowWrite=false,state=empty('Submissions')
+      let signedIn=false,allowWrite=false,state=empty('Submissions'),unblockCatalog,unblockRecords
+      const slowCatalog=new Promise(resolve=>{unblockCatalog=resolve}),slowRecords=new Promise(resolve=>{unblockRecords=resolve})
       const writes=[]
       const seen=[],unexpected=[],errors=[]
       page.on('pageerror',error=>errors.push(String(error)))
@@ -36,9 +37,9 @@ const publicProblem={id:'P2000',oj:'lg',title:'Public catalog fixture',level:'�
           if(u.pathname.startsWith('/api/oj/')){
             if(!signedIn)return route.fulfill({status:401,json:{error:'unauthenticated'}})
             if(u.pathname.endsWith('/profile'))return route.fulfill({json:{me:{...member,links:linksFor(member,state)},roster:{members:[member]}}})
-            if(u.pathname.endsWith('/catalog'))return route.fulfill({json:{items:[{id:'P1001',oj:'lg',title:'Preview fixture',level:'入门',tags:[],detail:{body:'Read-only example'},paper}]}})
+            if(u.pathname.endsWith('/catalog')){await slowCatalog;return route.fulfill({json:{items:[{id:'P1001',oj:'lg',title:'Preview fixture',level:'入门',tags:[],detail:{body:'Read-only example'},paper}]}})}
             if(u.pathname==='/api/oj/catalog-file/'+paper.file)return route.fulfill({contentType:'application/octet-stream',body:paperBytes})
-            if(u.pathname.endsWith('/records'))return route.fulfill({json:{records:state.records,bindings:state.bindings,topics:{}}})
+            if(u.pathname.endsWith('/records')){await slowRecords;return route.fulfill({json:{records:state.records,bindings:state.bindings,topics:{}}})}
             if(u.pathname==='/api/oj/submissions'&&request.method()==='POST'){
               assert.equal(allowWrite,true)
               const req=request.postDataJSON()
@@ -78,6 +79,12 @@ const publicProblem={id:'P2000',oj:'lg',title:'Public catalog fixture',level:'�
       assert.equal(await page.locator('dialog input[name=token],dialog input[name=vaultPass]').count(),0)
       await go.click()
       try{await page.locator('button.avatar[data-a="nav:user"]').waitFor({timeout:5000})}catch(e){console.error({seen,unexpected,errors,url:page.url(),status:await page.evaluate(()=>document.querySelector('#toast')?.textContent).catch(()=>null)});throw e}
+      const loading=page.getByText('正在加载完整题库，其他功能可以先用。',{exact:true})
+      await loading.waitFor()
+      await page.getByRole('heading',{name:'stage-user，欢迎回来',exact:true}).waitFor()
+      unblockRecords()
+      unblockCatalog()
+      await loading.waitFor({state:'hidden'})
       assert.deepEqual(seen.filter(([,path])=>path.startsWith('/api/oj/')).map(([,path])=>path).sort(),
         ['/api/oj/catalog','/api/oj/profile','/api/oj/profile','/api/oj/records'])
       await nav('bank')

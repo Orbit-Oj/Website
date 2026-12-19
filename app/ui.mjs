@@ -309,17 +309,56 @@ async function forgetDeviceCredential(){
 }
 // Build-only opt-in: the legacy Pages artifact never calls an OAuth endpoint.
 const orbitV2Reader=orbitReadPreview&&location.protocol==='https:'?createOrbitV2Reader({enabled:true,pageUrl:location.href}):null
-let orbitV2Restoring=false,orbitActiveCaps=null
+let orbitV2Restoring=false,orbitActiveCaps=null,orbitCatalogPhase=''
+function orbitCatalogProgress(){
+  if(!orbitV2Reader||!me||!orbitCatalogPhase)return ''
+  return '<p class="note space" role="status">'+(orbitCatalogPhase==='loading'?'正在加载完整题库，其他功能可以先用。':'完整题库暂未加载。 '+btn('reloadOrbitBank','重试加载','sync'))+'</p>'
+}
+async function loadOrbitCatalog(){
+  if(!orbitV2Reader||!me||orbitCatalogPhase==='loading')return
+  const serial=session,who=me.id,prior=sharedCatalog
+  const active=()=>session===serial&&me?.id===who
+  orbitCatalogPhase='loading';render()
+  try{
+    const bank=await orbitV2Reader.loadCatalog(prior)
+    if(!active())return
+    if(sharedCatalog===prior){sharedCatalog=bank;assemble()}
+    orbitCatalogPhase='';render()
+  }catch(error){
+    if(!active())return
+    if(error.status===401){logout();return}
+    orbitCatalogPhase=sharedCatalog?'':'failed';render()
+  }
+}
 async function restoreOrbitV2(){
   if(!orbitV2Reader||orbitV2Restoring||me||modal.open)return
-  const serial=session,active=()=>session===serial&&!modal.open&&!me
+  const serial=session,waiting=()=>session===serial&&!modal.open&&!me
   orbitV2Restoring=true
+  if(orbitCleanMode)render()
   try{
-    const view=await orbitV2Reader.load(sharedCatalog)
-    if(active())await loadSession(view,'',active)
+    const profile=await orbitV2Reader.profile()
+    if(!waiting()||!await loadSession({...profile,bank:sharedCatalog,records:empty('Submissions'),mail:empty('Mail'),mailAccess:false,capabilities:null},'',waiting))return
+    const active=()=>session===serial&&me?.id===profile.me.id
+    if(!active())return
+    const enteredRecords=records,workspace=orbitV2Reader.loadWorkspace(sharedCatalog,profile)
+    void loadOrbitCatalog()
+    try{
+      const data=await workspace
+      if(!active()||records!==enteredRecords)return
+      // Only decorate the identity that just rendered. Keep an already-loaded catalog.
+      if(!await loadSession({...data,bank:sharedCatalog},'',active)||!active())return
+      if(data.capabilities.mailPreview===true){
+        const inbox=await orbitV2Reader.loadWorkspaceMail(data)
+        if(inbox&&active()&&!mailAccess&&orbitActiveCaps?.mailPreview===true){mail=inbox;mailAccess=true;render()}
+      }
+    }catch(error){
+      if(!active())return
+      if(error.status===401){logout();return}
+      toast('已登录，部分小组数据暂未加载。可稍后点「同步数据」重试。')
+    }
   }catch(error){
-    if(active()&&error.status!==401)toast(friendly(error))
-  }finally{orbitV2Restoring=false}
+    if(waiting()&&error.status!==401)toast(friendly(error))
+  }finally{orbitV2Restoring=false;if(orbitCleanMode&&waiting())render()}
 }
 function orbitV2Login(){
   if(!orbitV2Reader){dialog('新版登录试用','<p>需要在配置了新版登录的 HTTPS 站点打开此预览。</p>');return}
@@ -467,7 +506,7 @@ async function loadSession(v,cred,stillValid=()=>modal.open){
 }
 function logout(){
   session++;autoLoginRun++;orbitMailReadRun++;secret=null;deviceRememberKey=null;token='';me=null;mailAccess=false;mail=empty('Mail');records=empty('Submissions');roster={members:[]}
-  orbitActiveCaps=null;pending.clear();modal.close();modal.innerHTML='';sharedCatalog=null;localHeaders=[];assemble();restorePacks();active='';part='';thread='';statusLine='';statusFailed=false
+  orbitActiveCaps=null;orbitCatalogPhase='';pending.clear();modal.close();modal.innerHTML='';sharedCatalog=null;localHeaders=[];assemble();restorePacks();active='';part='';thread='';statusLine='';statusFailed=false
   currentList=currentTopic=contestId='';tabForum='全部';profileTab='overview';taskReturn='bank'
   setPrefs();matchClear();page='home';localPage=1;rememberRoute(true);render();window.scrollTo(0,0)
 }
@@ -892,6 +931,7 @@ async function act(action,button){
     go(k);return
   }
   await portalAction(a,k)
+  if(a==='reloadOrbitBank')await loadOrbitCatalog()
   if(a==='login')login()
   if(a==='loginLegacy'||a==='loginUnlock')login(false,true)
   if(a==='newLogin'&&orbitHostedFrontDoor)openHostedLogin()

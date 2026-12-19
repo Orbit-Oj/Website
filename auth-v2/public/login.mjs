@@ -31,10 +31,10 @@ function renderGuest() {
 }
 async function loadSession(initial = false) {
   retry.hidden = true;
-  signin.hidden = true;
+  // The GitHub action remains usable even on a slow first session check.
   status('正在检查登录状态…');
   try {
-    const response = await fetch('/api/me', {credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json'}});
+    const response = await fetch('/api/me', {credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json'},signal:AbortSignal.timeout(10000)});
     if (response.status === 401 || response.status === 403) {
       renderGuest();
       if(response.status===401){
@@ -54,6 +54,7 @@ async function loadSession(initial = false) {
     const role = roles.get(profile.role);
     if (!role) throw new Error('Unknown role');
     const login = typeof profile.login === 'string' && /^[a-z\d][a-z\d-]{0,38}$/i.test(profile.login) ? profile.login : '';
+    signin.hidden = true;
     title.textContent = '登录成功';
     subtitle.textContent = login ? '@' + login + ' · ' + role : role;
     signout.hidden = false;
