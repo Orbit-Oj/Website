@@ -89,7 +89,7 @@ function routeShell(){
    <button class="global desktop" data-a="find">${ico('search',16)} 搜索题目 <kbd>Ctrl K</kbd></button>
    ${icon('find','搜索题目','search','mobile')}
    ${update?icon('nav:user','有新版本','dl'):''}
-   ${me?icon('refresh','同步数据','sync')+(!mailUiAvailable()?'':`<button class="topmail" data-a="nav:mail" aria-label="信箱">${ico('mail',20)}${unread?'<b>'+unread+'</b>':''}</button>`)+`<button class="avatar" data-a="nav:user">${h(nameMe()[0])}</button>`:btn('login',orbitReadPreview?'登录':'登录 / 注册','user','primary')}
+   ${me?(orbitHostedFrontDoor?btn('newLogin','新版登录'):'')+icon('refresh','同步数据','sync')+(!mailUiAvailable()?'':`<button class="topmail" data-a="nav:mail" aria-label="信箱">${ico('mail',20)}${unread?'<b>'+unread+'</b>':''}</button>`)+`<button class="avatar" data-a="nav:user">${h(nameMe()[0])}</button>`:btn('login',orbitReadPreview?'登录':'登录 / 注册','user','primary')}
    </div></div></header>
    <div class="inside">${orbitReadPreview?'<p class="note space">新版 GitHub 登录 · '+(orbitCleanMode?'新数据独立保存。支持代码归档、OJ 绑定申请与审核。':orbitV2CanSubmit()?'写入联调。支持代码归档、OJ 绑定申请与审核。':mailUiAvailable()?'信箱联调。可查看已授权题库、评测记录和讨论。':'只读预览。可查看已授权题库、评测记录和讨论；私信与在线写入暂未开放。')+(mailUiAvailable()?(orbitCleanMode?' 新版信箱不继承旧信件。':' 联调信箱与正式数据隔离。'):'')+'</p>':''}<div id="view"></div></div>
   </div>`

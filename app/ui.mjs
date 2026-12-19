@@ -1,4 +1,6 @@
 // Static, dependency-free workbench. Plain content is escaped before HTML rendering.
+const orbitHostedLogin='https://orbit-oj-auth-lab.pages.dev/'
+const orbitHostedFrontDoor=!orbitReadPreview&&location.origin==='https://orbit-oj.github.io'&&/^\/Website(?:\/|$)/.test(location.pathname)
 const orbitCleanMode=orbitReadPreview&&location.pathname==='/app'
 const VERSION='0.5.0', $=s=>document.querySelector(s), root=$('#root'),modal=$('#modal')
 const h=s=>String(s??'').replace(/[<>"'&]/g,c=>({'<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','&':'&amp;'}[c]))
@@ -256,8 +258,9 @@ const registrationIssue='https://github.com/Orbit-Oj/Website/issues/new?'+new UR
 const registrationStatus='https://github.com/Orbit-Oj/Website/issues?q='+encodeURIComponent('is:issue author:@me "[Orbit] register v1"')
 const inviteAccept='https://github.com/orgs/Orbit-Oj/invitation'
 const personalTokenUrl='https://github.com/settings/personal-access-tokens/new?name=Orbit-OJ&target_name=Orbit-Oj&expires_in=90&contents=read&issues=write'
-function register(){
+function register(useLegacy=false){
   if(orbitReadPreview){orbitV2Login();return}
+  if(orbitHostedFrontDoor&&!useLegacy){openHostedLogin();return}
   dialog('注册 Orbit OJ',`<p>开放注册：使用本人 GitHub 账号，无需邀请码或站长逐人审核。</p>
   <div class="note">注册申请会公开显示 GitHub 用户名。不要在申请中填写任何 Token、密码或 OJ 凭证。所有已注册成员可查看组内提交代码、记录和共享信箱会话元数据；信件正文加密。</div>
   <section class="stack"><h3>1. 绑定 GitHub</h3><p class="sub">在 GitHub 登录后，保持预填内容不变，点击 Submit new issue。系统只认实际申请人，自动发送普通成员邀请。</p><div class="actions">${ext(registrationIssue,'使用 GitHub 注册')}</div>
@@ -354,8 +357,14 @@ async function restoreAutomaticLogin(){
     }
   }
 }
-function login(useToken=false){
+function openHostedLogin(){
+  dialog('登录 Orbit OJ',`<p>使用 GitHub 账号直接登录，不用创建 Token，也不需要加入 GitHub 组织。第一次登录会提交成员申请。</p>
+    <div class="actions"><a class="btn primary" href="${orbitHostedLogin}">使用 GitHub 登录</a>${btn('loginLegacy','旧版 Token 登录')}</div>
+    <p class="sub">旧评测与旧信件仍可从旧版查看，不会搬到新版。</p>`)
+}
+function login(useToken=false,legacyFlow=false){
   if(orbitReadPreview){orbitV2Login();return}
+  if(orbitHostedFrontDoor&&!useToken&&!legacyFlow){openHostedLogin();return}
   if(!useToken&&autoLoginPending===autoLoginRun){toast('正在恢复登录，请稍候');return}
   autoLoginRun++
   const saved=savedDeviceCredential()
@@ -390,7 +399,7 @@ function login(useToken=false){
     return
   }
   const available=!!globalThis.crypto?.subtle&&!!globalThis.indexedDB
-  dialog('登录 Orbit OJ',`<div class="bar wrap"><span class="sub">还没有 Orbit-OJ 账号？</span>${btn('register','注册新账号','plus','primary')}</div><p>使用本人 GitHub 账号创建的细粒度访问令牌。</p><div class="note">资源所有者选择 Orbit-Oj，令牌名称 Orbit-OJ，期限 90 天以内，仅选择 Users、Database、Submissions、Mail（若信箱尚未授权则先选前三个）。授权 Contents 只读、Issues 读写，不添加组织权限。等待审核通知后登录。只在可信版本中输入，不要把令牌发给别人。</div><div class="actions">${ext(personalTokenUrl,'GitHub 创建个人令牌')}${ext(registrationStatus,'检查注册状态')}${saved?btn('loginUnlock','返回旧版迁移'):''}</div><label>本次会话的 GitHub Token<input type="password" name="token" autocomplete="off" placeholder="github_pat_…" required></label>
+  dialog('登录 Orbit OJ',`<div class="bar wrap"><span class="sub">还没有 Orbit-OJ 账号？</span>${orbitHostedFrontDoor?btn('registerLegacy','旧版注册','plus','primary'):btn('register','注册新账号','plus','primary')}</div><p>使用本人 GitHub 账号创建的细粒度访问令牌。</p><div class="note">资源所有者选择 Orbit-Oj，令牌名称 Orbit-OJ，期限 90 天以内，仅选择 Users、Database、Submissions、Mail（若信箱尚未授权则先选前三个）。授权 Contents 只读、Issues 读写，不添加组织权限。等待审核通知后登录。只在可信版本中输入，不要把令牌发给别人。</div><div class="actions">${ext(personalTokenUrl,'GitHub 创建个人令牌')}${ext(registrationStatus,'检查注册状态')}${saved?btn('loginUnlock','返回旧版迁移'):''}</div><label>本次会话的 GitHub Token<input type="password" name="token" autocomplete="off" placeholder="github_pat_…" required></label>
     ${available?'<label class="flex"><input type="checkbox" name="remember" checked>记住此设备，刷新后自动登录</label><small>凭证和解密密钥都留在这个浏览器。本机无需口令，请不要在公共设备勾选。</small>':''}`,
   async data=>{
     const temp=data.get('token').trim()
@@ -883,10 +892,13 @@ async function act(action,button){
     go(k);return
   }
   await portalAction(a,k)
-  if(a==='login'||a==='loginUnlock')login()
+  if(a==='login')login()
+  if(a==='loginLegacy'||a==='loginUnlock')login(false,true)
+  if(a==='newLogin'&&orbitHostedFrontDoor)openHostedLogin()
   if(a==='loginToken')login(true)
   if(a==='forgetDeviceCredential')confirmForgetDeviceCredential()
   if(a==='register')register()
+  if(a==='registerLegacy')register(true)
   if(a==='roleRequest')roleRequest(k)
   if(a==='logout'){
     if(orbitV2Reader){await orbitV2Reader.logout();logout();return}

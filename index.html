@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#172449">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-zwlz3vbtwUpTMnTRi4KW3FNIx3v9CN+h10LF+P206fU='; style-src 'unsafe-inline'; img-src data: https://cdn.luogu.com.cn https://img.atcoder.jp https://atcoder.jp https://codeforces.com https://espresso.codeforces.com https://assets.codeforces.com https://ybt.ssoier.cn; connect-src https://api.github.com https://cdn.luogu.com.cn 'self'; worker-src 'self'; manifest-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-XtuxLIUp3J5lJJ0BT9pOoOrHskF1VQmRPZlfdgluVSA='; style-src 'unsafe-inline'; img-src data: https://cdn.luogu.com.cn https://img.atcoder.jp https://atcoder.jp https://codeforces.com https://espresso.codeforces.com https://assets.codeforces.com https://ybt.ssoier.cn; connect-src https://api.github.com https://cdn.luogu.com.cn 'self'; worker-src 'self'; manifest-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none'">
 <title>Orbit OJ · 算法训练</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Ccircle cx='20' cy='20' r='17' fill='%235062ff'/%3E%3Cellipse cx='20' cy='20' rx='19' ry='7' transform='rotate(-25 20 20)' stroke='white' stroke-width='2' fill='none'/%3E%3C/svg%3E">
 <style>*{box-sizing:border-box} :root{font:14px/1.6 Inter,"Segoe UI","PingFang SC","Microsoft Yahei",system-ui,sans-serif;color:#142340;background:#f6f8fc;--blue:#354fe1;--line:#e4e9f1;--sub:#687994;--mint:#11a888}body,h1,h2,h3,p{margin:0}body:has(dialog[open]){overflow:hidden}button,input,textarea,select{font:inherit;color:inherit}button,a,input,select{touch-action:manipulation}button,a{cursor:pointer;transition:background .15s,color .15s}button{border:none;background:none;padding:0}a{text-decoration:none;color:var(--blue)}[hidden]{display:none!important}svg{vertical-align:middle;flex-shrink:0}a:focus-visible,button:focus-visible{outline:3px solid #97a6ff;outline-offset:3px;border-radius:6px}button:disabled{opacity:.55;cursor:progress}h1{font-size:25px;line-height:1.35;letter-spacing:-.7px}h2{font-size:19px;line-height:1.45}h3{font-size:15px}p{line-height:1.85}small,.sub{color:var(--sub);font-size:13px}.tiny{font-size:12px}.mono,code,pre,textarea.code{font-family:ui-monospace,Consolas,monospace}pre{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.8;background:#f3f6fb;padding:14px;border-radius:10px;font-size:13px}summary{cursor:pointer}details{margin:12px 0}.flex,.bar,.actions,.btn,.nav,.brand,.icon,.pill{display:flex;align-items:center;gap:10px}.bar{justify-content:space-between}.actions{flex-wrap:wrap;gap:8px}.wrap{flex-wrap:wrap}.grow{flex:1;min-width:0}.stack{display:grid;gap:16px;align-content:start;min-width:0}.space{margin-top:16px}.panel{background:#fff;border:1px solid var(--line);border-radius:16px;padding:22px;min-width:0}.btn{display:inline-flex;justify-content:center;min-height:39px;background:white;border-radius:9px;border:1px solid #dfe4ed;padding:8px 14px;gap:7px;line-height:1.5;white-space:nowrap;font-weight:550;font-size:13px;color:#304062}.btn:hover,.icon:hover{background:#edf1fe;color:var(--blue)}.primary{background:var(--blue);color:white;border-color:transparent}.primary:hover{color:white;background:#243dc5}.icon{width:34px;height:34px;border-radius:8px;justify-content:center;color:#8391a9}.selected{color:var(--blue);background:#eff2ff}.star.on{color:#ea9a0a}.star.on svg{fill:#ffd677}.link{color:var(--blue);font-weight:550}.pill{display:inline-flex;font-weight:550;border-radius:6px;padding:3px 9px;font-size:12px;line-height:1.5;background:#f0f3f9;color:#586b8c;gap:5px}.green{color:#087b62;background:#e2f7f1}.blue{color:#3f54cc;background:#edf0ff}.amber{color:#a96007;background:#fff2d6}.badge{background:var(--blue);color:white;min-width:18px;border-radius:99px;font-size:11px;padding:0 6px;text-align:center}.iconlabel{color:var(--sub);font-size:12px;letter-spacing:.6px}
@@ -1771,6 +1771,8 @@ function ideRun(kind){
 }
 
 // Static, dependency-free workbench. Plain content is escaped before HTML rendering.
+const orbitHostedLogin='https://orbit-oj-auth-lab.pages.dev/'
+const orbitHostedFrontDoor=!orbitReadPreview&&location.origin==='https://orbit-oj.github.io'&&/^\/Website(?:\/|$)/.test(location.pathname)
 const orbitCleanMode=orbitReadPreview&&location.pathname==='/app'
 const VERSION='0.5.0', $=s=>document.querySelector(s), root=$('#root'),modal=$('#modal')
 const h=s=>String(s??'').replace(/[<>"'&]/g,c=>({'<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','&':'&amp;'}[c]))
@@ -2028,8 +2030,9 @@ const registrationIssue='https://github.com/Orbit-Oj/Website/issues/new?'+new UR
 const registrationStatus='https://github.com/Orbit-Oj/Website/issues?q='+encodeURIComponent('is:issue author:@me "[Orbit] register v1"')
 const inviteAccept='https://github.com/orgs/Orbit-Oj/invitation'
 const personalTokenUrl='https://github.com/settings/personal-access-tokens/new?name=Orbit-OJ&target_name=Orbit-Oj&expires_in=90&contents=read&issues=write'
-function register(){
+function register(useLegacy=false){
   if(orbitReadPreview){orbitV2Login();return}
+  if(orbitHostedFrontDoor&&!useLegacy){openHostedLogin();return}
   dialog('注册 Orbit OJ',`<p>开放注册：使用本人 GitHub 账号，无需邀请码或站长逐人审核。</p>
   <div class="note">注册申请会公开显示 GitHub 用户名。不要在申请中填写任何 Token、密码或 OJ 凭证。所有已注册成员可查看组内提交代码、记录和共享信箱会话元数据；信件正文加密。</div>
   <section class="stack"><h3>1. 绑定 GitHub</h3><p class="sub">在 GitHub 登录后，保持预填内容不变，点击 Submit new issue。系统只认实际申请人，自动发送普通成员邀请。</p><div class="actions">${ext(registrationIssue,'使用 GitHub 注册')}</div>
@@ -2126,8 +2129,14 @@ async function restoreAutomaticLogin(){
     }
   }
 }
-function login(useToken=false){
+function openHostedLogin(){
+  dialog('登录 Orbit OJ',`<p>使用 GitHub 账号直接登录，不用创建 Token，也不需要加入 GitHub 组织。第一次登录会提交成员申请。</p>
+    <div class="actions"><a class="btn primary" href="${orbitHostedLogin}">使用 GitHub 登录</a>${btn('loginLegacy','旧版 Token 登录')}</div>
+    <p class="sub">旧评测与旧信件仍可从旧版查看，不会搬到新版。</p>`)
+}
+function login(useToken=false,legacyFlow=false){
   if(orbitReadPreview){orbitV2Login();return}
+  if(orbitHostedFrontDoor&&!useToken&&!legacyFlow){openHostedLogin();return}
   if(!useToken&&autoLoginPending===autoLoginRun){toast('正在恢复登录，请稍候');return}
   autoLoginRun++
   const saved=savedDeviceCredential()
@@ -2162,7 +2171,7 @@ function login(useToken=false){
     return
   }
   const available=!!globalThis.crypto?.subtle&&!!globalThis.indexedDB
-  dialog('登录 Orbit OJ',`<div class="bar wrap"><span class="sub">还没有 Orbit-OJ 账号？</span>${btn('register','注册新账号','plus','primary')}</div><p>使用本人 GitHub 账号创建的细粒度访问令牌。</p><div class="note">资源所有者选择 Orbit-Oj，令牌名称 Orbit-OJ，期限 90 天以内，仅选择 Users、Database、Submissions、Mail（若信箱尚未授权则先选前三个）。授权 Contents 只读、Issues 读写，不添加组织权限。等待审核通知后登录。只在可信版本中输入，不要把令牌发给别人。</div><div class="actions">${ext(personalTokenUrl,'GitHub 创建个人令牌')}${ext(registrationStatus,'检查注册状态')}${saved?btn('loginUnlock','返回旧版迁移'):''}</div><label>本次会话的 GitHub Token<input type="password" name="token" autocomplete="off" placeholder="github_pat_…" required></label>
+  dialog('登录 Orbit OJ',`<div class="bar wrap"><span class="sub">还没有 Orbit-OJ 账号？</span>${orbitHostedFrontDoor?btn('registerLegacy','旧版注册','plus','primary'):btn('register','注册新账号','plus','primary')}</div><p>使用本人 GitHub 账号创建的细粒度访问令牌。</p><div class="note">资源所有者选择 Orbit-Oj，令牌名称 Orbit-OJ，期限 90 天以内，仅选择 Users、Database、Submissions、Mail（若信箱尚未授权则先选前三个）。授权 Contents 只读、Issues 读写，不添加组织权限。等待审核通知后登录。只在可信版本中输入，不要把令牌发给别人。</div><div class="actions">${ext(personalTokenUrl,'GitHub 创建个人令牌')}${ext(registrationStatus,'检查注册状态')}${saved?btn('loginUnlock','返回旧版迁移'):''}</div><label>本次会话的 GitHub Token<input type="password" name="token" autocomplete="off" placeholder="github_pat_…" required></label>
     ${available?'<label class="flex"><input type="checkbox" name="remember" checked>记住此设备，刷新后自动登录</label><small>凭证和解密密钥都留在这个浏览器。本机无需口令，请不要在公共设备勾选。</small>':''}`,
   async data=>{
     const temp=data.get('token').trim()
@@ -2655,10 +2664,13 @@ async function act(action,button){
     go(k);return
   }
   await portalAction(a,k)
-  if(a==='login'||a==='loginUnlock')login()
+  if(a==='login')login()
+  if(a==='loginLegacy'||a==='loginUnlock')login(false,true)
+  if(a==='newLogin'&&orbitHostedFrontDoor)openHostedLogin()
   if(a==='loginToken')login(true)
   if(a==='forgetDeviceCredential')confirmForgetDeviceCredential()
   if(a==='register')register()
+  if(a==='registerLegacy')register(true)
   if(a==='roleRequest')roleRequest(k)
   if(a==='logout'){
     if(orbitV2Reader){await orbitV2Reader.logout();logout();return}
@@ -3296,7 +3308,7 @@ function routeShell(){
    <button class="global desktop" data-a="find">${ico('search',16)} 搜索题目 <kbd>Ctrl K</kbd></button>
    ${icon('find','搜索题目','search','mobile')}
    ${update?icon('nav:user','有新版本','dl'):''}
-   ${me?icon('refresh','同步数据','sync')+(!mailUiAvailable()?'':`<button class="topmail" data-a="nav:mail" aria-label="信箱">${ico('mail',20)}${unread?'<b>'+unread+'</b>':''}</button>`)+`<button class="avatar" data-a="nav:user">${h(nameMe()[0])}</button>`:btn('login',orbitReadPreview?'登录':'登录 / 注册','user','primary')}
+   ${me?(orbitHostedFrontDoor?btn('newLogin','新版登录'):'')+icon('refresh','同步数据','sync')+(!mailUiAvailable()?'':`<button class="topmail" data-a="nav:mail" aria-label="信箱">${ico('mail',20)}${unread?'<b>'+unread+'</b>':''}</button>`)+`<button class="avatar" data-a="nav:user">${h(nameMe()[0])}</button>`:btn('login',orbitReadPreview?'登录':'登录 / 注册','user','primary')}
    </div></div></header>
    <div class="inside">${orbitReadPreview?'<p class="note space">新版 GitHub 登录 · '+(orbitCleanMode?'新数据独立保存。支持代码归档、OJ 绑定申请与审核。':orbitV2CanSubmit()?'写入联调。支持代码归档、OJ 绑定申请与审核。':mailUiAvailable()?'信箱联调。可查看已授权题库、评测记录和讨论。':'只读预览。可查看已授权题库、评测记录和讨论；私信与在线写入暂未开放。')+(mailUiAvailable()?(orbitCleanMode?' 新版信箱不继承旧信件。':' 联调信箱与正式数据隔离。'):'')+'</p>':''}<div id="view"></div></div>
   </div>`
