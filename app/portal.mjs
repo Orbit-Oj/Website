@@ -81,7 +81,7 @@ document.addEventListener('load',event=>{
   if(event.target instanceof HTMLImageElement&&event.target.classList.contains('github-avatar'))event.target.classList.add('loaded')
 },true)
 function routeShell(){
-  const unread=countUnread(),highlight=page==='task'?(taskReturn==='home'?'bank':taskReturn):page
+  const unread=managedMailAvailable()?0:countUnread(),highlight=page==='task'?(taskReturn==='home'?'bank':taskReturn):page
   function nav(k){
     const sel=highlight===k
     return `<button type="button" class="nav ${sel?'active':''}" data-a="nav:${k}" ${sel?'aria-current="page"':''}>${ico(pages[k][0],23)}<span>${pages[k][1]}</span>${k==='mail'&&unread?'<b class="badge">'+unread+'</b>':''}</button>`
@@ -250,7 +250,7 @@ function homePage(){
      <section class="panel stats">${heading('训练进度',more('nav:user','个人中心'))}${profileNumbers()}</section>
      ${bindings()}
      <section class="panel">${heading('比赛',more('nav:contest','全部比赛'))}${ev?`<h3>${h(ev.title)}</h3><p class="sub">${eventStatus(ev)} · ${ev.duration} 分钟</p><div class="space">${btn('race:'+ev.id,'进入比赛','bars')}</div>`:`<div class="flex"><span class="zoneicon" style="--zone:#bd7712">${ico('cup',22)}</span><div><h3>个人限时练习</h3><small>自选题目与时长</small></div></div><div class="space">${btn('startRace','创建限时练习','clock','wide')}</div>`}</section>
-     <section class="panel">${heading('快捷入口')}<div class="stack quicklist">${[['nav:saved','我的收藏','star'],['nav:logs','评测记录','chart'],...(mailUiAvailable()?[['nav:mail','站内信','mail']]:[])].map(([a,t,i])=>`<button class="bar" data-a="${a}"><span class="flex">${ico(i,17)}${t}</span>${ico('right',14)}</button>`).join('')}</div></section>
+     <section class="panel">${heading('快捷入口')}<div class="stack quicklist">${[['nav:saved','我的收藏','star'],['nav:logs','评测记录','chart'],...((mailUiAvailable()||managedMailAvailable())?[['nav:mail','站内信','mail']]:[])].map(([a,t,i])=>`<button class="bar" data-a="${a}"><span class="flex">${ico(i,17)}${t}</span>${ico('right',14)}</button>`).join('')}</div></section>
    </div></div>`
 }
 function personalLists(){return local('lists',[])}
@@ -491,7 +491,7 @@ function profilePage(){
     const drafts=bank.filter(x=>progressKeys.has('draft.'+x.id))
     el.innerHTML=`<div class="dash"><div class="stack"><section class="panel"><div class="flex">
       <span class="avatar big-avatar">${ownAvatar()}</span><div class="grow"><h2 class="wrapany">${h(nameMe())}</h2><small>${me?'@'+h(me.login)+' · '+roleName[me.role]:'仅保存在当前浏览器'}</small></div>
-      ${icon('profile:prefs','个人设置','sliders')}</div><div class="actions space">${btn('nav:saved','我的收藏','star')}${mailUiAvailable()?btn('nav:mail','站内信','mail'):''}${btn('homebind','管理 OJ 绑定','link')}${!me?btn('login','登录账号','user','primary'):''}</div></section>
+      ${icon('profile:prefs','个人设置','sliders')}</div><div class="actions space">${btn('nav:saved','我的收藏','star')}${mailUiAvailable()||managedMailAvailable()?btn('nav:mail','站内信','mail'):''}${btn('homebind','管理 OJ 绑定','link')}${!me?btn('login','登录账号','user','primary'):''}</div></section>
       <section class="panel">${heading('代码草稿',pill(drafts.length+' 份'))}${drafts.map((x,i)=>taskLine(x.id,i)).join('')||'<small>在题目页写下的代码将自动保存在本机。</small>'}</section></div>
       <section class="panel">${heading('我的进度')}${profileNumbers()}<div class="space">${scheme.slice(0,7).map(([name,_,color],i)=>{
         const list=bank.filter(x=>inSection(x,i)),done=list.filter(x=>finished(x.id)).length

@@ -5,6 +5,7 @@ import {gatewayEnabled, gatewayRoute, canonicalMember, serveGateway,readWriterRo
 import {SUBMISSIONS_ROUTE, submissionsEnabled, serveSubmissions, previewSubmissionsState} from './staging/submissions-route.mjs';
 import {createPreviewWriteStorage,previewBackendReady,configuredMailIds} from './staging/preview-storage.mjs';
 import {mailRoute, serveMail, mailAvailable} from './staging/mail-api.mjs';
+import {MANAGED_MAIL_ROUTE,managedMailConfig,serveManagedMail} from './staging/managed-mail.mjs';
 import {ENROLLMENT_ROUTE,enrollmentEnabled,observeEnrollment,readFreshSiteRoster,serveEnrollment} from './staging/enrollment.mjs';
 import {LUOGU_PRACTICE_ROUTE,luoguPracticeEnabled,serveLuoguPractice} from './staging/luogu-practice.mjs';
 // Standalone Pages advanced-mode Worker. Never publish this directory as static files.
@@ -176,6 +177,9 @@ async function route(req,env,u) {
   if(p==='/preview'&&cleanData&&['GET','HEAD'].includes(req.method))return redirect('/app');
   const preview=p==='/preview';
   const mailReady=previewEnabled&&env.ORBIT_MAIL_PREVIEW==='enabled'&&previewBackendReady(env,'Mail');
+  const isManagedMail=p===MANAGED_MAIL_ROUTE;
+  const managedConfig=cleanData&&previewEnabled&&enrollmentEnabled(env)&&env.DB?managedMailConfig(env):null;
+  if(isManagedMail&&!managedConfig)return json(404,{error:'not_found'});
   const archiveId=cleanData?/^\/api\/oj\/archives\/([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/.exec(p)?.[1]:null;
   const isMail=mailRoute(p), isEnrollment=p===ENROLLMENT_ROUTE;
   if(isEnrollment&&!enrollmentEnabled(env))return json(404,{error:'not_found'});
@@ -192,7 +196,7 @@ async function route(req,env,u) {
   if(isLuoguPractice&&!luoguPracticeReady)return json(404,{error:'not_found'});
   if(archiveId&&!submissionsReady)return json(404,{error:'not_found'});
   if(gatewayRoute(p)&&!gatewayEnabled(env)) return json(404,{error:'not_found'});
-  const method=(preview||isMail||isEnrollment)?req.method:(p===SUBMISSIONS_ROUTE||isLuoguPractice||isAtResults||isBindingProof)?'POST':gatewayRoute(p)?'GET':({'/auth/start':'GET','/auth/callback':'GET','/api/me':'GET','/auth/logout':'POST'})[p];
+  const method=(preview||isMail||isManagedMail||isEnrollment)?req.method:(p===SUBMISSIONS_ROUTE||isLuoguPractice||isAtResults||isBindingProof)?'POST':gatewayRoute(p)?'GET':({'/auth/start':'GET','/auth/callback':'GET','/api/me':'GET','/auth/logout':'POST'})[p];
   if(!method) return json(404,{error:'not_found'});
   if(req.method!==method) return reply(405,null,{Allow:method});
   if((p==='/auth/start'||p==='/auth/callback')&&(!env.GITHUB_CLIENT_ID||!env.GITHUB_CLIENT_SECRET)) return badLogin('service');
@@ -224,6 +228,8 @@ async function route(req,env,u) {
   if(isEnrollment)return serveEnrollment(req,{enabled:true,db:env.DB,origin:env.APP_ORIGIN,
     session:{id:String(member.github_id),hash:member.session_hash},
     authorizeOwner:async id=>(await canonicalMember(env,id,member.role))?.role==='owner'});
+  if(isManagedMail)return serveManagedMail(req,{config:managedConfig,db:env.DB,origin:env.APP_ORIGIN,session:member,
+    readRoster:()=>runtimeRoster(env)});
   if(isMail) {
     if(!configuredMailIds(env).includes(String(member.github_id)))return json(403,{error:'mail_not_granted'});
     return serveMail(req,optionsForMail(env,member,mailReady));
@@ -253,7 +259,8 @@ async function route(req,env,u) {
       ...(enrollmentEnabled(env)&&actor.role==='owner'?{enrollmentAdmin:true}:{}),
       // A configured mailbox can be loaded independently. Its API still
       // verifies the session, membership and mailbox scope on each access.
-      ...(mailReady&&configuredMailIds(env).includes(actor.id)?{mailPreview:true}:{})
+      ...(mailReady&&configuredMailIds(env).includes(actor.id)?{mailPreview:true}:{}),
+      ...(managedConfig?{managedMail:true}:{})
     }):null;
     return serveGateway(req,env,u,member,{
       previewState:submissionsReady?path=>previewSubmissionsState(env,member,runtimeStorage(env,member,readRoster),
@@ -264,7 +271,7 @@ async function route(req,env,u) {
   if(gatewayEnabled(env)) {
     const effective=await resolvedMember(env,member.github_id,member.role);
     if(!effective) return json(401,{error:'signed_out'});
-    return json(200,{login:enrollmentEnabled(env)?effective.login:member.login,role:effective.role,...(previewEnabled?{readPreview:true}:{}),...(submissionsReady?{submissionsWrite:true}:{}),...(cleanData?{cleanData:true}:{}),...(atResultsReady?{atResults:true}:{}),...(bindingProofReady?{bindingProof:true}:{}),...(luoguPracticeReady?{luoguPracticeImport:true}:{}),...(submissionsReady&&cfImportEnabled(env)?{cfPracticeImport:true}:{}) ,...(enrollmentEnabled(env)&&effective.role==='owner'?{enrollmentAdmin:true}:{}),...(mailReady&&await mailAvailable(optionsForMail(env,member,true))?{mailPreview:true}:{})});
+    return json(200,{login:enrollmentEnabled(env)?effective.login:member.login,role:effective.role,...(previewEnabled?{readPreview:true}:{}),...(submissionsReady?{submissionsWrite:true}:{}),...(cleanData?{cleanData:true}:{}),...(atResultsReady?{atResults:true}:{}),...(bindingProofReady?{bindingProof:true}:{}),...(luoguPracticeReady?{luoguPracticeImport:true}:{}),...(submissionsReady&&cfImportEnabled(env)?{cfPracticeImport:true}:{}) ,...(enrollmentEnabled(env)&&effective.role==='owner'?{enrollmentAdmin:true}:{}),...(mailReady&&await mailAvailable(optionsForMail(env,member,true))?{mailPreview:true}:{}),...(managedConfig?{managedMail:true}:{})});
   }
   return json(200,{login:member.login,role:member.role});
 }
