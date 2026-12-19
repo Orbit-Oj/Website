@@ -63,6 +63,7 @@ int main(){
     }
     await click('zone:0')
     await click('task:O1001')
+    await click('openIde')
     await page.locator('#code').fill(correct)
     running = true
     await click('ideSamples')

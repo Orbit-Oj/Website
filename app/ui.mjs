@@ -69,6 +69,7 @@ function render(){
   if(page==='user')profilePage()
 }
 function go(next){
+  if(page==='task'&&next!=='task'){ideLayoutTask=null;idePanelOpen=false;ideStop()}
   rememberPosition(next)
   page=next;thread='';localPage=1
   render();rememberRoute();window.scrollTo(0,0)
@@ -197,18 +198,37 @@ setInterval(async()=>{
   }catch(e){if(sid===session&&[401,403,404].includes(e.status))logout()}
 },45000)
 const template='#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n    \n    return 0;\n}\n'
+let ideLayoutTask=null,idePanelOpen=false
+function setIdePanel(open){
+  const split=$('.task-split'),editor=$('#taskIdePanel'),openButton=$('[data-a="openIde"]')
+  if(!split||!editor||!openButton)return
+  idePanelOpen=open
+  split.classList.toggle('ide-open',open)
+  editor.hidden=!open
+  openButton.setAttribute('aria-expanded',String(open))
+  openButton.textContent=open?'跳到 IDE':'打开 IDE'
+  if(open){
+    $('#code').focus({preventScroll:true})
+    if(matchMedia('(max-width:1050px)').matches)editor.scrollIntoView({block:'start'})
+  }else{
+    openButton.focus({preventScroll:true})
+    openButton.scrollIntoView({block:'nearest'})
+  }
+}
 function taskPage(){
   const x=itemOf(active)
   if(!x){go('bank');return}
-  const draft=local('draft.'+active,template)
+  if(ideLayoutTask!==active){ideLayoutTask=active;idePanelOpen=false}
+  const retainedCode=$('#code')
+  const draft=retainedCode&&retainedCode.dataset.task===active?retainedCode.value:local('draft.'+active,template)
   const fav=local('fav.'+active)
   $('#view').innerHTML=`${timerInTask()}<div class="bar wrap"><button class="link flex" data-a="taskBack">${ico('back')} 返回${h(pages[taskReturn]?.[1]||'题库')}</button><div class="actions">${btn('addList','加入题单','list')}${btn('postTask','讨论','chat')}${icon('fav:'+active,'收藏','star','star '+(fav?'on':''))}${btn('mark',local('done.'+active)?'已完成 · 自记':'标记完成','ok')}</div></div>
-  <div class="mobile editor-jumps space">${btn('toCode','跳到代码编辑器','code','tint wide')}</div>
-  <div class="split space"><section class="panel story"><div class="actions">${pill(x.id,'blue')} ${pill(x.level,'green')} ${Number.isInteger(x.estimate)?pill('社区估分 '+x.estimate):''} ${filter.hide?'':x.tags.map(t=>pill(t)).join('')}</div>
+  <div class="split space task-split${idePanelOpen?' ide-open':''}"><section class="panel story"><div class="actions">${pill(x.id,'blue')} ${pill(x.level,'green')} ${Number.isInteger(x.estimate)?pill('社区估分 '+x.estimate):''} ${filter.hide?'':x.tags.map(t=>pill(t)).join('')}</div>
   <h1 class="space">${h(x.title)}</h1><div class="tabs">${['题面','题解'].map((t,i)=>`<button data-a="part:${i}" class="${part===String(i)?'chosen':''}">${t}</button>`).join('')}</div>
   <div id="body"></div></section>
-  <section class="panel stack editor-panel"><div class="bar"><h3>${ico('code')}　C++17</h3><span class="sub" id="autosave">本机草稿</span><div class="flex">${icon('toStory','返回题面','up','mobile')}${icon('downloadCode','下载 .cpp 文件','dl')}</div></div>
-  <div class="editor"><div class="gutter mono" aria-hidden="true"></div><textarea class="code" wrap="off" aria-label="C++17 代码" spellcheck="false" autocorrect="off" autocapitalize="off" id="code">${h(draft)}</textarea></div>
+  <div class="ide-launch"><button type="button" class="btn primary" data-a="openIde" aria-controls="taskIdePanel" aria-expanded="${idePanelOpen}">${idePanelOpen?'跳到 IDE':'打开 IDE'}</button></div>
+  <section id="taskIdePanel" aria-label="C++17 本地 IDE" class="panel stack editor-panel"${idePanelOpen?'':' hidden'}><div class="bar wrap"><h3>${ico('code')}　C++17</h3><span class="sub" id="autosave">本机草稿</span><div class="actions">${icon('toStory','返回题面','up','mobile')}${icon('downloadCode','下载 .cpp 文件','dl')}${btn('closeIde','收起 IDE','','quiet')}</div></div>
+  <div class="editor"><div class="gutter mono" aria-hidden="true"></div><textarea class="code" data-task="${h(active)}" wrap="off" aria-label="C++17 代码" spellcheck="false" autocorrect="off" autocapitalize="off" id="code">${h(draft)}</textarea></div>
   <div class="actions">${btn('copy','复制代码')}${x.url?ext(x.url,'原站提交'):''}${btn('archive','归档代码','dl','primary')}</div>
   ${ideMarkup(x.id,x.detail)}
   <div class="note">归档后代码对登录且获邀的小组成员可见，普通成员无法修改。归档不会触发评测。${x.oj==='orbit'?'本题用于离线练习。':'请在原站完成提交。'}</div></section></div>`
@@ -397,9 +417,8 @@ async function act(action,button){
   if(a==='prev'||a==='next'){localPage=Math.max(1,localPage+(a==='next'?1:-1));rows();$('#total').scrollIntoView()}
   if(a==='pack')importPack()
   if(a==='paper')await loadPaper()
-  if(a==='toCode'||a==='toStory'){
-    $(a==='toCode'?'.editor-panel':'.story').scrollIntoView({block:'start'})
-  }
+  if(a==='openIde'||a==='closeIde'){setIdePanel(a==='openIde');return}
+  if(a==='toStory')$('.story').scrollIntoView({block:'start'})
   if(a==='ideSamples'||a==='ideCustom'){ideRun(a);return}
   if(a==='ideStop'){ideStop('已停止本地测试。');return}
   if(a==='downloadCode'){

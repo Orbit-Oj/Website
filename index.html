@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#172449">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-03ZCTMpR+uMCoiNM0OyiNyI0L+HA96Dqjqxs/w+wTj4='; style-src 'unsafe-inline'; img-src data:; connect-src https://api.github.com https://cdn.luogu.com.cn 'self'; worker-src 'self'; manifest-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-GwXXqugPMfCrEHDzUon0cyeMoXojsCpIo0JuF+LFoBQ='; style-src 'unsafe-inline'; img-src data:; connect-src https://api.github.com https://cdn.luogu.com.cn 'self'; worker-src 'self'; manifest-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none'">
 <title>Orbit OJ · 算法训练</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Ccircle cx='20' cy='20' r='17' fill='%235062ff'/%3E%3Cellipse cx='20' cy='20' rx='19' ry='7' transform='rotate(-25 20 20)' stroke='white' stroke-width='2' fill='none'/%3E%3C/svg%3E">
 <style>*{box-sizing:border-box} :root{font:14px/1.6 Inter,"Segoe UI","PingFang SC","Microsoft Yahei",system-ui,sans-serif;color:#142340;background:#f6f8fc;--blue:#354fe1;--line:#e4e9f1;--sub:#687994;--mint:#11a888}body,h1,h2,h3,p{margin:0}body:has(dialog[open]){overflow:hidden}button,input,textarea,select{font:inherit;color:inherit}button,a,input,select{touch-action:manipulation}button,a{cursor:pointer;transition:background .15s,color .15s}button{border:none;background:none;padding:0}a{text-decoration:none;color:var(--blue)}[hidden]{display:none!important}svg{vertical-align:middle;flex-shrink:0}a:focus-visible,button:focus-visible{outline:3px solid #97a6ff;outline-offset:3px;border-radius:6px}button:disabled{opacity:.55;cursor:progress}h1{font-size:25px;line-height:1.35;letter-spacing:-.7px}h2{font-size:19px;line-height:1.45}h3{font-size:15px}p{line-height:1.85}small,.sub{color:var(--sub);font-size:13px}.tiny{font-size:12px}.mono,code,pre,textarea.code{font-family:ui-monospace,Consolas,monospace}pre{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.8;background:#f3f6fb;padding:14px;border-radius:10px;font-size:13px}summary{cursor:pointer}details{margin:12px 0}.flex,.bar,.actions,.btn,.nav,.brand,.icon,.pill{display:flex;align-items:center;gap:10px}.bar{justify-content:space-between}.actions{flex-wrap:wrap;gap:8px}.wrap{flex-wrap:wrap}.grow{flex:1;min-width:0}.stack{display:grid;gap:16px;align-content:start;min-width:0}.space{margin-top:16px}.panel{background:#fff;border:1px solid var(--line);border-radius:16px;padding:22px;min-width:0}.btn{display:inline-flex;justify-content:center;min-height:39px;background:white;border-radius:9px;border:1px solid #dfe4ed;padding:8px 14px;gap:7px;line-height:1.5;white-space:nowrap;font-weight:550;font-size:13px;color:#304062}.btn:hover,.icon:hover{background:#edf1fe;color:var(--blue)}.primary{background:var(--blue);color:white;border-color:transparent}.primary:hover{color:white;background:#243dc5}.icon{width:34px;height:34px;border-radius:8px;justify-content:center;color:#8391a9}.selected{color:var(--blue);background:#eff2ff}.star.on{color:#ea9a0a}.star.on svg{fill:#ffd677}.link{color:var(--blue);font-weight:550}.pill{display:inline-flex;font-weight:550;border-radius:6px;padding:3px 9px;font-size:12px;line-height:1.5;background:#f0f3f9;color:#586b8c;gap:5px}.green{color:#087b62;background:#e2f7f1}.blue{color:#3f54cc;background:#edf0ff}.amber{color:#a96007;background:#fff2d6}.badge{background:var(--blue);color:white;min-width:18px;border-radius:99px;font-size:11px;padding:0 6px;text-align:center}.iconlabel{color:var(--sub);font-size:12px;letter-spacing:.6px}
@@ -26,6 +26,18 @@ input[type=radio]{accent-color:var(--blue)}
 .ide-local pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:16rem;overflow:auto}
 .ide-local summary{cursor:pointer;font-weight:650}
 .ide-local .actions{flex-wrap:wrap}
+
+.task-split{grid-template-columns:minmax(0,1fr) minmax(9rem,auto);align-items:start}
+.task-split.ide-open{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.task-split>.story,.task-split>.editor-panel{min-width:0}
+.task-split>.editor-panel[hidden]{display:none!important}
+.ide-launch{display:flex;justify-content:flex-end;align-self:start}
+.task-split.ide-open>.ide-launch{display:none}
+@media(max-width:1050px){
+  .task-split,.task-split.ide-open{grid-template-columns:minmax(0,1fr)}
+  .task-split>.ide-launch{grid-row:1}
+  .task-split.ide-open>.ide-launch{display:flex}
+}
 
 /* Main navigation and workspace */
 :root{--surface:#fff;--ink:#17243d;--rail:#272b32;--active:#eceef1;--soft:#f5f7fb;--hover:#eff3ff;--edge:clamp(22px,3.3vw,54px);--gap:20px;--sub:#62728a;--blue:#3659df;--line:#e3e8f1;background:#f5f7fb;color:var(--ink)}
@@ -1097,6 +1109,7 @@ function render(){
   if(page==='user')profilePage()
 }
 function go(next){
+  if(page==='task'&&next!=='task'){ideLayoutTask=null;idePanelOpen=false;ideStop()}
   rememberPosition(next)
   page=next;thread='';localPage=1
   render();rememberRoute();window.scrollTo(0,0)
@@ -1225,18 +1238,37 @@ setInterval(async()=>{
   }catch(e){if(sid===session&&[401,403,404].includes(e.status))logout()}
 },45000)
 const template='#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n    \n    return 0;\n}\n'
+let ideLayoutTask=null,idePanelOpen=false
+function setIdePanel(open){
+  const split=$('.task-split'),editor=$('#taskIdePanel'),openButton=$('[data-a="openIde"]')
+  if(!split||!editor||!openButton)return
+  idePanelOpen=open
+  split.classList.toggle('ide-open',open)
+  editor.hidden=!open
+  openButton.setAttribute('aria-expanded',String(open))
+  openButton.textContent=open?'跳到 IDE':'打开 IDE'
+  if(open){
+    $('#code').focus({preventScroll:true})
+    if(matchMedia('(max-width:1050px)').matches)editor.scrollIntoView({block:'start'})
+  }else{
+    openButton.focus({preventScroll:true})
+    openButton.scrollIntoView({block:'nearest'})
+  }
+}
 function taskPage(){
   const x=itemOf(active)
   if(!x){go('bank');return}
-  const draft=local('draft.'+active,template)
+  if(ideLayoutTask!==active){ideLayoutTask=active;idePanelOpen=false}
+  const retainedCode=$('#code')
+  const draft=retainedCode&&retainedCode.dataset.task===active?retainedCode.value:local('draft.'+active,template)
   const fav=local('fav.'+active)
   $('#view').innerHTML=`${timerInTask()}<div class="bar wrap"><button class="link flex" data-a="taskBack">${ico('back')} 返回${h(pages[taskReturn]?.[1]||'题库')}</button><div class="actions">${btn('addList','加入题单','list')}${btn('postTask','讨论','chat')}${icon('fav:'+active,'收藏','star','star '+(fav?'on':''))}${btn('mark',local('done.'+active)?'已完成 · 自记':'标记完成','ok')}</div></div>
-  <div class="mobile editor-jumps space">${btn('toCode','跳到代码编辑器','code','tint wide')}</div>
-  <div class="split space"><section class="panel story"><div class="actions">${pill(x.id,'blue')} ${pill(x.level,'green')} ${Number.isInteger(x.estimate)?pill('社区估分 '+x.estimate):''} ${filter.hide?'':x.tags.map(t=>pill(t)).join('')}</div>
+  <div class="split space task-split${idePanelOpen?' ide-open':''}"><section class="panel story"><div class="actions">${pill(x.id,'blue')} ${pill(x.level,'green')} ${Number.isInteger(x.estimate)?pill('社区估分 '+x.estimate):''} ${filter.hide?'':x.tags.map(t=>pill(t)).join('')}</div>
   <h1 class="space">${h(x.title)}</h1><div class="tabs">${['题面','题解'].map((t,i)=>`<button data-a="part:${i}" class="${part===String(i)?'chosen':''}">${t}</button>`).join('')}</div>
   <div id="body"></div></section>
-  <section class="panel stack editor-panel"><div class="bar"><h3>${ico('code')}　C++17</h3><span class="sub" id="autosave">本机草稿</span><div class="flex">${icon('toStory','返回题面','up','mobile')}${icon('downloadCode','下载 .cpp 文件','dl')}</div></div>
-  <div class="editor"><div class="gutter mono" aria-hidden="true"></div><textarea class="code" wrap="off" aria-label="C++17 代码" spellcheck="false" autocorrect="off" autocapitalize="off" id="code">${h(draft)}</textarea></div>
+  <div class="ide-launch"><button type="button" class="btn primary" data-a="openIde" aria-controls="taskIdePanel" aria-expanded="${idePanelOpen}">${idePanelOpen?'跳到 IDE':'打开 IDE'}</button></div>
+  <section id="taskIdePanel" aria-label="C++17 本地 IDE" class="panel stack editor-panel"${idePanelOpen?'':' hidden'}><div class="bar wrap"><h3>${ico('code')}　C++17</h3><span class="sub" id="autosave">本机草稿</span><div class="actions">${icon('toStory','返回题面','up','mobile')}${icon('downloadCode','下载 .cpp 文件','dl')}${btn('closeIde','收起 IDE','','quiet')}</div></div>
+  <div class="editor"><div class="gutter mono" aria-hidden="true"></div><textarea class="code" data-task="${h(active)}" wrap="off" aria-label="C++17 代码" spellcheck="false" autocorrect="off" autocapitalize="off" id="code">${h(draft)}</textarea></div>
   <div class="actions">${btn('copy','复制代码')}${x.url?ext(x.url,'原站提交'):''}${btn('archive','归档代码','dl','primary')}</div>
   ${ideMarkup(x.id,x.detail)}
   <div class="note">归档后代码对登录且获邀的小组成员可见，普通成员无法修改。归档不会触发评测。${x.oj==='orbit'?'本题用于离线练习。':'请在原站完成提交。'}</div></section></div>`
@@ -1425,9 +1457,8 @@ async function act(action,button){
   if(a==='prev'||a==='next'){localPage=Math.max(1,localPage+(a==='next'?1:-1));rows();$('#total').scrollIntoView()}
   if(a==='pack')importPack()
   if(a==='paper')await loadPaper()
-  if(a==='toCode'||a==='toStory'){
-    $(a==='toCode'?'.editor-panel':'.story').scrollIntoView({block:'start'})
-  }
+  if(a==='openIde'||a==='closeIde'){setIdePanel(a==='openIde');return}
+  if(a==='toStory')$('.story').scrollIntoView({block:'start'})
   if(a==='ideSamples'||a==='ideCustom'){ideRun(a);return}
   if(a==='ideStop'){ideStop('已停止本地测试。');return}
   if(a==='downloadCode'){

@@ -16,3 +16,15 @@ input[type=radio]{accent-color:var(--blue)}
 .ide-local pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:16rem;overflow:auto}
 .ide-local summary{cursor:pointer;font-weight:650}
 .ide-local .actions{flex-wrap:wrap}
+
+.task-split{grid-template-columns:minmax(0,1fr) minmax(9rem,auto);align-items:start}
+.task-split.ide-open{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.task-split>.story,.task-split>.editor-panel{min-width:0}
+.task-split>.editor-panel[hidden]{display:none!important}
+.ide-launch{display:flex;justify-content:flex-end;align-self:start}
+.task-split.ide-open>.ide-launch{display:none}
+@media(max-width:1050px){
+  .task-split,.task-split.ide-open{grid-template-columns:minmax(0,1fr)}
+  .task-split>.ide-launch{grid-row:1}
+  .task-split.ide-open>.ide-launch{display:flex}
+}
