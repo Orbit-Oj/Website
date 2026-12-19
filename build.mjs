@@ -10,7 +10,7 @@ const args=process.argv.slice(2)
 if(args.length&&(args.length!==2||args[0]!=='--auth-v2-read'||!args[1].endsWith('.html')))throw Error('Usage: node build.mjs [--auth-v2-read /temporary/output.html]')
 const orbitReadPreview=args.length===2,output=orbitReadPreview?resolve(args[1]):mainOutput
 if(orbitReadPreview&&output===mainOutput)throw Error('OAuth read preview must not overwrite the legacy index.html')
-const modules=['lib/core.mjs','lib/mail.mjs','lib/github.mjs','lib/catalog.mjs','lib/credentials.mjs','lib/orbit-v2.mjs','app/ide.mjs','app/ui.mjs','app/statements.mjs','app/packs.mjs','app/remote.mjs','app/admin.mjs','app/managed-mail.mjs','app/portal.mjs']
+const modules=['lib/core.mjs','lib/mail.mjs','lib/github.mjs','lib/catalog.mjs','lib/credentials.mjs','lib/orbit-v2.mjs','app/ide.mjs','app/ui.mjs','app/statements.mjs','app/packs.mjs','app/remote.mjs','app/admin.mjs','app/member-permissions.mjs','app/managed-mail.mjs','app/portal.mjs']
 const split=orbitReadPreview&&process.env.ORBIT_SPLIT_RENDERER==='1'
 const runtime=split?{path:'/'+statementRuntimeName,integrity:statementRuntimeHash}:null
 const vendorCode=split?'let orbitMath=null,orbitMarkdown=null;\n':statementVendors

@@ -48,9 +48,15 @@ const orbitUnavailableActions=new Set(['register','archive','remote','postTask',
   'bind','homebind','reviews','approve','reject','roleRequest','edit','import','myHistory','sync','batch','probe'])
 const orbitPreviewSubmissionActions=new Set(['archive','bind','homebind','reviews','approve','reject'])
 function orbitV2CanSubmit(){return !!(orbitV2Reader&&me&&orbitActiveCaps?.submissionsWrite===true)}
+const orbitDiscussionActions=new Set(['post','postTask','postReply','lockTopic'])
+const orbitDiscussionOperations=new Set(['topic','reply','lockTopic'])
+const orbitDiscussionAllowed=()=>!orbitReadPreview||!!(orbitCleanMode&&orbitV2CanSubmit()&&orbitActiveCaps?.discussionWrite===true&&orbitActiveCaps?.permissions?.discussionPost!==false)
+const orbitManagedMailDisabled=()=>orbitCleanMode&&orbitActiveCaps?.permissions?.managedMail===false
+
 function orbitActionAvailable(a){
   if(!orbitReadPreview)return true
   const name=String(a).split(':',1)[0]
+  if(orbitDiscussionActions.has(name))return orbitDiscussionAllowed()&&(name!=='lockTopic'||elevated(me))
   if(a==='sync:cf')return orbitV2CanSubmit()&&orbitActiveCaps?.cfPracticeImport===true
   if(!orbitUnavailableActions.has(name))return true
   return orbitV2CanSubmit()&&orbitPreviewSubmissionActions.has(name)
@@ -275,7 +281,8 @@ const previewMailboxLabel=orbitCleanMode?'orbit-oj-mail-live-v1':'orbit-oj-mail-
 const mailboxBackupKey=orbitCleanMode?'mailkey.oauth.live.v1':orbitReadPreview?'mailkey.preview.v1':'mailkey'
 const previewMailboxNote=orbitCleanMode?'这是新版信箱，与旧版和联调信箱分别保存。请使用新版生成的密钥备份。':'这是独立的联调信箱，不连接正式信箱。请使用测试消息，不要导入正式私钥。'
 const showMailNav=()=>orbitCleanMode?!!me:mailUiAvailable()
-const canUseLegacyMailUi=()=>!managedMailAvailable()||page==='mail'&&!managedMailSelected()
+const legacyMailReadOnly=()=>managedMailAvailable()||orbitManagedMailDisabled()
+const canUseLegacyMailUi=()=>!legacyMailReadOnly()||page==='mail'&&!managedMailSelected()&&orbitActiveCaps?.mailPreview===true
 const mailUiAvailable=()=>!orbitReadPreview||!!(me&&mailAccess&&orbitActiveCaps?.mailPreview===true)
 function readMailboxBackup(){
   const item=local(mailboxBackupKey)
@@ -389,7 +396,7 @@ async function startLiveWorkspace(profile,active){
     if(!modal.open)render()
     return
   }
-  if(active()&&!caps.managedMail)void loadLiveMailbox(caps)
+  if(active()&&!caps.managedMail&&(caps.permissions?.managedMail!==false||caps.mailPreview===true))void loadLiveMailbox(caps)
 }
 function orbitCatalogProgress(){
   if(partialPublicBank()&&hasPublicStarter()){
@@ -613,6 +620,7 @@ function roleRequest(target){
 }
 
 async function loadSession(v,cred,stillValid=()=>modal.open){
+  if(v.capabilities?.permissions?.basicAccess===false){if(me)logout();return false}
   const changed=me?.id!==v.me.id
   const before=session
   const saved=changed?await packHeaders(v.me.id):localHeaders
@@ -623,7 +631,8 @@ async function loadSession(v,cred,stillValid=()=>modal.open){
   localHeaders=saved
   token=cred;roster=v.roster;mail=v.mail;records=v.records;mailAccess=v.mailAccess;orbitActiveCaps=v.capabilities??null
   me={...v.me,links:linksFor(v.me,records)}
-  if(changed){resetManagedMail();orbitV2Reader?.resetLazyCatalog();if(orbitCleanMode){liveMailRequest=null;liveRecordsRequest=null;orbitMailboxPhase='idle';orbitRecordsPhase='idle'}setPrefs();currentList=contestId=currentTopic='';taskReturn='bank'}
+  if(changed){resetManagedMail();resetMemberPermissionsUi();orbitV2Reader?.resetLazyCatalog();if(orbitCleanMode){liveMailRequest=null;liveRecordsRequest=null;orbitMailboxPhase='idle';orbitRecordsPhase='idle'}setPrefs();currentList=contestId=currentTopic='';taskReturn='bank'}
+  if(!canManageMemberPermissions())resetMemberPermissionsUi()
   if(v.bank!==sharedCatalog){sharedCatalog=v.bank;assemble()}
   else if(changed){
     const imported=local('pack',[])
@@ -638,7 +647,7 @@ async function loadSession(v,cred,stillValid=()=>modal.open){
   return true
 }
 function logout(){
-  resetManagedMail()
+  resetManagedMail();resetMemberPermissionsUi()
   cancelOAuthMailboxRestore();oauthMailboxLocked=null
   session++;autoLoginRun++;orbitMailReadRun++;secret=null;deviceRememberKey=null;token='';me=null;mailAccess=false;mail=empty('Mail');records=empty('Submissions');roster={members:[]}
   orbitV2Reader?.resetLazyCatalog();liveRefresh=null;liveMailRequest=null;liveRecordsRequest=null;orbitMailboxPhase='idle';orbitRecordsPhase='idle';orbitActiveCaps=null;orbitCatalogPhase='';pending.clear();modal.close();modal.innerHTML='';sharedCatalog=null;localHeaders=[];assemble();restorePacks();active='';part='';thread='';statusLine='';statusFailed=false
@@ -704,7 +713,7 @@ async function refresh(){
   }catch(e){if([401,403,404].includes(e.status)||e.message.includes('撤销'))logout();throw e}
 }
 async function sendOrbitV2Submission(scope,req){
-  check(scope==='Submissions'&&orbitV2CanSubmit(),'新版登录预览尚未开放此操作。')
+  check(scope==='Submissions'&&orbitV2CanSubmit()&&(!orbitDiscussionOperations.has(req.op)||orbitDiscussionAllowed()&&(req.op!=='lockTopic'||elevated(me))),'新版登录预览尚未开放此操作。')
   const s=session,who=me.id,name=requestOperation(req),active=()=>session===s&&me?.id===who
   setRequestStatus(name+'执行中…')
   let summary
@@ -1032,14 +1041,18 @@ function compose(group){
 }
 function mailPage(){
   if(managedMailSelected())return managedMailPage()
+  if(orbitManagedMailDisabled()&&orbitActiveCaps?.mailPreview!==true){
+    $('#view').innerHTML='<div class="page-head"><h1>站内信</h1></div>'+blank('lock','新版信箱权限已关闭','请联系站长查询站内功能权限。')
+    return
+  }
   legacyMailPage()
-  if(managedMailAvailable()){
+  if(legacyMailReadOnly()){
     const view=$('#view')
     const title=view.querySelector('h1')
     title.textContent='旧加密信箱'
-    title.parentElement.insertAdjacentHTML('beforeend','<div class="actions">'+btn('managedMailPane','返回新版信箱','back')+
+    title.parentElement.insertAdjacentHTML('beforeend','<div class="actions">'+(managedMailAvailable()?btn('managedMailPane','返回新版信箱','back'):'')+
       (mailUiAvailable()&&readMailboxBackup()?btn('backup','下载旧信箱备份','dl'):'')+'</div>')
-    title.parentElement.insertAdjacentHTML('afterend','<p class="note space">这里保留原有端到端加密与本机密钥，可读取旧消息及备份。新的私信请在新版信箱发送。</p>')
+    title.parentElement.insertAdjacentHTML('afterend','<p class="note space">这里保留原有端到端加密与本机密钥，可读取旧消息及备份。旧加密信箱不接受新的私信。</p>')
   }
 }
 function legacyMailPage(){
@@ -1057,13 +1070,13 @@ function legacyMailPage(){
   if(me&&!mailAccess){$('#view').innerHTML=`<div class="page-head"><h1>站内信</h1></div>${blank('lock','信箱暂未授权','题库与评测记录仍可正常使用。信箱需要额外的隐私授权。')}`;return}
 
   const my=me?.id
-  $('#view').innerHTML=`<div class="bar wrap"><h1>站内信${orbitReadPreview&&!orbitCleanMode?' · 联调':''}</h1><div class="actions">${my?btn('refresh','刷新','sync'):''}${secret&&mail.keys[my]?icon('lock','锁定信箱并忘记本机解锁','lock')+(managedMailAvailable()?'':btn('group','建群','plus')+btn('compose','写私信','edit','primary')):''}</div></div>${orbitReadPreview?'<p class="note space">'+previewMailboxNote+'</p>':''}<div class="space" id="box"></div>`
+  $('#view').innerHTML=`<div class="bar wrap"><h1>站内信${orbitReadPreview&&!orbitCleanMode?' · 联调':''}</h1><div class="actions">${my?btn('refresh','刷新','sync'):''}${secret&&mail.keys[my]?icon('lock','锁定信箱并忘记本机解锁','lock')+(legacyMailReadOnly()?'':btn('group','建群','plus')+btn('compose','写私信','edit','primary')):''}</div></div>${orbitReadPreview?'<p class="note space">'+previewMailboxNote+'</p>':''}<div class="space" id="box"></div>`
   if(!my){$('#box').innerHTML=blank('lock','登录后打开信箱','与小组成员交换消息，或创建加密群聊。',btn('login','成员登录','lock','primary'));return}
   if(!secret&&(autoLoginPending===autoLoginRun||oauthMailboxRestoring)){
     $('#box').innerHTML=blank('mail','正在恢复信箱','如果本机已保存加密解锁信息，将自动打开。');return
   }
   if(!secret||!mail.keys[my]){
-    if(managedMailAvailable()&&!mail.keys[my]){
+    if(legacyMailReadOnly()&&!mail.keys[my]){
       $('#box').innerHTML=blank('lock','没有旧信箱可解锁','这个账号未建立旧加密信箱。请在新版信箱开始通信。')
       return
     }
@@ -1073,7 +1086,7 @@ function legacyMailPage(){
   }
   const conversations=Object.entries(mail.threads).filter(([,t])=>t.ids.includes(my)).sort((a,b)=>b[1].messages.at(-1).at.localeCompare(a[1].messages.at(-1).at))
   if(!conversations.length){
-    $('#box').innerHTML=blank('mail',pending.size?'信件正在投递':'还没有会话',managedMailAvailable()?'这里仅保留旧消息。':'在写私信里搜索已开通信箱的成员。',managedMailAvailable()?'':btn('compose','写私信','edit'))
+    $('#box').innerHTML=blank('mail',pending.size?'信件正在投递':'还没有会话',legacyMailReadOnly()?'这里仅保留旧消息。':'在写私信里搜索已开通信箱的成员。',legacyMailReadOnly()?'':btn('compose','写私信','edit'))
     return
   }
   const title=t=>t.ids.length===2?label(t.ids.find(uid=>uid!==my)):'群聊 · '+t.ids.map(label).join('、')
@@ -1105,7 +1118,7 @@ async function readLetters(el,id,uid){
   if(!el.isConnected||s!==session)return
   el.innerHTML=`<h3 class="wrapany">${h(title||t.ids.filter(x=>x!==uid).map(label).join('、'))}</h3>
    <div class="thread space">${t.messages.length>shown.length?btn('older','更早消息'):''}${transcript}</div>
-   ${managedMailAvailable()?'<p class="note space">这是旧加密会话。要发送新消息，请前往新版信箱。</p>':`<textarea class="space" id="letterText" maxlength="3500" placeholder="写一条加密消息"></textarea><div class="bar space wrap">${complete&&inboxEntry(t,uid)?btn('read','全部标为已读','ok'):'<small>已加密</small>'}${btn('reply','发送','sent','primary')}</div>`}`
+   ${legacyMailReadOnly()?'<p class="note space">这是旧加密会话，不接受新消息。</p>':`<textarea class="space" id="letterText" maxlength="3500" placeholder="写一条加密消息"></textarea><div class="bar space wrap">${complete&&inboxEntry(t,uid)?btn('read','全部标为已读','ok'):'<small>已加密</small>'}${btn('reply','发送','sent','primary')}</div>`}`
   const area=el.querySelector('.thread');if(localPage===1)area.scrollTop=area.scrollHeight
 }
 async function versions(){
@@ -1118,7 +1131,7 @@ function dataPanel(el){
   const imports=Object.entries(records.sync)
   el.innerHTML=`<div class="split">
    <div class="stack"><section class="panel stack"><h3>数据同步</h3>
-   <div class="actions">${btn('homebind','管理 OJ 绑定','link')}${me&&!managedMailAvailable()&&mailUiAvailable()&&readMailboxBackup()?btn('backup','下载信箱备份','dl'):''}</div>
+   <div class="actions">${btn('homebind','管理 OJ 绑定','link')}${me&&!legacyMailReadOnly()&&mailUiAvailable()&&readMailboxBackup()?btn('backup','下载信箱备份','dl'):''}</div>
    ${imports.filter(([,x])=>x.next!=null&&(elevated(me)||me.links[x.oj]===x.handle)).map(([slot,x])=>`<div class="bar">${h(x.handle)} · ${h(platName[x.oj])}${btn('batch:'+slot,'导入下一批')}</div>`).join('')}
    </section></div>
    <div class="stack"><div class="panel stack"><h3>本机数据</h3><div class="actions">${btn('progress','导出进度','dl')}${btn('restore','恢复进度')}${btn('pack','导入题包','plus')}</div><small>导出包含当前档案的代码草稿、收藏和自记状态，不含登录凭证与信箱。</small></div>
@@ -1144,6 +1157,7 @@ async function act(action,button){
     if(k==='user')profileTab='overview'
     go(k);return
   }
+  if(a.startsWith('adminPermissions')){await memberPermissionsAction(a,k);return}
   if(a.startsWith('managedMail')){await managedMailAction(a,k);return}
   if(a.startsWith('admin-')){await adminAction(a,k);return}
   await portalAction(a,k)
@@ -1245,7 +1259,7 @@ async function act(action,button){
     const {oj,handle,next}=records.sync[k]
     await sendRequest('Submissions',elevated(me)?request('import',{oj,handle,cursor:next}):request('sync',{oj,cursor:next}))
   }
-  if(a==='unlock'&&canUseLegacyMailUi()&&(!managedMailAvailable()||mail.keys[me.id]))mailboxSetup()
+  if(a==='unlock'&&canUseLegacyMailUi()&&(!legacyMailReadOnly()||mail.keys[me.id]))mailboxSetup()
   if(a==='backup'&&me&&canUseLegacyMailUi()&&mailUiAvailable())exportMailboxBackup(me.id,readMailboxBackup())
   if(a==='lock'&&canUseLegacyMailUi()){
     cancelOAuthMailboxRestore();secret=null
@@ -1259,9 +1273,9 @@ async function act(action,button){
   }
   if(a==='thread'&&canUseLegacyMailUi()){thread=k;localPage=1;mailPage()}
   if(a==='older'&&canUseLegacyMailUi()){localPage++;mailPage()}
-  if((a==='compose'||a==='group')&&!managedMailAvailable())compose(a==='group')
-  if(a==='read'&&!managedMailAvailable()){await sendRequest('Mail',request('read',{thread,seq:mail.threads[thread].messages.length}));if(orbitReadPreview&&page==='mail')mailPage()}
-  if(a==='reply'&&!managedMailAvailable()){
+  if((a==='compose'||a==='group')&&!legacyMailReadOnly())compose(a==='group')
+  if(a==='read'&&!legacyMailReadOnly()){await sendRequest('Mail',request('read',{thread,seq:mail.threads[thread].messages.length}));if(orbitReadPreview&&page==='mail')mailPage()}
+  if(a==='reply'&&!legacyMailReadOnly()){
     const area=$('#letterText'),txt=area.value,s=session,who=me.id
     const msg=await seal(mail.keys,who,mail.threads[thread].ids,txt,thread)
     if(s!==session||me?.id!==who||!mailUiAvailable())return

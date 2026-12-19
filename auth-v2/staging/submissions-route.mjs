@@ -1,10 +1,14 @@
 import {isId, member} from '../../lib/core.mjs';
+import {memberPermissionsEnabled} from './member-permissions.mjs';
 import {executeOrbitWrite} from './write-service.mjs';
 import {approvedOwnCf,cfImportEnabled,fetchCfPractice,reserveCfImport,validCfCursor} from './cf-practice.mjs';
 
 // No generic request gateway. This path is only for named Orbit operations.
 export const SUBMISSIONS_ROUTE = '/api/oj/submissions';
 const ops = new Set(['record','bind','review','unlink','sync']);
+const communityOps=new Set(['topic','reply','lockTopic']);
+const allowedOperation=(v,inPolicyMode)=>ops.has(v)||(inPolicyMode&&communityOps.has(v));
+const canDo=(actor,op)=>!communityOps.has(op)||actor.discuss;
 const order=['member','admin','owner'];
 const limit=48*1024;
 const oHeaders={'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','Cross-Origin-Resource-Policy':'same-origin'};
@@ -29,7 +33,7 @@ async function parsed(req) {
   } catch{return {status:400};} finally{reader.releaseLock();}
 }
 const plain=x=>x!==null&&typeof x==='object'&&Object.getPrototypeOf(x)===Object.prototype;
-const shaped=x=>plain(x)&&Object.keys(x).length===3&&['id','op','p'].every(k=>Object.hasOwn(x,k))&&isId(x.id)&&ops.has(x.op)&&plain(x.p);
+const shaped=(x,policyMode)=>plain(x)&&Object.keys(x).length===3&&['id','op','p'].every(k=>Object.hasOwn(x,k))&&isId(x.id)&&allowedOperation(x.op,policyMode)&&plain(x.p);
 async function allowedBurst(db,actor,now) {
   const minute=Math.floor(now/60),day=Math.floor(now/86400);
   return db.prepare(`INSERT INTO orbit_v2_submissions_limits(github_id,minute,minute_uses,day,day_uses) VALUES (?, ?, 1, ?, 1)
@@ -44,9 +48,17 @@ function clamp(a,b){return order.includes(a)&&order.includes(b)?order[Math.min(o
 async function d1Session(env,s) {
   const id=String(s?.github_id??'');
   if(!(s&&/^[1-9]\d{0,15}$/.test(id)&&Number.isSafeInteger(Number(id))))return null;
-  const row=await env.DB.prepare('SELECT role FROM orbit_v2_members WHERE github_id=? AND active=1').bind(Number(id)).first();
+  const mode=memberPermissionsEnabled(env);
+  const statement=mode?`SELECT CASE WHEN m.role='member' AND p.special_admin=1 AND e.state='approved' THEN 'admin' ELSE m.role END AS role,
+      COALESCE(p.discussion_post,1) discuss
+    FROM orbit_v2_members m JOIN orbit_v2_sessions s ON s.github_id=m.github_id
+    LEFT JOIN orbit_v2_member_permissions p ON p.github_id=m.github_id LEFT JOIN orbit_v2_enrollment e ON e.github_id=m.github_id
+    WHERE m.github_id=? AND m.active=1 AND COALESCE(p.basic_access,1)=1 AND s.session_hash=? AND s.expires>unixepoch()`:
+    'SELECT role,1 AS discuss FROM orbit_v2_members WHERE github_id=? AND active=1';
+  const values=mode?[Number(id),s.session_hash]:[Number(id)];
+  const row=await env.DB.prepare(statement).bind(...values).first();
   const role=clamp(s.role,row?.role);
-  return role?{id,role}:null;
+  return role?{id,role,discuss:row.discuss===1}:null;
 }
 function limitSnapshot(s,actor) {
   if(!s||!Array.isArray(s.roster?.members)) throw Error('preview roster unavailable');
@@ -73,11 +85,11 @@ export async function serveSubmissions(req,env,session,makeStorage,{cfFetcher=fe
     if(!actor) return response(401,{error:'signed_out'});
     const p=await parsed(req);
     if(p.status===413)return response(413,{error:'request_too_large'});
-    if(!shaped(p.body))return response(400,{error:'bad_request'});
+    if(!shaped(p.body,memberPermissionsEnabled(env)))return response(400,{error:'bad_request'});
     const request=p.body, cf=request.op==='sync';
     if(cf&&!cfImportEnabled(env))return response(404,{error:'not_found'});
     if(cf&&(Object.keys(request.p).length!==2||request.p.oj!=='cf'||!validCfCursor(request.p.cursor)))return response(400,{error:'bad_request'});
-    if(p.body.op==='review'&&actor.role==='member')return response(403,{error:'not_authorized'});
+    if(!canDo(actor,p.body.op)||(['review','lockTopic'].includes(p.body.op)&&actor.role==='member'))return response(403,{error:'not_authorized'});
     const now=Math.floor(Date.now()/1000);
     if(!await allowedBurst(env.DB,actor.id,now)){
       const uses=await env.DB.prepare('SELECT day,day_uses FROM orbit_v2_submissions_limits WHERE github_id=?').bind(Number(actor.id)).first();
@@ -98,7 +110,7 @@ export async function serveSubmissions(req,env,session,makeStorage,{cfFetcher=fe
     const scoped={
       async snapshot(scope) {
         const current=await d1Session(env,session);
-        if(!current)return {head:'revoked',state:{done:{}},roster:{members:[]}};
+        if(!current||!canDo(current,p.body.op))return {head:'revoked',state:{done:{}},roster:{members:[]}};
         attemptRole=current.role;
         const first=limitSnapshot(await storage.snapshot(scope,{request}),current);
         if(!cf||Object.hasOwn(first.state.done,request.id))return first;
@@ -120,7 +132,7 @@ export async function serveSubmissions(req,env,session,makeStorage,{cfFetcher=fe
       },
       async compareAndWrite(scope,head,files) {
         const current=await d1Session(env,session);
-        if(!current||current.role!==attemptRole)return false;
+        if(!current||!canDo(current,p.body.op)||current.role!==attemptRole)return false;
         return storage.compareAndWrite(scope,head,files);
       },
     };

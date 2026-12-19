@@ -26,14 +26,16 @@ function adminPage(){
   $('#view').innerHTML=`<div class="page-head admin-head"><h1>管理后台</h1><p class="sub">集中处理 Orbit OJ 的审核事务。当前身份：${h(roleName[me.role])}</p></div>
     <div class="admin-stack">
     ${canReviewMembers()?adminMemberMarkup(s):''}
+    ${canManageMemberPermissions()?memberPermissionsMarkup():''}
     <section class="panel admin-section" aria-labelledby="admin-bindings">
       <div class="bar wrap"><h2 id="admin-bindings">OJ 绑定审核</h2>${orbitV2CanSubmit()?btn('refresh','刷新绑定','sync'):''}</div>
       <p class="sub">核对申请人和原站账号后再通过。管理员不能审核自己的绑定。</p>
       ${orbitV2CanSubmit()?(rows.length?'<ul class="admin-list">'+bindingReviewRows(rows)+'</ul>':'<p class="sub">暂无待审核的 OJ 绑定。</p>'):'<p class="sub">等成员数据加载完成后即可审核。若持续无法加载，请点「同步数据」重试。</p>'}
       ${requestStatusMarkup()}
     </section>
-    ${me.role==='owner'?'<section class="panel admin-section"><h2>管理人员</h2><ul class="admin-list">'+roster.members.filter(m=>m.role==='admin'||m.role==='owner').map(m=>`<li class="admin-row"><strong>@${h(m.login)}</strong>${pill(roleName[m.role])}</li>`).join('')+'</ul></section>':''}
+    ${me.role==='owner'&&!canManageMemberPermissions()?'<section class="panel admin-section"><h2>管理人员</h2><ul class="admin-list">'+roster.members.filter(m=>m.role==='admin'||m.role==='owner').map(m=>`<li class="admin-row"><strong>@${h(m.login)}</strong>${pill(roleName[m.role])}</li>`).join('')+'</ul></section>':''}
     </div>`
+  if(canManageMemberPermissions())queueMicrotask(()=>{if(page==='admin'&&canManageMemberPermissions()&&memberPermissionsStateFor().phase==='idle')void readMemberPermissions()})
   if(canReviewMembers()&&s.phase==='idle')queueMicrotask(()=>{if(page==='admin'&&canReviewMembers()&&s===adminViewState()&&s.phase==='idle')void adminRead()})
 }
 async function adminRead(id=null,action=null){

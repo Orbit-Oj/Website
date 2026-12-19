@@ -441,6 +441,7 @@ function topicLine(t){
 }
 function writeTopic(forTask=''){
   if(!me)return login()
+  if(!orbitDiscussionAllowed())return
   dialog('发布讨论',`<label>板块<select name="section">${options(sections.map(x=>[x,x]),forTask?'题目讨论':sections.includes(tabForum)?tabForum:'算法交流')}</select></label>
     <label>关联题目<input type="search" id="topicQuery" placeholder="搜索题号或标题" value="${h(forTask)}"><select name="problem" id="topicProblem"></select></label>
     <label>标题<input name="title" required maxlength="60"></label><label>内容<textarea name="text" maxlength="5000" required placeholder="请清楚描述思路或疑问"></textarea></label>
@@ -461,7 +462,7 @@ function forumPage(){
     $('#view').innerHTML=`<button class="link flex back" data-a="nav:forum">${ico('back')} 返回讨论区</button>
      ${stage(t.title,t.section+' · '+t.replies.length+' 条回复',elevated(me)?btn('lockTopic',t.locked?'解锁':'锁定讨论','lock'):'')}
      <section class="panel">${t.problem&&itemOf(t.problem)?btn('task:'+t.problem,'关联题目 '+t.problem,'book'):''}${entry(t)}${t.replies.map(entry).join('')}</section>
-     ${t.locked?'<p class="note space">话题已锁定</p>':orbitReadPreview?'<p class="note space">当前只读预览，暂不能回复。</p>':'<textarea class="space" id="postText" maxlength="3000" placeholder="写下你的回复"></textarea><div class="space">'+btn('postReply','回复','sent','primary')+'</div>'}`
+     ${t.locked?'<p class="note space">话题已锁定</p>':!orbitDiscussionAllowed()?'<p class="note space">当前账号可以查看讨论，但暂不能发帖或回复。</p>':'<textarea class="space" id="postText" maxlength="3000" placeholder="写下你的回复"></textarea><div class="space">'+btn('postReply','回复','sent','primary')+'</div>'}`
     return
   }
   $('#view').innerHTML=stage('讨论区','和小组成员交流题目、算法与训练安排。',btn('post','发布讨论','plus','primary'))+
@@ -471,7 +472,7 @@ function forumPage(){
   field.oninput=()=>{
     const q=field.value.trim().toLowerCase()
     $('#threadList').innerHTML=visibleTopics().filter(x=>(tabForum==='全部'||x.section===tabForum)&&[x.title,x.problem,label(x.by)].join(' ').toLowerCase().includes(q)).map(topicLine).join('')||
-      blank('chat',me?'暂无相关讨论':'登录后查看小组讨论',me?'可以从题目页直接发起讨论。':'讨论内容向已注册成员开放。',me?btn('post','发起话题'):btn('login','成员登录','lock'))
+      blank('chat',me?'暂无相关讨论':'登录后查看小组讨论',me?(orbitDiscussionAllowed()?'可以从题目页直接发起讨论。':'当前账号可以查看讨论，但暂不能发帖。'):'讨论内容向已注册成员开放。',me?btn('post','发起话题'):btn('login','成员登录','lock'))
   }
   field.oninput()
 }
@@ -572,11 +573,11 @@ function portalAction(a,k){
   if(a==='section'){tabForum=k;forumPage()}
   if(a==='post'||a==='postTask')writeTopic(a==='postTask'?active:'')
   if(a==='topic'){currentTopic=k;go('forum')}
-  if(a==='postReply'){
+  if(a==='postReply'&&orbitDiscussionAllowed()){
     const area=$('#postText'),body=validateSource(area.value)
     return sendRequest('Submissions',request('reply',{topic:currentTopic,body})).then(()=>{if(area.value===body)area.value=''})
   }
-  if(a==='lockTopic')return sendRequest('Submissions',request('lockTopic',{topic:currentTopic,locked:!records.topics[currentTopic].locked}))
+  if(a==='lockTopic'&&orbitDiscussionAllowed()&&elevated(me))return sendRequest('Submissions',request('lockTopic',{topic:currentTopic,locked:!records.topics[currentTopic].locked}))
 }
 
 // Only an opaque index enters browser history. The actual views stay in memory for this identity.

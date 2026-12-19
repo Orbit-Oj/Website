@@ -61,9 +61,9 @@ function canonical(env){
     return {members:r.members.filter(m=>m.active!==false&&m.active!==0&&roleList.has(m.role))};
   };
 }
-export function createPreviewWriteStorage(env,{fetcher=fetch,readRoster=canonical(env),session=null}={}){
-  const mailGrants=async()=>configuredMailIds(env);
-  if(env.ORBIT_PREVIEW_STORAGE==='d1-durable')return createD1DurableStorage({db:env.DB,readRoster,mailGrants,session});
+export function createPreviewWriteStorage(env,{fetcher=fetch,readRoster=canonical(env),session=null,memberPolicy=false,
+    mailGrants=async()=>configuredMailIds(env)}={}){
+  if(env.ORBIT_PREVIEW_STORAGE==='d1-durable')return createD1DurableStorage({db:env.DB,readRoster,mailGrants,session,memberPolicy});
   if(env.ORBIT_PREVIEW_STORAGE==='d1')return createD1PreviewStorage({db:env.DB,readRoster,mailGrants});
   if(env.ORBIT_PREVIEW_STORAGE!=='github-draft')throw Error('Preview storage disabled');
   return createGithubWriteStorage({

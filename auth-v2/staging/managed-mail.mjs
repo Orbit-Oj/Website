@@ -37,8 +37,6 @@ export function managedMailConfig(env) {
 }
 const live=alias=>`${alias}.active=1 AND ${alias}.role IN ('member','admin','owner') AND
   (${alias}.role<>'member' OR EXISTS(SELECT 1 FROM orbit_v2_enrollment e WHERE e.github_id=${alias}.github_id AND e.state='approved'))`;
-const authorization=`SELECT m.github_id FROM orbit_v2_sessions s JOIN orbit_v2_members m ON m.github_id=s.github_id
-  WHERE s.session_hash=? AND m.github_id=? AND s.expires>unixepoch() AND ${live('m')}`;
 const membersOf='SELECT github_id FROM orbit_v2_managed_mail_participants WHERE thread=? ORDER BY github_id';
 const containsMember='EXISTS(SELECT 1 FROM orbit_v2_managed_mail_participants p WHERE p.thread=? AND p.github_id=?)';
 const sortIds=a=>[...a].sort((a,b)=>Number(a)-Number(b));
@@ -101,7 +99,7 @@ function makeCrypt(config,origin){
     }
   };
 }
-export async function serveManagedMail(req,{config,db,origin,session,readRoster}){
+export async function serveManagedMail(req,{config,db,origin,session,readRoster,memberPolicy=false}){
   if(!config||!db)return error(404,'not_found');
   const verb=req.method,u=new URL(req.url);
   if(u.pathname!==MANAGED_MAIL_ROUTE)return error(404,'not_found');
@@ -113,6 +111,10 @@ export async function serveManagedMail(req,{config,db,origin,session,readRoster}
   if(!q)return error(400,'bad_request');
   const actor=String(session?.github_id??''),hash=session?.session_hash;
   if(!idOK(actor)||typeof hash!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(hash))return error(401,'signed_out');
+  const eligible=alias=>live(alias)+(memberPolicy?` AND NOT EXISTS(SELECT 1 FROM orbit_v2_member_permissions p
+    WHERE p.github_id=${alias}.github_id AND (p.basic_access=0 OR p.managed_mail=0))`:'');
+  const authorization=`SELECT m.github_id FROM orbit_v2_sessions s JOIN orbit_v2_members m ON m.github_id=s.github_id
+    WHERE s.session_hash=? AND m.github_id=? AND s.expires>unixepoch() AND ${eligible('m')}`;
   const actorNum=Number(actor);
   const sql=(q,...args)=>db.prepare(q).bind(...args),auth=()=>sql(authorization,hash,actorNum);
   const makeMembership=x=>sql(membersOf,x);
@@ -137,7 +139,7 @@ export async function serveManagedMail(req,{config,db,origin,session,readRoster}
         sql(`SELECT s.thread,s.github_id FROM orbit_v2_managed_mail_participants s WHERE s.thread IN (
           SELECT t.id FROM orbit_v2_managed_mail_participants p JOIN orbit_v2_managed_mail_threads t ON t.id=p.thread
           WHERE p.github_id=? ORDER BY t.updated_seq DESC LIMIT ${threadLimit}) ORDER BY s.github_id`,actorNum),
-        sql(`SELECT m.github_id FROM orbit_v2_members m WHERE ${live('m')} AND m.github_id IN (SELECT value FROM json_each(?))`,
+        sql(`SELECT m.github_id FROM orbit_v2_members m WHERE ${eligible('m')} AND m.github_id IN (SELECT value FROM json_each(?))`,
           JSON.stringify([...trusted.keys()].map(Number)))
       ]);
       if(!gate.results.length)return error(401,'signed_out');
@@ -186,7 +188,7 @@ export async function serveManagedMail(req,{config,db,origin,session,readRoster}
             (SELECT COUNT(*) FROM orbit_v2_managed_mail_participants WHERE thread=?)=json_array_length(?)
             AND NOT EXISTS(SELECT 1 FROM json_each(?) j WHERE NOT EXISTS(
               SELECT 1 FROM orbit_v2_managed_mail_participants p WHERE p.thread=? AND p.github_id=j.value))))
-        AND (SELECT COUNT(*) FROM orbit_v2_members m WHERE ${live('m')} AND m.github_id IN (SELECT value FROM json_each(?)))=json_array_length(?)
+        AND (SELECT COUNT(*) FROM orbit_v2_members m WHERE ${eligible('m')} AND m.github_id IN (SELECT value FROM json_each(?)))=json_array_length(?)
         AND (SELECT COUNT(*) FROM orbit_v2_managed_mail_messages WHERE author=? AND at>?)<${minuteLimit}
         AND (SELECT COUNT(*) FROM orbit_v2_managed_mail_messages WHERE author=? AND at>?)<${dayLimit}
       RETURNING id`,
@@ -195,7 +197,7 @@ export async function serveManagedMail(req,{config,db,origin,session,readRoster}
     if(insert)return response(200,{id:b.id,thread});
     const [again,raced,rates,stillActive]=await db.batch([auth(),replay(),
       sql('SELECT SUM(at>?) AS minute,COUNT(*) AS day FROM orbit_v2_managed_mail_messages WHERE author=? AND at>?',timestamp-60,actorNum,timestamp-86400),
-      sql(`SELECT COUNT(*) AS n FROM orbit_v2_members m WHERE ${live('m')} AND m.github_id IN (SELECT value FROM json_each(?))`,idsJson)
+      sql(`SELECT COUNT(*) AS n FROM orbit_v2_members m WHERE ${eligible('m')} AND m.github_id IN (SELECT value FROM json_each(?))`,idsJson)
     ]);
     if(!again.results.length)return error(401,'signed_out');
     if(raced.results.length){

@@ -5,7 +5,8 @@ import {approvedOwnAt} from './at-results.mjs';
 // Clean-write storage: normalized D1 tables, actor-scoped mail snapshots and replay receipts.
 // A request-local instance receives only the verified internal session data from the Worker.
 const kinds={Submissions:['records','done','sync','bindings','events','topics','practice'],Mail:['keys','threads','done']};
-const writes={Submissions:new Set(['record','bind','review','unlink','sync','practiceList']),Mail:new Set(['key','send','read'])};
+const discussionOps=new Set(['topic','reply','lockTopic']);
+const writes={Submissions:new Set(['record','bind','review','unlink','sync','practiceList','topic','reply','lockTopic']),Mail:new Set(['key','send','read'])};
 const roleNames=['member','admin','owner'];
 const idSyntax=/^[1-9]\d{0,15}$/;
 const headSyntax=/^[a-f0-9]{40}$/;
@@ -27,7 +28,7 @@ function isPath(scope,p,ticket) {
 }
 const guard='EXISTS(SELECT 1 FROM orbit_v2_live_heads WHERE scope=? AND revision=?)';
 
-export function createD1DurableStorage({db,readRoster,mailGrants,session}) {
+export function createD1DurableStorage({db,readRoster,mailGrants,session,memberPolicy=false}) {
   const actor=String(session?.github_id??'');
   const sessionHash=session?.session_hash;
   const sessionRole=session?.role;
@@ -37,6 +38,10 @@ export function createD1DurableStorage({db,readRoster,mailGrants,session}) {
   async function snapshot(scope,intent={}) {
     check(Object.hasOwn(kinds,scope)&&sessionOK());
     const request=intent?.request, narrow=!!request&&isId(request.id)&&writes[scope].has(request.op);
+    const isDiscussion=scope==='Submissions'&&narrow&&discussionOps.has(request.op);
+    if(isDiscussion)check(memberPolicy);
+    const topicId=isDiscussion?(request.op==='topic'?request.id:request.p?.topic):null;
+    if(isDiscussion)check(isId(topicId));
     const cfSync=scope==='Submissions'&&narrow&&request.op==='sync';
     const cfIds=Array.isArray(intent.cfIds)?intent.cfIds:[];
     if(cfSync)check(cfIds.length<=20&&cfIds.every(id=>Number.isSafeInteger(id)&&id>0));
@@ -45,13 +50,24 @@ export function createD1DurableStorage({db,readRoster,mailGrants,session}) {
     const profileBindingsOnly=scope==='Submissions'&&intent?.profileBindingsOnly===true;
     const proofFinalize=scope==='Submissions'&&intent?.proofFinalize===true;
     const proofTicket=scope==='Submissions'&&isId(intent?.bindingProof)?intent.bindingProof:null;
+    const mayReviewProof=memberPolicy?`(m.role IN ('admin','owner') OR (m.role='member' AND EXISTS(
+      SELECT 1 FROM orbit_v2_member_permissions p JOIN orbit_v2_enrollment e ON e.github_id=p.github_id
+      WHERE p.github_id=m.github_id AND p.special_admin=1 AND p.basic_access=1 AND e.state='approved')))`:
+      "m.role IN ('admin','owner')";
     const atTicket=scope==='Submissions'&&isId(intent?.atResult)?intent.atResult:null;
     const atIds=Array.isArray(intent.atIds)?intent.atIds:[];
     if(atTicket)check(atIds.length<=20&&atIds.every(id=>Number.isSafeInteger(id)&&id>0));
     const requestedThread=intent.thread??request?.p?.thread??'';
     const thread=scope==='Mail'?(threadSyntax.test(requestedThread)?requestedThread:(narrow?'':null)):null;
     // This batch pins authorization and data to one SQL snapshot. Pending content stays private.
-    const auth=prepare(`SELECT m.role FROM orbit_v2_members m JOIN orbit_v2_sessions s ON s.github_id=m.github_id
+    const auth=prepare(memberPolicy?`SELECT m.role AS db_role,
+        CASE WHEN m.role='member' AND p.special_admin=1 AND e.state='approved' THEN 'admin' ELSE m.role END AS role,
+        COALESCE(p.discussion_post,1) discuss,COALESCE(p.managed_mail,1) mail
+      FROM orbit_v2_members m JOIN orbit_v2_sessions s ON s.github_id=m.github_id
+      LEFT JOIN orbit_v2_member_permissions p ON p.github_id=m.github_id
+      LEFT JOIN orbit_v2_enrollment e ON e.github_id=m.github_id
+      WHERE m.github_id=? AND m.active=1 AND COALESCE(p.basic_access,1)=1 AND s.session_hash=? AND s.expires>unixepoch()`:
+      `SELECT m.role,m.role AS db_role,1 AS discuss,1 AS mail FROM orbit_v2_members m JOIN orbit_v2_sessions s ON s.github_id=m.github_id
       WHERE m.github_id=? AND m.active=1 AND s.session_hash=? AND s.expires>unixepoch()`,Number(actor),sessionHash);
     const head=prepare('SELECT revision FROM orbit_v2_live_heads WHERE scope=?',scope);
     const itemQuery='SELECT kind,key,payload FROM orbit_v2_live_items WHERE scope=? AND ';
@@ -60,15 +76,19 @@ export function createD1DurableStorage({db,readRoster,mailGrants,session}) {
         key IN (SELECT thread FROM orbit_v2_live_memberships WHERE github_id=? AND (? IS NULL OR thread=?))))`,scope,receipt,actor,receipt,actor,thread,thread):
       (profileBindingsOnly?prepare(itemQuery+"kind='bindings' AND key IN (?,?,?,?)",scope,...['cf','at','lg','ybt'].map(oj=>actor+':'+oj)):
         proofFinalize?prepare(itemQuery+"kind='bindings'",scope):proofTicket?prepare(itemQuery+`kind='bindings' AND json_extract(payload,'$.id')=? AND (json_extract(payload,'$.status')='pending' OR (json_extract(payload,'$.status')='approved' AND json_extract(payload,'$.by')=?)) AND
-        (json_extract(payload,'$.by')=? OR EXISTS (SELECT 1 FROM orbit_v2_members WHERE github_id=? AND role IN ('admin','owner') AND active=1))`,scope,proofTicket,actor,actor,Number(actor)):atTicket?prepare(itemQuery+`((kind='done' AND key=?) OR (kind='bindings' AND key=?) OR (kind='sync' AND owner=?) OR
+        (json_extract(payload,'$.by')=? OR EXISTS (SELECT 1 FROM orbit_v2_members m WHERE m.github_id=? AND m.active=1 AND ${mayReviewProof}))`,scope,proofTicket,actor,actor,Number(actor)):atTicket?prepare(itemQuery+`((kind='done' AND key=?) OR (kind='bindings' AND key=?) OR (kind='sync' AND owner=?) OR
         (kind='records' AND key IN (SELECT value FROM json_each(?))))`,scope,atTicket,actor+':at',actor,serial(atIds.map(x=>'at-'+x))):lgTicket?prepare(itemQuery+"((kind='done' AND key=?) OR (kind IN ('bindings','practice') AND key=?))",scope,lgTicket,actor+':lg'):archive?prepare(itemQuery+"kind='records' AND key=?",scope,archive):cfSync?prepare(itemQuery+`((kind='done' AND key=?) OR (kind='bindings' AND key=?)
-        OR (kind='sync' AND owner=?) OR (kind='records' AND key IN (SELECT value FROM json_each(?))))`,scope,receipt,actor+':cf',actor,serial(cfIds.map(id=>'cf-'+id))):narrow?prepare(itemQuery+`((kind='done' AND key=?) OR (kind='records' AND key=?) OR (kind='bindings' AND ?<>'record'))`,scope,receipt,'orbit-'+receipt,request.op):
+        OR (kind='sync' AND owner=?) OR (kind='records' AND key IN (SELECT value FROM json_each(?))))`,scope,receipt,actor+':cf',actor,serial(cfIds.map(id=>'cf-'+id))):isDiscussion?prepare(itemQuery+
+        "((kind='done' AND key=?) OR (kind='topics' AND key=?))",scope,receipt,topicId):narrow?prepare(itemQuery+`((kind='done' AND key=?) OR (kind='records' AND key=?) OR (kind='bindings' AND ?<>'record'))`,scope,receipt,'orbit-'+receipt,request.op):
         prepare(itemQuery+`kind<>'done'`,scope));
     const msgs=scope==='Mail'?prepare(`SELECT x.thread,x.id,x.author,x.time,x.seq FROM orbit_v2_live_memberships m
        JOIN orbit_v2_live_messages x ON x.thread=m.thread WHERE m.github_id=? AND (? IS NULL OR m.thread=?) ORDER BY x.thread,x.seq`,actor,thread,thread):null;
     const [result,raw,grants]=await Promise.all([db.batch(msgs?[auth,head,items,msgs]:[auth,head,items]),readRoster(),scope==='Mail'?mailGrants():[]]);
-    const authRole=restrictedRole(sessionRole,result[0].results[0]?.role), current=result[1].results[0]?.revision;
+    const live=result[0].results[0];
+    const authRole=restrictedRole(sessionRole,live?.role), current=result[1].results[0]?.revision;
     check(authRole&&headSyntax.test(current)&&Array.isArray(raw?.members)&&Array.isArray(grants));
+    if(scope==='Mail')check(live.mail===1);
+    if(isDiscussion)check(live.discuss===1);
     const roster={members:raw.members.filter(m=>m&&safeId(m.id)&&m.active!==0&&m.active!==false)
       .map(m=>m.id===actor?{...m,role:restrictedRole(authRole,m.role)}:m)};
     const caller=member(roster,actor);
@@ -94,7 +114,7 @@ export function createD1DurableStorage({db,readRoster,mailGrants,session}) {
       check(Object.hasOwn(state.threads,m.thread));
       state.threads[m.thread].messages.push({id:m.id,by:m.author,at:m.time,seq:m.seq});
     }
-    baseline=profileBindingsOnly?undefined:{scope,head:current,state:structuredClone(state),actorRole:caller.role,roster,proofFinalize,authRole:result[0].results[0].role,allowed};
+    baseline=profileBindingsOnly?undefined:{scope,head:current,state:structuredClone(state),actorRole:caller.role,roster,proofFinalize,authRole:live.db_role,allowed,topicId};
     return {head:current,state,roster,mailAllowedIds:allowed};
   }
   async function compareAndWrite(scope,head,files) {
@@ -106,7 +126,7 @@ export function createD1DurableStorage({db,readRoster,mailGrants,session}) {
     const audit=JSON.parse(files[tickets[0]]), {op}=audit;
     check(audit.actor===actor&&writes[scope].has(op));
     const state=JSON.parse(files['data/state.json']);check(plain(state)&&plain(state.done)&&Object.hasOwn(state.done,ticket)&&state.done[ticket].actor===actor);
-    const authorizedKinds=scope==='Mail'?(op==='key'?['done','keys']:['done','threads']):(op==='record'?['done','records']:op==='sync'?['done','records','sync']:op==='practiceList'?['done','practice']:['done','bindings']);
+    const authorizedKinds=scope==='Mail'?(op==='key'?['done','keys']:['done','threads']):(op==='record'?['done','records']:op==='sync'?['done','records','sync']:op==='practiceList'?['done','practice']:discussionOps.has(op)?['done','topics']:['done','bindings']);
     const atSync=op==='sync'&&audit.source==='atcoder-public-result';
     const external=op==='sync'?(atSync?approvedOwnAt(old.state,actor):approvedOwnCf(old.state,actor)):null;
     const source=atSync?'at':'cf';
@@ -140,6 +160,14 @@ export function createD1DurableStorage({db,readRoster,mailGrants,session}) {
             value.handle===binding.handle&&Array.isArray(value.passed)&&Array.isArray(value.attempted));
           owner=actor;
         }
+        if(k==='topics'){
+          check(memberPolicy&&key===old.topicId&&isId(key)&&value.id===key&&Array.isArray(value.replies));
+          if(op==='topic')check(key===ticket&&prior===null&&value.by===actor&&value.replies.length===0);
+          else if(op==='reply')check(prior&&prior.locked!==true&&value.by===prior.by&&value.replies.length===prior.replies.length+1&&
+            prior.replies.every((r,i)=>serial(value.replies[i])===serial(r))&&value.replies.at(-1)?.id===ticket&&value.replies.at(-1)?.by===actor);
+          else check(op==='lockTopic'&&prior&&value.by===prior.by&&typeof value.locked==='boolean'&&serial(prior.replies)===serial(value.replies));
+          owner=value.by;
+        }
         if(k==='threads'){
           const ids=value.ids;
           check(threadSyntax.test(key)&&Array.isArray(ids)&&ids.includes(actor)&&ids.length>=2&&ids.length<=16&&ids.every(safeId)&&new Set(ids).size===ids.length);
@@ -163,7 +191,7 @@ export function createD1DurableStorage({db,readRoster,mailGrants,session}) {
       }
     }
     check(op!=='send'||recipients.length>=2&&recipients.length<=16);
-    check(op!=='review'||['admin','owner'].includes(old.actorRole));
+    check(!['review','lockTopic'].includes(op)||['admin','owner'].includes(old.actorRole));
     for(const p of paths.filter(p=>!p.startsWith('mail/users/'))){
       check(encoder.encode(files[p]).length<=131072);
       if(scope==='Submissions'&&p.startsWith('code/'))check(op==='record'&&p==='code/'+ticket+'.txt');

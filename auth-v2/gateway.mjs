@@ -126,7 +126,7 @@ const routes = new Set(['/api/oj/profile','/api/oj/catalog','/api/oj/records']);
 const routePrefix='/api/oj/catalog-file/';
 const gatewayJson=(status,body)=>Response.json(body,{status,headers:gatewayHeaders});
 export const gatewayRoute = p=>p.startsWith('/api/oj/');
-export async function serveGateway(req,env,u,session,{previewState=null,runtimeRoster=null,noLegacyState=false,profileCapabilities=null}={}) {
+export async function serveGateway(req,env,u,session,{previewState=null,runtimeRoster=null,noLegacyState=false,profileCapabilities=null,localRoles=false}={}) {
   const path=u.pathname, file=path.startsWith(routePrefix)?path.slice(routePrefix.length):null;
   if(!gatewayEnabled(env)||u.search||(!routes.has(path)&&!(file&&repoFile.test(file)))) return gatewayJson(404,{error:'not_found'});
   if(req.method!=='GET') return new Response(null,{status:405,headers:{...gatewayHeaders,Allow:'GET'}});
@@ -143,7 +143,8 @@ export async function serveGateway(req,env,u,session,{previewState=null,runtimeR
   if(path==='/api/oj/profile') {
     const [state,result]=await Promise.all([loadState(),env.DB.prepare('SELECT github_id,role FROM orbit_v2_members WHERE active=1').all()]);
     const members=result.results.map(d=>{
-      const c=roster.get(String(d.github_id)); const r=c?.active!==false&&c?.active!==0?finalRole(d.role,c?.role):null;
+      const c=roster.get(String(d.github_id));
+      const r=c?.active!==false&&c?.active!==0?(localRoles&&d.role==='member'&&c?.role==='admin'?'admin':finalRole(d.role,c?.role)):null;
       return r?{id:c.id,login:c.login,role:r}:null;
     }).filter(Boolean);
     return gatewayJson(200,{me:{id:actor.id,login:actor.login,role:effectiveRole,links:accountLinks(actor,state)},roster:{members},

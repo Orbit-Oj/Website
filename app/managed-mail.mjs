@@ -4,7 +4,7 @@ function resetManagedMail(){
   managedMail={pane:'new',index:null,indexPhase:'idle',selected:null,detail:null,detailPhase:'idle',olderPhase:'idle',readRun:0,attempt:null}
 }
 resetManagedMail()
-const managedMailAvailable=()=>!!(orbitCleanMode&&me&&orbitActiveCaps?.managedMail===true)
+const managedMailAvailable=()=>!!(orbitCleanMode&&me&&orbitActiveCaps?.managedMail===true&&!orbitManagedMailDisabled())
 const managedLegacyMailAvailable=()=>managedMailAvailable()&&orbitActiveCaps?.mailPreview===true
 const managedMailSelected=()=>managedMailAvailable()&&(managedMail.pane!=='old'||!managedLegacyMailAvailable())
 const managedMailDisclaimer='新版不是端到端加密。消息会保存到站点服务器，服务器在提供收发功能时可解密正文。旧信件和备份不会迁移。'

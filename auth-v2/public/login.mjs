@@ -6,6 +6,7 @@ let reviewGeneration=0, reviewBusy=false;
 const signin = el('signin'), retry = el('retry'), signout = el('signout');
 const roles = new Map([['owner','站长'],['admin','管理员'],['member','普通成员']]);
 const messages = new Map([
+  ['access_disabled','此账号的登录访问已暂时关闭，请联系站长。'],
   ['awaiting_review','已提交账号申请。站长通过后，再用同一 GitHub 账号登录。'],
   ['enrollment_closed','目前无法接受新的申请，请联系站长。'],
   ['not_invited','这个 GitHub 账号不在试用名单中。请换受邀账号，或联系站长。'],
