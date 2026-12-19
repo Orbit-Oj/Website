@@ -9,7 +9,7 @@ import {request} from '../../lib/core.mjs';
 const origin='https://fresh-orbit.test';
 const cookie=(r,key)=>(r.headers.getSetCookie().find(s=>s.startsWith(key+'='))??'').split(';')[0];
 const endpoint='/api/oj/enrollment';
-const sub='/api/oj/submissions';
+const sub='/api/oj/submissions', luogu='/api/oj/luogu-practice';
 const authority={
   members:[
     {id:'41',login:'fixture-owner',role:'owner',links:{cf:'legacy-link-must-not-migrate'}},
@@ -37,7 +37,7 @@ test('fresh durable Orbit Worker: verified identity, explicit owner approval, fr
     bindings:{
       APP_ORIGIN:origin,GITHUB_CLIENT_ID:'fixture-client',GITHUB_CLIENT_SECRET:'fixture-secret',
       ORBIT_GATEWAY:'read-only-v1',ORBIT_PREVIEW_ASSET:'enabled',ORBIT_PREVIEW_STORAGE:'d1-durable',
-      ORBIT_OAUTH_ENROLLMENT:'owner-review-v1',ORBIT_SUBMISSIONS_WRITE:'enabled',ORBIT_MAIL_PREVIEW:'enabled',
+      ORBIT_OAUTH_ENROLLMENT:'owner-review-v1',ORBIT_SUBMISSIONS_WRITE:'enabled',ORBIT_MAIL_PREVIEW:'enabled',ORBIT_LUOGU_PRACTICE_IMPORT:'enabled',
       ORBIT_READ_APP_CLIENT_ID:'FixtureClientID',ORBIT_READ_INSTALLATION_ID:'4321',
       ORBIT_READ_APP_PKCS8_B64:privateKey.export({format:'der',type:'pkcs8'}).toString('base64')
     },
@@ -72,6 +72,11 @@ test('fresh durable Orbit Worker: verified identity, explicit owner approval, fr
           repositories:repositories.map(r=>({full_name:'Orbit-Oj/'+r,private:true}))});
       }
       assert.equal(req.method,'GET');
+      if(u.href==='https://www.luogu.com.cn/user/1579929/practice'){
+        assert.equal(req.headers.get('Cookie'),null);assert.equal(req.headers.get('Authorization'),null);
+        const pic={status:200,data:{user:{uid:1579929,unrelated:'do not import'},passed:[{pid:'P1001',name:'do not import'}],submitted:[{pid:'B2001'}]}};
+        return new Response('<script type="application/json" id="lentille-context">'+JSON.stringify(pic)+'</script>',{headers:{'Content-Type':'text/html'}});
+      }
       if(u.href==='https://api.github.com/repos/Orbit-Oj/Users/contents/members.json?ref=main')return Response.json(authority);
       if(u.href==='https://api.github.com/repos/Orbit-Oj/Database/contents/index.json?ref=main')return Response.json({items:[]});
       assert.fail('Unexpected upstream path: '+u.pathname);
@@ -79,7 +84,7 @@ test('fresh durable Orbit Worker: verified identity, explicit owner approval, fr
   });
   t.after(()=>mf.dispose());
   const db=await mf.getD1Database('DB');
-  for(const name of ['0001_auth.sql','0002_submissions_limits.sql','0003_isolated_preview.sql','0004_clean_durable.sql','0005_enrollment.sql']){
+  for(const name of ['0001_auth.sql','0002_submissions_limits.sql','0003_isolated_preview.sql','0004_clean_durable.sql','0005_enrollment.sql','0007_luogu_practice.sql']){
     const sql=(await readFile(new URL('../migrations/'+name,import.meta.url),'utf8')).replace(/^--.*$/gm,'');
     // Keep trigger blocks intact, including their internal semicolons.
     for(const stmt of sql.match(/\s*(?:CREATE\s+TRIGGER[\s\S]+?\nEND\s*;|[^;]+;)/gi)??[])await db.prepare(stmt.trim()).run();
@@ -163,6 +168,18 @@ test('fresh durable Orbit Worker: verified identity, explicit owner approval, fr
   assert.equal((await api(sub,activated.sid,review)).status,403);
   assert.equal((await api(sub,own.sid,review)).status,200);
   assert.equal((await api('/api/oj/profile',activated.sid)).body.me.links.cf,'fresh_fixture');
+
+  const click={id:request('fixture',{}).id};
+  assert.equal((await api(luogu,activated.sid,click)).status,403);
+  const bindLg=request('bind',{oj:'lg',handle:'1579929'});
+  assert.equal((await api(sub,activated.sid,bindLg)).status,200);
+  assert.equal((await api(sub,own.sid,request('review',{ticket:bindLg.id,accept:true}))).status,200);
+  const imported=await api(luogu,activated.sid,click);
+  assert.deepEqual(imported,{status:200,body:{summary:'已导入洛谷练习：通过 1 题，尝试 1 题'}});
+  assert.equal((await api(luogu,activated.sid,click)).status,200);
+  assert.equal(upstream.filter(([,host])=>host==='https://www.luogu.com.cn').length,1);
+  assert.deepEqual((await api('/api/oj/records',activated.sid)).body.practice['42:lg'].passed,['P1001']);
+  assert.deepEqual((await api('/api/oj/records',own.sid)).body.practice,{});
 
   const second=await login('renamed');
   assert.equal(second.where,'/');

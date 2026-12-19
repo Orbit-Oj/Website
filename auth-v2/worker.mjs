@@ -1,8 +1,10 @@
+import {cfImportEnabled} from './staging/cf-practice.mjs';
 import {gatewayEnabled, gatewayRoute, canonicalMember, serveGateway,readWriterRoster} from './gateway.mjs';
 import {SUBMISSIONS_ROUTE, submissionsEnabled, serveSubmissions, previewSubmissionsState} from './staging/submissions-route.mjs';
 import {createPreviewWriteStorage,previewBackendReady,configuredMailIds} from './staging/preview-storage.mjs';
 import {mailRoute, serveMail, mailAvailable} from './staging/mail-api.mjs';
 import {ENROLLMENT_ROUTE,enrollmentEnabled,observeEnrollment,readFreshSiteRoster,serveEnrollment} from './staging/enrollment.mjs';
+import {LUOGU_PRACTICE_ROUTE,luoguPracticeEnabled,serveLuoguPractice} from './staging/luogu-practice.mjs';
 // Standalone Pages advanced-mode Worker. Never publish this directory as static files.
 const flowCookie = '__Host-orbit_v2_flow', sessionCookie = '__Host-orbit_v2_session';
 const flowAge = 300, sessionAge = 7 * 86400;
@@ -141,9 +143,11 @@ async function route(req,env,u) {
   if(preview&&!previewEnabled) return json(404,{error:'not_found'});
   if(preview&&!['GET','HEAD'].includes(req.method)) return reply(405,null,{Allow:'GET, HEAD'});
   if(p===SUBMISSIONS_ROUTE&&!submissionsReady) return json(404,{error:'not_found'});
+  const isLuoguPractice=p===LUOGU_PRACTICE_ROUTE, luoguPracticeReady=submissionsReady&&luoguPracticeEnabled(env);
+  if(isLuoguPractice&&!luoguPracticeReady)return json(404,{error:'not_found'});
   if(archiveId&&!submissionsReady)return json(404,{error:'not_found'});
   if(gatewayRoute(p)&&!gatewayEnabled(env)) return json(404,{error:'not_found'});
-  const method=(preview||isMail||isEnrollment)?req.method:p===SUBMISSIONS_ROUTE?'POST':gatewayRoute(p)?'GET':({'/auth/start':'GET','/auth/callback':'GET','/api/me':'GET','/auth/logout':'POST'})[p];
+  const method=(preview||isMail||isEnrollment)?req.method:(p===SUBMISSIONS_ROUTE||isLuoguPractice)?'POST':gatewayRoute(p)?'GET':({'/auth/start':'GET','/auth/callback':'GET','/api/me':'GET','/auth/logout':'POST'})[p];
   if(!method) return json(404,{error:'not_found'});
   if(req.method!==method) return reply(405,null,{Allow:method});
   if((p==='/auth/start'||p==='/auth/callback')&&(!env.GITHUB_CLIENT_ID||!env.GITHUB_CLIENT_SECRET)) return badLogin('service');
@@ -169,6 +173,7 @@ async function route(req,env,u) {
     h.set('Content-Security-Policy',"frame-ancestors 'none'; base-uri 'none'");
     return new Response(r.body,{status:r.status,headers:h});
   }
+  if(isLuoguPractice)return serveLuoguPractice(req,env,member,runtimeStorage(env,member));
   if(isEnrollment)return serveEnrollment(req,{enabled:true,db:env.DB,origin:env.APP_ORIGIN,
     session:{id:String(member.github_id),hash:member.session_hash},
     authorizeOwner:async id=>(await canonicalMember(env,id,member.role))?.role==='owner'});
@@ -194,7 +199,7 @@ async function route(req,env,u) {
   if(gatewayEnabled(env)) {
     const effective=await resolvedMember(env,member.github_id,member.role);
     if(!effective) return json(401,{error:'signed_out'});
-    return json(200,{login:enrollmentEnabled(env)?effective.login:member.login,role:effective.role,...(previewEnabled?{readPreview:true}:{}),...(submissionsReady?{submissionsWrite:true}:{}),...(cleanData?{cleanData:true}:{}) ,...(enrollmentEnabled(env)&&effective.role==='owner'?{enrollmentAdmin:true}:{}),...(mailReady&&await mailAvailable(optionsForMail(env,member,true))?{mailPreview:true}:{})});
+    return json(200,{login:enrollmentEnabled(env)?effective.login:member.login,role:effective.role,...(previewEnabled?{readPreview:true}:{}),...(submissionsReady?{submissionsWrite:true}:{}),...(cleanData?{cleanData:true}:{}),...(luoguPracticeReady?{luoguPracticeImport:true}:{}),...(submissionsReady&&cfImportEnabled(env)?{cfPracticeImport:true}:{}) ,...(enrollmentEnabled(env)&&effective.role==='owner'?{enrollmentAdmin:true}:{}),...(mailReady&&await mailAvailable(optionsForMail(env,member,true))?{mailPreview:true}:{})});
   }
   return json(200,{login:member.login,role:member.role});
 }

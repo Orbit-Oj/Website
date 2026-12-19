@@ -1,9 +1,10 @@
 import {isId, member} from '../../lib/core.mjs';
 import {executeOrbitWrite} from './write-service.mjs';
+import {approvedOwnCf,cfImportEnabled,fetchCfPractice,reserveCfImport,validCfCursor} from './cf-practice.mjs';
 
-// No generic request gateway. This path is only for the four preview operations.
+// No generic request gateway. This path is only for named Orbit operations.
 export const SUBMISSIONS_ROUTE = '/api/oj/submissions';
-const ops = new Set(['record','bind','review','unlink']);
+const ops = new Set(['record','bind','review','unlink','sync']);
 const order=['member','admin','owner'];
 const limit=48*1024;
 const oHeaders={'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','Cross-Origin-Resource-Policy':'same-origin'};
@@ -61,7 +62,7 @@ export async function previewSubmissionsState(env,session,storage) {
   if(!plain(snapshot.state)||!plain(snapshot.state.done)||!plain(snapshot.state.records))throw Error('preview state unavailable');
   try {const effective=member(snapshot.roster,actor.id);return {state:snapshot.state,role:effective.role};}catch{return null;}
 }
-export async function serveSubmissions(req,env,session,makeStorage) {
+export async function serveSubmissions(req,env,session,makeStorage,{cfFetcher=fetch}={}) {
   const u=new URL(req.url);
   if(!submissionsEnabled(env)||u.pathname!==SUBMISSIONS_ROUTE||u.search) return response(404,{error:'not_found'});
   if(req.method!=='POST') return response(405,{error:'method'},{Allow:'POST'});
@@ -73,6 +74,9 @@ export async function serveSubmissions(req,env,session,makeStorage) {
     const p=await parsed(req);
     if(p.status===413)return response(413,{error:'request_too_large'});
     if(!shaped(p.body))return response(400,{error:'bad_request'});
+    const request=p.body, cf=request.op==='sync';
+    if(cf&&!cfImportEnabled(env))return response(404,{error:'not_found'});
+    if(cf&&(Object.keys(request.p).length!==2||request.p.oj!=='cf'||!validCfCursor(request.p.cursor)))return response(400,{error:'bad_request'});
     if(p.body.op==='review'&&actor.role==='member')return response(403,{error:'not_authorized'});
     const now=Math.floor(Date.now()/1000);
     if(!await allowedBurst(env.DB,actor.id,now)){
@@ -80,22 +84,52 @@ export async function serveSubmissions(req,env,session,makeStorage) {
       const retry=uses?.day===Math.floor(now/86400)&&uses.day_uses>=100?86400-(now%86400):60-(now%60);
       return response(429,{error:'rate_limited'},{'Retry-After':String(retry)});
     }
-    const storage=makeStorage(env);let attemptRole=null;
+    const storage=makeStorage(env);let attemptRole=null, selection=null, fetched=null, failure=null;
+    function stop(status,error,retry) {
+      failure={status,error,retry};throw Error('CF import gate');
+    }
+    function trusted(s,id) {
+      try{member(s.roster,id);}catch{stop(403,'not_a_member');}
+      const binding=approvedOwnCf(s.state,id);
+      if(!binding||!isId(binding.id))stop(403,'cf_binding_required');
+      if(selection&&(selection.id!==binding.id||selection.handle!==binding.handle))stop(409,'state_changed');
+      return binding;
+    }
     const scoped={
       async snapshot(scope) {
         const current=await d1Session(env,session);
         if(!current)return {head:'revoked',state:{done:{}},roster:{members:[]}};
         attemptRole=current.role;
-        return limitSnapshot(await storage.snapshot(scope,{request:p.body}),current);
+        const first=limitSnapshot(await storage.snapshot(scope,{request}),current);
+        if(!cf||Object.hasOwn(first.state.done,request.id))return first;
+        const b=trusted(first,current.id), cursor=request.p.cursor;
+        if(cursor!==0&&first.state.sync['cf:'+b.handle.toLowerCase()]?.next!==cursor)stop(409,'cf_cursor_changed');
+        if(!fetched){
+          selection={id:b.id,handle:b.handle};
+          const budget=await reserveCfImport(env.DB,current.id);
+          if(!budget.allowed)stop(429,'rate_limited',budget.retryAfter);
+          try {fetched=await fetchCfPractice(b.handle,cursor,cfFetcher);}
+          catch(e){if(e?.code==='rate_limited')stop(429,'rate_limited',30);stop(502,'cf_unavailable');}
+        }
+        // Now read just the submission IDs from the trusted CF response; take a fresh pinned revision
+        // that checks all ownership inputs again, never replay a cached response against a changed binding.
+        const fresh=limitSnapshot(await storage.snapshot(scope,{request,cfIds:fetched.rows.map(r=>r.rid)}),current);
+        const updated=trusted(fresh,current.id);
+        if(!Object.hasOwn(fresh.state.done,request.id)&&cursor!==0&&fresh.state.sync['cf:'+updated.handle.toLowerCase()]?.next!==cursor)stop(409,'cf_cursor_changed');
+        return fresh;
       },
       async compareAndWrite(scope,head,files) {
-        // Catch concurrent D1 revocation/demotion before publishing an atomic update.
         const current=await d1Session(env,session);
         if(!current||current.role!==attemptRole)return false;
         return storage.compareAndWrite(scope,head,files);
       },
     };
-    const result=await executeOrbitWrite({session:actor,body:{scope:'Submissions',request:p.body},storage:scoped});
+    const result=await executeOrbitWrite({session:actor,body:{scope:'Submissions',request},storage:scoped,
+      fetchRows:cf?(oj,handle,cursor)=>{
+        if(oj!=='cf'||handle!==selection?.handle||cursor!==request.p.cursor||!fetched)throw Error('CF result not authorized');
+        return fetched;
+      }:undefined});
+    if(failure)return response(failure.status,{error:failure.error},failure.retry?{'Retry-After':String(failure.retry)}:{});
     return response(result.status,result.body);
   }catch{return response(503,{error:'unavailable'});}
 }

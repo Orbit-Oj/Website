@@ -51,6 +51,7 @@ function orbitV2CanSubmit(){return !!(orbitV2Reader&&me&&orbitActiveCaps?.submis
 function orbitActionAvailable(a){
   if(!orbitReadPreview)return true
   const name=String(a).split(':',1)[0]
+  if(a==='sync:cf')return orbitV2CanSubmit()&&orbitActiveCaps?.cfPracticeImport===true
   if(!orbitUnavailableActions.has(name))return true
   return orbitV2CanSubmit()&&orbitPreviewSubmissionActions.has(name)
 }
@@ -996,7 +997,31 @@ async function act(action,button){
     }
   }
   if(a==='import')importDialog()
-  if(a==='sync'){await sendRequest('Submissions',request('sync',{oj:k}));modal.close()}
+  if(a==='importLuoguPractice'){
+    check(orbitV2Reader&&me?.links?.lg&&orbitActiveCaps?.luoguPracticeImport===true,'请先绑定并审核本人的洛谷账号')
+    const id=uuid(),who=me.id,s=session
+    dialog('导入洛谷练习', '<p>只读取你绑定账号的一页公开练习汇总。导入本站支持的 P、B 题号，不读取源码或提交记录。</p>', async()=>{
+      try{
+        const result=await orbitV2Reader.importLuoguPractice(id)
+        if(s!==session||me?.id!==who)return
+        const rows=await orbitV2Reader.records()
+        if(s===session&&me?.id===who){records=rows;render();toast(result)}
+      }catch(error){
+        if(error.status===502)throw Error('暂时无法读取绑定账号的公开练习页，原有进度未改变。')
+        if(error.status===429)throw Error('导入间隔为 10 分钟，请稍后再试。')
+        throw error
+      }
+    },'导入题号')
+  }
+  if(a==='sync'){
+    if(orbitReadPreview){
+      check(k==='cf'&&orbitActiveCaps?.cfPracticeImport===true&&me?.links?.cf,'请先绑定并审核本人的 Codeforces 账号')
+      const next=records.sync?.['cf:'+me.links.cf.toLowerCase()]?.next
+      const step=Number.isSafeInteger(next)&&next>0&&next<=181?next:null
+      dialog('导入 Codeforces 练习', `<p>从公开 API 读取本人记录，每次最多 20 条，不包含源码。</p>${step===null?'':'<label class="flex"><input type="checkbox" name="latest">重新导入最近 20 条</label>'}`,
+        async d=>sendRequest('Submissions',request('sync',{oj:'cf',cursor:d.has('latest')?0:step??0})),step===null?'导入最近 20 条':'继续导入下一批')
+    }else{await sendRequest('Submissions',request('sync',{oj:k}));modal.close()}
+  }
   if(a==='batch'){
     const {oj,handle,next}=records.sync[k]
     await sendRequest('Submissions',elevated(me)?request('import',{oj,handle,cursor:next}):request('sync',{oj,cursor:next}))

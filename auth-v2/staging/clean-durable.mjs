@@ -1,9 +1,10 @@
 import {isId, member} from '../../lib/core.mjs';
+import {approvedOwnCf,validCfCursor} from './cf-practice.mjs';
 
 // Clean-write storage: normalized D1 tables, actor-scoped mail snapshots and replay receipts.
 // A request-local instance receives only the verified internal session data from the Worker.
 const kinds={Submissions:['records','done','sync','bindings','events','topics','practice'],Mail:['keys','threads','done']};
-const writes={Submissions:new Set(['record','bind','review','unlink']),Mail:new Set(['key','send','read'])};
+const writes={Submissions:new Set(['record','bind','review','unlink','sync','practiceList']),Mail:new Set(['key','send','read'])};
 const roleNames=['member','admin','owner'];
 const idSyntax=/^[1-9]\d{0,15}$/;
 const headSyntax=/^[a-f0-9]{40}$/;
@@ -35,7 +36,11 @@ export function createD1DurableStorage({db,readRoster,mailGrants,session}) {
   async function snapshot(scope,intent={}) {
     check(Object.hasOwn(kinds,scope)&&sessionOK());
     const request=intent?.request, narrow=!!request&&isId(request.id)&&writes[scope].has(request.op);
+    const cfSync=scope==='Submissions'&&narrow&&request.op==='sync';
+    const cfIds=Array.isArray(intent.cfIds)?intent.cfIds:[];
+    if(cfSync)check(cfIds.length<=20&&cfIds.every(id=>Number.isSafeInteger(id)&&id>0));
     const receipt=narrow?request.id:null, archive=scope==='Submissions'&&isId(intent?.archiveId)?'orbit-'+intent.archiveId:null;
+    const lgTicket=scope==='Submissions'&&isId(intent?.luoguPractice)?intent.luoguPractice:null;
     const requestedThread=intent.thread??request?.p?.thread??'';
     const thread=scope==='Mail'?(threadSyntax.test(requestedThread)?requestedThread:(narrow?'':null)):null;
     // This batch pins authorization and data to one SQL snapshot. Pending content stays private.
@@ -46,7 +51,8 @@ export function createD1DurableStorage({db,readRoster,mailGrants,session}) {
     const items=scope==='Mail'?
       prepare(itemQuery+`(kind='keys' OR (kind='done' AND ? IS NULL AND owner=?) OR (kind='done' AND key=?) OR (kind='threads' AND
         key IN (SELECT thread FROM orbit_v2_live_memberships WHERE github_id=? AND (? IS NULL OR thread=?))))`,scope,receipt,actor,receipt,actor,thread,thread):
-      (archive?prepare(itemQuery+"kind='records' AND key=?",scope,archive):narrow?prepare(itemQuery+`((kind='done' AND key=?) OR (kind='records' AND key=?) OR (kind='bindings' AND ?<>'record'))`,scope,receipt,'orbit-'+receipt,request.op):
+      (lgTicket?prepare(itemQuery+"((kind='done' AND key=?) OR (kind IN ('bindings','practice') AND key=?))",scope,lgTicket,actor+':lg'):archive?prepare(itemQuery+"kind='records' AND key=?",scope,archive):cfSync?prepare(itemQuery+`((kind='done' AND key=?) OR (kind='bindings' AND key=?)
+        OR (kind='sync' AND owner=?) OR (kind='records' AND key IN (SELECT value FROM json_each(?))))`,scope,receipt,actor+':cf',actor,serial(cfIds.map(id=>'cf-'+id))):narrow?prepare(itemQuery+`((kind='done' AND key=?) OR (kind='records' AND key=?) OR (kind='bindings' AND ?<>'record'))`,scope,receipt,'orbit-'+receipt,request.op):
         prepare(itemQuery+`kind<>'done'`,scope));
     const msgs=scope==='Mail'?prepare(`SELECT x.thread,x.id,x.author,x.time,x.seq FROM orbit_v2_live_memberships m
        JOIN orbit_v2_live_messages x ON x.thread=m.thread WHERE m.github_id=? AND (? IS NULL OR m.thread=?) ORDER BY x.thread,x.seq`,actor,thread,thread):null;
@@ -90,7 +96,9 @@ export function createD1DurableStorage({db,readRoster,mailGrants,session}) {
     const audit=JSON.parse(files[tickets[0]]), {op}=audit;
     check(audit.actor===actor&&writes[scope].has(op));
     const state=JSON.parse(files['data/state.json']);check(plain(state)&&plain(state.done)&&Object.hasOwn(state.done,ticket)&&state.done[ticket].actor===actor);
-    const authorizedKinds=scope==='Mail'?(op==='key'?['done','keys']:['done','threads']):(op==='record'?['done','records']:['done','bindings']);
+    const authorizedKinds=scope==='Mail'?(op==='key'?['done','keys']:['done','threads']):(op==='record'?['done','records']:op==='sync'?['done','records','sync']:op==='practiceList'?['done','practice']:['done','bindings']);
+    const cf=op==='sync'?approvedOwnCf(old.state,actor):null;
+    if(op==='sync')check(cf&&isId(cf.id));
     const next=revision(), statements=[];
     const append=(q,...b)=>statements.push(prepare(q,...b));
     const recipients=[];
@@ -105,7 +113,21 @@ export function createD1DurableStorage({db,readRoster,mailGrants,session}) {
         check(authorizedKinds.includes(k));
         if(k==='done'){check(key===ticket&&prior===null&&value.actor===actor&&value.op===op);owner=actor;}
         if(k==='keys'){check(key===actor&&prior===null&&typeof value==='string');owner=actor;}
-        if(k==='records'){check(key==='orbit-'+ticket&&prior===null&&value.by===actor&&value.source==='code/'+ticket+'.txt');owner=actor;}
+        if(k==='records'){
+          if(op==='sync')check(/^cf-[1-9]\d{0,15}$/.test(key)&&value.key===key&&value.oj==='cf'&&value.handle===cf.handle&&value.origin==='query'&&value.archivedBy===actor&&
+            !Object.hasOwn(value,'source')&&(!prior||prior.archivedBy===actor&&prior.handle.toLowerCase()===cf.handle.toLowerCase()));
+          else check(key==='orbit-'+ticket&&prior===null&&value.by===actor&&value.source==='code/'+ticket+'.txt');
+          owner=actor;
+        }
+        if(k==='sync'){check(op==='sync'&&key==='cf:'+cf.handle.toLowerCase()&&value.oj==='cf'&&value.handle===cf.handle&&
+          (value.next===null||validCfCursor(value.next)&&value.next>0)&&Number.isSafeInteger(value.count)&&value.count>=0&&value.count<=20);owner=actor;}
+        if(k==='practice'){
+          const binding=old.state.bindings[actor+':lg'];
+          check(key===actor+':lg'&&value.origin==='luogu-public-practice'&&audit.source===value.origin&&
+            state.done[ticket].source===value.origin&&binding?.by===actor&&binding.status==='approved'&&
+            value.handle===binding.handle&&Array.isArray(value.passed)&&Array.isArray(value.attempted));
+          owner=actor;
+        }
         if(k==='threads'){
           const ids=value.ids;
           check(threadSyntax.test(key)&&Array.isArray(ids)&&ids.includes(actor)&&ids.length>=2&&ids.length<=16&&ids.every(safeId)&&new Set(ids).size===ids.length);
