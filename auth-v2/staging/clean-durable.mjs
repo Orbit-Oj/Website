@@ -1,4 +1,4 @@
-import {isId, member} from '../../lib/core.mjs';
+import {isId, linksFor, member} from '../../lib/core.mjs';
 import {approvedOwnCf,validCfCursor} from './cf-practice.mjs';
 import {approvedOwnAt} from './at-results.mjs';
 
@@ -42,6 +42,7 @@ export function createD1DurableStorage({db,readRoster,mailGrants,session}) {
     if(cfSync)check(cfIds.length<=20&&cfIds.every(id=>Number.isSafeInteger(id)&&id>0));
     const receipt=narrow?request.id:null, archive=scope==='Submissions'&&isId(intent?.archiveId)?'orbit-'+intent.archiveId:null;
     const lgTicket=scope==='Submissions'&&isId(intent?.luoguPractice)?intent.luoguPractice:null;
+    const proofFinalize=scope==='Submissions'&&intent?.proofFinalize===true;
     const proofTicket=scope==='Submissions'&&isId(intent?.bindingProof)?intent.bindingProof:null;
     const atTicket=scope==='Submissions'&&isId(intent?.atResult)?intent.atResult:null;
     const atIds=Array.isArray(intent.atIds)?intent.atIds:[];
@@ -56,8 +57,8 @@ export function createD1DurableStorage({db,readRoster,mailGrants,session}) {
     const items=scope==='Mail'?
       prepare(itemQuery+`(kind='keys' OR (kind='done' AND ? IS NULL AND owner=?) OR (kind='done' AND key=?) OR (kind='threads' AND
         key IN (SELECT thread FROM orbit_v2_live_memberships WHERE github_id=? AND (? IS NULL OR thread=?))))`,scope,receipt,actor,receipt,actor,thread,thread):
-      (proofTicket?prepare(itemQuery+`kind='bindings' AND json_extract(payload,'$.id')=? AND json_extract(payload,'$.status')='pending' AND
-        (json_extract(payload,'$.by')=? OR EXISTS (SELECT 1 FROM orbit_v2_members WHERE github_id=? AND role IN ('admin','owner') AND active=1))`,scope,proofTicket,actor,Number(actor)):atTicket?prepare(itemQuery+`((kind='done' AND key=?) OR (kind='bindings' AND key=?) OR (kind='sync' AND owner=?) OR
+      (proofFinalize?prepare(itemQuery+"kind='bindings'",scope):proofTicket?prepare(itemQuery+`kind='bindings' AND json_extract(payload,'$.id')=? AND (json_extract(payload,'$.status')='pending' OR (json_extract(payload,'$.status')='approved' AND json_extract(payload,'$.by')=?)) AND
+        (json_extract(payload,'$.by')=? OR EXISTS (SELECT 1 FROM orbit_v2_members WHERE github_id=? AND role IN ('admin','owner') AND active=1))`,scope,proofTicket,actor,actor,Number(actor)):atTicket?prepare(itemQuery+`((kind='done' AND key=?) OR (kind='bindings' AND key=?) OR (kind='sync' AND owner=?) OR
         (kind='records' AND key IN (SELECT value FROM json_each(?))))`,scope,atTicket,actor+':at',actor,serial(atIds.map(x=>'at-'+x))):lgTicket?prepare(itemQuery+"((kind='done' AND key=?) OR (kind IN ('bindings','practice') AND key=?))",scope,lgTicket,actor+':lg'):archive?prepare(itemQuery+"kind='records' AND key=?",scope,archive):cfSync?prepare(itemQuery+`((kind='done' AND key=?) OR (kind='bindings' AND key=?)
         OR (kind='sync' AND owner=?) OR (kind='records' AND key IN (SELECT value FROM json_each(?))))`,scope,receipt,actor+':cf',actor,serial(cfIds.map(id=>'cf-'+id))):narrow?prepare(itemQuery+`((kind='done' AND key=?) OR (kind='records' AND key=?) OR (kind='bindings' AND ?<>'record'))`,scope,receipt,'orbit-'+receipt,request.op):
         prepare(itemQuery+`kind<>'done'`,scope));
@@ -91,7 +92,7 @@ export function createD1DurableStorage({db,readRoster,mailGrants,session}) {
       check(Object.hasOwn(state.threads,m.thread));
       state.threads[m.thread].messages.push({id:m.id,by:m.author,at:m.time,seq:m.seq});
     }
-    baseline={scope,head:current,state:structuredClone(state),actorRole:caller.role,authRole:result[0].results[0].role,allowed};
+    baseline={scope,head:current,state:structuredClone(state),actorRole:caller.role,roster,proofFinalize,authRole:result[0].results[0].role,allowed};
     return {head:current,state,roster,mailAllowedIds:allowed};
   }
   async function compareAndWrite(scope,head,files) {
@@ -178,6 +179,28 @@ export function createD1DurableStorage({db,readRoster,mailGrants,session}) {
     const result=await db.batch([gate,...statements]);
     return result[0].meta.changes===1;
   }
+  // Only the proof route calls this after a fresh upstream match or an explicit manual request.
+  async function approveBindingProof(proof, manual=false) {
+    const old=baseline;
+    check(old?.scope==='Submissions'&&old.proofFinalize&&proof?.by===actor&&isId(proof.id)&&['cf','at'].includes(proof.oj));
+    const key=actor+':'+proof.oj,b=old.state.bindings[key];
+    if(!b||b.id!==proof.id||b.handle!==proof.handle||b.at!==proof.at||b.by!==actor)return 'changed';
+    if(b.status==='approved')return 'bound';
+    if(b.status!=='pending')return 'changed';
+    if(manual&&b.manualRequested===true)return 'requested';
+    if(!manual&&old.roster.members.some(user=>user.id!==actor&&linksFor(user,old.state)[b.oj]?.toLowerCase()===b.handle.toLowerCase()))return 'claimed';
+    const time=new Date().toISOString(), next=revision(), audit=crypto.randomUUID();
+    const updated=manual?{...b,manualRequested:true}:{...b,status:'approved',reviewed:time,ownershipVerified:true,verificationSource:'public-profile'};
+    const gate=prepare(`UPDATE orbit_v2_live_heads SET revision=? WHERE scope='Submissions' AND revision=?
+      AND EXISTS(SELECT 1 FROM orbit_v2_sessions s JOIN orbit_v2_members m ON m.github_id=s.github_id
+        WHERE s.session_hash=? AND s.github_id=? AND s.expires>unixepoch() AND m.active=1 AND m.role=?)`,
+      next,old.head,sessionHash,Number(actor),old.authRole);
+    const save=prepare(`UPDATE orbit_v2_live_items SET payload=? WHERE scope='Submissions' AND kind='bindings' AND key=? AND ${guard}`,serial(updated),key,'Submissions',next);
+    const log=prepare(`INSERT INTO orbit_v2_live_files(scope,path,data) SELECT 'Submissions',?,? WHERE ${guard}`,
+      'audit/'+audit+'.json',serial({op:manual?'manualProofRequest':'publicProfileBinding',actor,ticket:b.id,oj:b.oj,at:time}),'Submissions',next);
+    const result=await db.batch([gate,save,log]);
+    return result[0].meta.changes===1?(manual?'requested':'bound'):'retry';
+  }
   async function readMailLetter(head,id) {
     check(sessionOK()&&headSyntax.test(head)&&isId(id)&&baseline?.head===head&&baseline.scope==='Mail'&&baseline.allowed.includes(actor));
     const r=await prepare(`SELECT f.data FROM orbit_v2_live_files f JOIN orbit_v2_live_messages x ON x.id=?
@@ -202,5 +225,5 @@ export function createD1DurableStorage({db,readRoster,mailGrants,session}) {
         WHERE s.session_hash=? AND s.github_id=? AND s.expires>unixepoch() AND m.active=1)`,key,path,actor,'Submissions',head,sessionHash,Number(actor)).first();
     check(r&&typeof r.data==='string');return r.data;
   }
-  return {snapshot,compareAndWrite,readMailLetter,readArchiveSource};
+  return {snapshot,compareAndWrite,approveBindingProof,readMailLetter,readArchiveSource};
 }

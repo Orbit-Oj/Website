@@ -95,6 +95,27 @@ test('clean durable storage on real D1',async t=>{
     assert.equal((await write('43','Submissions',review)).status,200);
     assert.equal((await factory('42').snapshot('Submissions')).state.bindings['42:cf'].status,'approved');
   });
+  await t.test('proof finalization is scoped, atomic, replay-safe and never double-binds an external account',async()=>{
+    assert.equal((await write('42','Submissions',{id:id(171),op:'bind',p:{oj:'at',handle:'sameAt'}})).status,200);
+    assert.equal((await write('44','Submissions',{id:id(172),op:'bind',p:{oj:'at',handle:'SAMEAT'}})).status,200);
+    const one=factory('42'), other=factory('44');
+    const load=(s)=>s.snapshot('Submissions',{proofFinalize:true});
+    const a=(await load(one)).state.bindings['42:at'];
+    const b=(await load(other)).state.bindings['44:at'];
+    await assert.rejects(one.approveBindingProof(b));
+    assert.equal(await one.approveBindingProof(a),'bound');
+    assert.equal(await other.approveBindingProof(b),'retry');
+    await load(other);
+    assert.equal(await other.approveBindingProof(b),'claimed');
+    assert.equal(await other.approveBindingProof(b,true),'requested');
+    assert.equal((await load(other)).state.bindings['44:at'].manualRequested,true);
+    assert.equal(await other.approveBindingProof(b,true),'requested');
+    assert.equal(await one.approveBindingProof(a),'retry');
+    const fresh=await load(one);
+    assert.equal(fresh.state.bindings['42:at'].verificationSource,'public-profile');
+    assert.equal(fresh.state.bindings['44:at'].status,'pending');
+    assert.equal(await one.approveBindingProof(a),'bound');
+  });
   await t.test('independent encrypted Mail rows, grants and active participants enforced',async()=>{
     const pub=()=>generateKeyPairSync('rsa',{modulusLength:2048}).publicKey.export({format:'der',type:'spki'}).toString('base64');
     assert.equal((await write('42','Mail',{id:id(201),op:'key',p:{pub:pub()}})).status,200);

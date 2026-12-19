@@ -10,18 +10,25 @@ const {chromium}=require('playwright-core')
  try{
   for(const width of [360,1280]){
    const context=await browser.newContext({viewport:{width,height:820}})
-   let checks=0
+   let checks=0,approved=false,manual=false
    await context.route('https://**/*',async r=>{
     const url=new URL(r.request().url()),path=url.pathname
     if(url.origin!==host)return r.fulfill({status:404,body:''})
     if(path==='/app')return r.fulfill({contentType:'text/html',body:app})
     if(path==='/api/me')return r.fulfill({json:{login:member.login,role:member.role,submissionsWrite:true,bindingProof:true}})
     if(path==='/api/oj/profile')return r.fulfill({json:{me:{...member,links:{}},roster:{members:[member]}}})
-    if(path==='/api/oj/records')return r.fulfill({json:{records:{},bindings:{'42:cf':b}}})
+    if(path==='/api/oj/records')return r.fulfill({json:{records:{},bindings:{'42:cf':{...b,status:approved?'approved':'pending',manualRequested:manual}}}})
     if(path==='/api/oj/binding-proof'){
      assert.equal(r.request().method(),'POST')
-     assert.deepEqual(r.request().postDataJSON(),{ticket:id})
-     return r.fulfill({json:{matched:++checks%2===0}})
+     const payload=r.request().postDataJSON()
+     if(payload.action==='manual'){
+      assert.deepEqual(payload,{ticket:id,action:'manual'})
+      manual=true
+      return r.fulfill({json:{requested:true}})
+     }
+     assert.deepEqual(payload,{ticket:id})
+     approved=++checks===2
+     return r.fulfill({json:{matched:approved,bound:approved}})
     }
     return r.fulfill({status:404,body:''})
    })
@@ -30,13 +37,16 @@ const {chromium}=require('playwright-core')
    await p.goto(host+'/app')
    await p.locator('[data-a="bind:cf"]').filter({hasText:'查看'}).click()
    await p.getByText('ORBIT-'+id,{exact:true}).waitFor()
-   const button=p.getByRole('button',{name:'检查公开校验码'})
+   const button=p.getByRole('button',{name:'检查并绑定'})
    await button.click()
-   await p.getByText('没有读到匹配的校验码，请核对字段和内容',{exact:true}).waitFor()
+   await p.getByText('没有读到匹配的校验码。请检查字段，或提交人工核对。',{exact:true}).waitFor()
+   assert.equal(manual,false)
+   await p.getByRole('button',{name:'提交人工核对'}).click()
+   await p.getByText('已提交人工核对，也可以继续自助检查。',{exact:true}).waitFor()
    await button.click()
-   await p.getByText('校验码匹配 · 仍需管理员批准',{exact:true}).waitFor()
+   await p.getByRole('button',{name:'解除绑定'}).waitFor()
    assert.equal(checks,2)
-   assert.equal(await p.getByRole('button',{name:'撤回申请'}).count(),1)
+   assert.equal(await p.getByRole('button',{name:'撤回申请'}).count(),0)
    await context.close()
   }
  }finally{await browser.close()}

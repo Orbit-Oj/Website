@@ -113,7 +113,7 @@ function projectRecords(state,actor) {
   const records = filter(state.records,r=>own(r)||r.oj==='orbit'&&r.visibility==='group',fields);
   const sync = filter(state.sync,own,['at','handle','oj','next','count']);
   const practice = filter(state.practice,(p,k)=>k===actor.id+':lg'&&links.lg===p.handle,['handle','passed','attempted','at','origin']);
-  const bindings=filter(state.bindings,b=>b.by===actor.id||(actor.role!=='member'&&b.status==='pending'),['id','by','oj','handle','status','at','reviewer','reviewed','ownershipVerified']);
+  const bindings=filter(state.bindings,b=>b.by===actor.id||(actor.role!=='member'&&b.status==='pending'),['id','by','oj','handle','status','at','reviewer','reviewed','ownershipVerified','manualRequested']);
   const events=filter(state.events,()=>true,['id','title','start','duration','tasks','by','at']);
   const topics=filter(state.topics,()=>true,['id','title','body','section','problem','by','at','last','locked']);
   for(const [k,v] of Object.entries(topics)) {

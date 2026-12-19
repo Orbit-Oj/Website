@@ -52,10 +52,10 @@ export async function serveBindingProof(req,env,session,storage,fetcher=fetch,re
   const actor=String(session?.github_id??'');
   if(!/^[1-9]\d{0,15}$/.test(actor))return reply(401,{error:'signed_out'});
   let q;try{q=JSON.parse(await readText(req.body,256));}catch{return reply(400,{error:'bad_request'});}
-  if(!q||Object.keys(q).length!==1||!isId(q.ticket))return reply(400,{error:'bad_request'});
+  if(!q||!isId(q.ticket)||!(Object.keys(q).length===1||Object.keys(q).length===2&&q.action==='manual'))return reply(400,{error:'bad_request'});
   const target=async()=>{
     const s=await storage.snapshot('Submissions',{bindingProof:q.ticket}), who=member(s.roster,actor);
-    const b=Object.values(s.state.bindings??{}).find(x=>x?.id===q.ticket&&x.status==='pending');
+    const b=Object.values(s.state.bindings??{}).find(x=>x?.id===q.ticket&&(x.status==='pending'||x.by===actor&&x.status==='approved'));
     if(!b||(b.by!==actor&&!['admin','owner'].includes(who.role)))return null;
     member(s.roster,b.by);
     return b;
@@ -64,6 +64,17 @@ export async function serveBindingProof(req,env,session,storage,fetcher=fetch,re
     const b=await target();
     if(!b)return reply(404,{error:'not_found'});
     if(!['cf','at'].includes(b.oj))return reply(422,{error:'manual_only'});
+    if(q.action==='manual'){
+      if(b.by!==actor||b.status!=='pending')return reply(404,{error:'not_found'});
+      for(let i=0;i<3;i++){
+        await storage.snapshot('Submissions',{proofFinalize:true});
+        const result=await storage.approveBindingProof(b,true);
+        if(result==='requested')return reply(200,{requested:true});
+        if(result!=='retry')break;
+      }
+      return reply(409,{error:'binding_changed'});
+    }
+    if(b.status==='approved')return b.by===actor&&b.verificationSource==='public-profile'?reply(200,{matched:true,bound:true}):reply(409,{error:'binding_changed'});
     const age=Date.now()-Date.parse(b.at);
     if(!(age>=0&&age<=7*86400000))return reply(409,{error:'expired'});
     const budget=await reserve(env.DB,actor);
@@ -73,6 +84,15 @@ export async function serveBindingProof(req,env,session,storage,fetcher=fetch,re
     catch(e){return e.limited?reply(429,{error:'rate_limited'},{'Retry-After':'30'}):reply(502,{error:'provider_unavailable'});}
     const fresh=await target();
     if(!fresh||fresh.by!==b.by||fresh.oj!==b.oj||fresh.handle!==b.handle||fresh.at!==b.at)return reply(409,{error:'binding_changed'});
-    return reply(200,{matched});
+    if(!matched||b.by!==actor)return reply(200,{matched,bound:false});
+    // A reviewer observing a match cannot trigger an automatic binding for someone else.
+    for(let i=0;i<3;i++){
+      await storage.snapshot('Submissions',{proofFinalize:true});
+      const result=await storage.approveBindingProof(b);
+      if(result==='bound')return reply(200,{matched:true,bound:true});
+      if(result==='claimed')return reply(200,{matched:true,bound:false,claimed:true});
+      if(result==='changed')return reply(409,{error:'binding_changed'});
+    }
+    return reply(409,{error:'binding_changed'});
   }catch{return reply(503,{error:'unavailable'});}
 }
