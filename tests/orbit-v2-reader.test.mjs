@@ -117,3 +117,25 @@ test('uses validated inline profile capabilities without a second identity reque
   assert.deepEqual(workspace.capabilities,{submissionsWrite:true,mailPreview:true})
   assert.deepEqual(seen,['/api/oj/profile','/api/oj/records'])
 })
+
+test('tickets use only the current OAuth origin and reject records outside member scope',async()=>{
+  const id='12345678-1234-4234-8234-123456789abc',event={id,by:user.id,login:user.login,kind:'create',text:'test',status:null,at:100}
+  const row={id,author:user.id,login:user.login,title:'Help',category:'question',status:'open',revision:1,createdAt:100,updatedAt:100}
+  let wrong=false
+  const reader=createOrbitV2Reader({enabled:true,pageUrl:'https://test-oj.example/app',fetchImpl:async(url,opts)=>{
+    assert.equal(url.origin,'https://test-oj.example');assert.equal(opts.credentials,'same-origin');assert.equal(opts.cache,'no-store')
+    assert.ok(!new Headers(opts.headers).has('Authorization'))
+    if(url.pathname==='/api/oj/profile')return json({me:user,roster:{members:[user]},capabilities:{tickets:true}})
+    assert.equal(url.pathname,'/api/oj/tickets')
+    if(opts.method==='POST'){const v=JSON.parse(opts.body);return json({id:v.id,ticket:id})}
+    const ticket={...row,author:wrong?'999':user.id}
+    return json(url.search?{ticket,events:[event],canManage:false,canPost:true}:{items:[ticket],nextOffset:null,canManage:false,canPost:true})
+  }})
+  assert.equal((await reader.profile()).capabilities.tickets,true)
+  assert.equal((await reader.ticketList(user.id)).items[0].id,id)
+  assert.equal((await reader.ticketDetail(id,user.id)).events[0].text,'test')
+  assert.equal((await reader.ticketWrite({id,op:'create',title:'Help',category:'question',text:'test'})).ticket,id)
+  wrong=true
+  await assert.rejects(()=>reader.ticketList(user.id),/工单数据格式无效/)
+  await assert.rejects(()=>reader.ticketDetail(id,user.id),/工单数据格式无效/)
+})

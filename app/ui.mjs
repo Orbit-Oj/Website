@@ -32,7 +32,7 @@ const art=`<svg class="art" viewBox="0 0 470 250" aria-hidden="true">
 <path fill="white" d="M193 52l2 8 8 2-8 2-2 8-2-8-8-2 8-2zM369 156l2 7 7 2-7 2-2 7-2-7-7-2 7-2z"/></svg>`
 let token='',me=null,mailAccess=false,roster={members:[]},records=empty('Submissions'),mail=empty('Mail'),bank=[...seeds],secret=null,allReleases=[],update=null
 let page='home',filter={q:'',oj:'',tag:'',difficulty:'',hide:false},active='',part='',thread='',localPage=1,noticeTimer
-const pages={home:['home','主页'],bank:['book','题库'],lists:['list','训练题单'],contest:['bars','比赛'],logs:['chart','评测记录'],forum:['chat','讨论区'],mail:['mail','站内信'],saved:['star','我的收藏'],user:['user','个人中心'],admin:['shield','管理后台']}
+const pages={home:['home','主页'],bank:['book','题库'],lists:['list','训练题单'],contest:['bars','比赛'],logs:['chart','评测记录'],forum:['chat','讨论区'],mail:['mail','站内信'],tickets:['edit','工单'],saved:['star','我的收藏'],user:['user','个人中心'],admin:['shield','管理后台']}
 const roleName={owner:'站长',admin:'管理员',member:'成员'}
 const storeKey=k=>(orbitCleanMode?'orbit.oauth.live.1.':'orbit.1.')+(me?.id||'guest')+'.'+k
 function local(k,fallback=null){try{return JSON.parse(localStorage.getItem(storeKey(k)))??fallback}catch{return fallback}}
@@ -84,7 +84,7 @@ function dialog(title,html,submit,go='确认'){
 function friendly(e){return e?.message==='Failed to fetch'?'网络不可用，请检查 GitHub 连接。':e.message||'操作失败'}
 function countUnread(){return me?Object.values(mail.threads).filter(t=>t.ids.includes(me.id)).reduce((n,t)=>n+inboxEntry(t,me.id),0):0}
 function render(){
-  if(page==='admin'&&!canOpenAdmin())page='home'
+  if(page==='admin'&&!canOpenAdmin()||page==='tickets'&&!ticketsAvailable())page='home'
   routeShell()
   document.title=(pages[page]?.[1]||(itemOf(active)?itemOf(active).id+' '+itemOf(active).title:'做题'))+' · Orbit OJ'
   if(page==='home')homePage()
@@ -95,6 +95,7 @@ function render(){
   if(page==='logs')logPage()
   if(page==='forum')forumPage()
   if(page==='mail')mailPage()
+  if(page==='tickets')ticketsPage()
   if(page==='user')profilePage()
   if(page==='admin')adminPage()
 }
@@ -631,7 +632,7 @@ async function loadSession(v,cred,stillValid=()=>modal.open){
   localHeaders=saved
   token=cred;roster=v.roster;mail=v.mail;records=v.records;mailAccess=v.mailAccess;orbitActiveCaps=v.capabilities??null
   me={...v.me,links:linksFor(v.me,records)}
-  if(changed){resetManagedMail();resetMemberPermissionsUi();orbitV2Reader?.resetLazyCatalog();if(orbitCleanMode){liveMailRequest=null;liveRecordsRequest=null;orbitMailboxPhase='idle';orbitRecordsPhase='idle'}setPrefs();currentList=contestId=currentTopic='';taskReturn='bank'}
+  if(changed){resetManagedMail();resetMemberPermissionsUi();resetTicketsUi();orbitV2Reader?.resetLazyCatalog();if(orbitCleanMode){liveMailRequest=null;liveRecordsRequest=null;orbitMailboxPhase='idle';orbitRecordsPhase='idle'}setPrefs();currentList=contestId=currentTopic='';taskReturn='bank'}
   if(!canManageMemberPermissions())resetMemberPermissionsUi()
   if(v.bank!==sharedCatalog){sharedCatalog=v.bank;assemble()}
   else if(changed){
@@ -647,7 +648,7 @@ async function loadSession(v,cred,stillValid=()=>modal.open){
   return true
 }
 function logout(){
-  resetManagedMail();resetMemberPermissionsUi()
+  resetManagedMail();resetMemberPermissionsUi();resetTicketsUi()
   cancelOAuthMailboxRestore();oauthMailboxLocked=null
   session++;autoLoginRun++;orbitMailReadRun++;secret=null;deviceRememberKey=null;token='';me=null;mailAccess=false;mail=empty('Mail');records=empty('Submissions');roster={members:[]}
   orbitV2Reader?.resetLazyCatalog();liveRefresh=null;liveMailRequest=null;liveRecordsRequest=null;orbitMailboxPhase='idle';orbitRecordsPhase='idle';orbitActiveCaps=null;orbitCatalogPhase='';pending.clear();modal.close();modal.innerHTML='';sharedCatalog=null;localHeaders=[];assemble();restorePacks();active='';part='';thread='';statusLine='';statusFailed=false
@@ -663,6 +664,7 @@ function liveRefreshIcon(){
 async function refreshLive(){
   if(!me||liveRefresh)return
   if(page==='mail'&&managedMailSelected())return refreshSelectedManagedMail()
+  if(page==='tickets'&&ticketsAvailable())return refreshTickets()
   const serial=session,who=me.id,ticket={},current=()=>session===serial&&me?.id===who&&liveRefresh===ticket
   liveRefresh=ticket
   const syncIcon=$('.top [data-a="refresh"]')
@@ -1150,6 +1152,7 @@ async function act(action,button){
   if(a==='nav'){
     if(k==='mail'&&managedMailAvailable())managedMail.pane='new'
     if(k==='admin'&&!canOpenAdmin())return
+    if(k==='tickets'){if(!ticketsAvailable())return;resetTicketsUi()}
     if(k==='bank'||k==='saved')matchClear()
     if(k==='lists')currentList=''
     if(k==='contest')contestId=''
@@ -1158,6 +1161,7 @@ async function act(action,button){
     go(k);return
   }
   if(a.startsWith('adminPermissions')){await memberPermissionsAction(a,k);return}
+  if(a.startsWith('ticket-')){await ticketsAction(a,k);return}
   if(a.startsWith('managedMail')){await managedMailAction(a,k);return}
   if(a.startsWith('admin-')){await adminAction(a,k);return}
   await portalAction(a,k)

@@ -3,7 +3,7 @@ const memberPermissionLabels={
   basicAccess:['基本访问','关闭后该成员不能进入新版成员区；公开页面仍可访问。'],
   managedMail:['新版信箱','控制新版信箱，不改变旧加密信箱权限。'],
   discussionPost:['讨论区发帖与回复','关闭后可读，但不能发帖或回复。'],
-  postTickets:['发布工单（预留）','目前仅保存设置，工单功能尚未上线。']
+  postTickets:['发布工单','工单功能启用后，关闭此权限仍可查看自己的工单，但不能新建或补充回复。管理员处理权限独立。']
 }
 let memberPermissionsState=null
 function resetMemberPermissionsUi(){memberPermissionsState=null}
