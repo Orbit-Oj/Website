@@ -27,7 +27,14 @@ for (const name of expected) {
       outfile:fileURLToPath(new URL(name,dist)),bundle:true,format:'esm',
       platform:'browser',target:'es2022',legalComments:'inline',logLevel:'warning'});
   } else if(name==='preview.html') {
-    execFileSync(process.execPath,[fileURLToPath(new URL('../build.mjs',import.meta.url)),'--auth-v2-read',fileURLToPath(new URL(name,dist))],{stdio:'inherit',env:{...process.env,ORBIT_FAST_INDEX_SHA256:fastIndex.digest,ORBIT_FAST_INDEX_STARTER:fastIndex.starter,ORBIT_SPLIT_RENDERER:'1'}});
+    const artifactNames=['_worker.js','index.html','login.css','login.mjs','network-mode.mjs','helper-edge-privacy.html',helperPackageName,'public-index.bin'];
+    const deployHash=createHash('sha256');
+    for(const asset of artifactNames){
+      const digest=createHash('sha256').update(await readFile(new URL(asset,dist))).digest('hex');
+      deployHash.update(asset+':'+digest+'\n');
+    }
+    deployHash.update(await readFile(new URL('./public/app-cache-sw.js',import.meta.url)));
+    execFileSync(process.execPath,[fileURLToPath(new URL('../build.mjs',import.meta.url)),'--auth-v2-read',fileURLToPath(new URL(name,dist))],{stdio:'inherit',env:{...process.env,ORBIT_FAST_INDEX_SHA256:fastIndex.digest,ORBIT_FAST_INDEX_STARTER:fastIndex.starter,ORBIT_SPLIT_RENDERER:'1',ORBIT_DEPLOYMENT_SHA256:deployHash.digest('hex')}});
   } else if(name==='app-cache-sw.js'){
     const digest=createHash('sha256').update(await readFile(new URL('preview.html',dist))).digest('hex');
     const template=await readFile(new URL('./public/app-cache-sw.js',import.meta.url),'utf8');
