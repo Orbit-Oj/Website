@@ -1,5 +1,5 @@
 
-const helperMinimumVersion='0.8.0'
+const helperMinimumVersion='0.9.0'
 const helperDownloadPath='/orbit-oj-helper.zip'
 const helperVersionPattern=/^\d{1,4}(?:\.\d{1,4}){2,3}$/
 function helperAtLeast(version,required){
@@ -117,6 +117,7 @@ async function assistantRequest(type,body,timeout=6000,stillAllowed=()=>true){
   const copies=await probeOrbitHelper(450)
   if(!stillAllowed())throw Error('当前账号、绑定或操作已变化，请重新发起。')
   if(copies.length>1)throw Error('检测到多个助手。请停用旧版并刷新页面后重试。')
+  if(type==='ORBIT_OJ_YBT_RESULTS'&&body.action&&(!copies[0]||!helperAtLeast(copies[0].version,'0.9.0')))throw Error('请先安装或更新到 0.9.0 版 Orbit OJ Helper，并刷新本页面。')
   if(copies[0]?.edition==='edge-store')type=type.replace('ORBIT_OJ_','ORBIT_OJ_EDGE_STORE_')
   const nonce=uuid()
   return new Promise((resolve,reject)=>{
@@ -351,8 +352,11 @@ function localYbtRows(){
   }
   return out
 }
+function ybtScanButton(action,label){
+  return `<button type="button" class="btn" data-a="${action}" data-orbit-ybt-results>${ico('sync',16)}${h(label)}</button>`
+}
 function ybtResultsButton(){
-  return /^Uid[1-9]\d{0,14}$/.test(me?.links?.ybt??'')?btn('ybtResultSync','同步一本通成绩','sync')+(ybtCloudReady()&&Number.isSafeInteger(records.sync?.['ybt:'+me.links.ybt.toLowerCase()]?.next)?btn('ybtResultResume','继续上次同步','sync'):''):''
+  return /^Uid[1-9]\d{0,14}$/.test(me?.links?.ybt??'')?ybtScanButton('ybtResultSync','同步一本通成绩')+(ybtCloudReady()&&Number.isSafeInteger(records.sync?.['ybt:'+me.links.ybt.toLowerCase()]?.next)?ybtScanButton('ybtResultResume','继续上次同步'):''):''
 }
 let ybtCloudRun=false
 const ybtCloudReady=()=>!!(orbitV2Reader&&me?.links?.ybt&&orbitActiveCaps?.ybtResults===true)
@@ -361,34 +365,50 @@ async function syncYbtCloud(resume=false){
   const who=me.id,handle=validHandle('ybt',me.links.ybt),live=session
   const savedCursor=records.sync?.['ybt:'+handle.toLowerCase()]?.next
   let cursor=resume&&Number.isSafeInteger(savedCursor)?savedCursor:0
-  dialog('同步一本通成绩',`<p>正在读取已绑定账号 ${h(handle)} 的公开评测记录；每页最多 20 条，间隔约 6 秒。同步的成绩和公开测试点将向 Orbit OJ 成员公开，不需要原站账户密码。</p><p role="status" data-ybt-cloud-status>准备读取…</p><p class="sub">关闭此窗口可停止后续翻页；已成功入库的页面会保留。</p>`)
+  dialog('同步一本通成绩',`<p>使用当前浏览器中已登录的本人一本通账号 ${h(handle)}，助手在后台读取记录，每页约 6.5 秒。成绩及测试点将向 Orbit OJ 成员公开，标注外站记录（本机同步），不计入比赛排名。</p><p role="status" data-ybt-cloud-status>准备读取…</p><p class="sub">若登录失效，请在原站登录本人账号后重新同步。关闭窗口停止后续翻页，已保存页面会保留。</p>`)
   const status=modal.querySelector('[data-ybt-cloud-status]')
   const current=()=>session===live&&me?.id===who&&me?.links?.ybt===handle
   const running=()=>current()&&modal.open&&modal.contains(status)
   ybtCloudRun=true
-  let pages=0,count=0,notice='',next=cursor
+  let pages=0,count=0,notice='',next=cursor,runId=null,loginRequired=false
   const fingerprints=new Set()
   try{
     while(running()&&cursor!==null&&pages<100){
       status.textContent=`正在读取第 ${cursor/20+1} 页… 已完成 ${pages} 页，核对 ${count} 条记录。`
-      const started=Date.now()
-      const hit=await orbitV2Reader.ybtResult({id:uuid(),cursor})
+      const localPage=await assistantRequest('ORBIT_OJ_YBT_RESULTS',
+        runId?{action:'page',runId,cursor}:{action:'start',handle,cursor},45000,running)
+      if(isId(localPage?.runId))runId=localPage.runId
+      if(!running())break
+      if(!localPage?.ok){
+        loginRequired=localPage?.code==='login_required'
+        throw Error(({login_required:'未确认原站已登录本人账号，请先在一本通登录与绑定一致的账号。',filter_mismatch:'原站用户名筛选失效或出现他人记录，已停止。',page_changed:'原站页面暂不可识别，请检查原站后重试。',busy:'已有同步任务，请稍后重试。',expired:'本机同步会话已结束，请重新发起。'})[localPage?.code]||'读取原站记录失败。')
+      }
+      check(runId&&Array.isArray(localPage.rows)&&localPage.rows.length<=20&&localPage.rows.every(r=>r?.uid===handle)&&
+        (localPage.next===null||localPage.next===cursor+20),'本机助手版本过旧或回执无效，请更新后重试。')
+      const signature=JSON.stringify(localPage.rows.map(r=>r.rid).sort())
+      if(fingerprints.has(signature)&&localPage.rows.length){notice='原站重复返回同一批记录，已停止。';break}
+      fingerprints.add(signature)
+      if(!running())break
+      const hit=await orbitV2Reader.ybtResult({id:uuid(),cursor,handle,rows:localPage.rows,next:localPage.next})
       pages++;count+=hit.count;next=hit.next
       if(!running())break
-      if(fingerprints.has(hit.pageFingerprint)&&hit.count){notice='原站重复返回同一批记录，已停止。';break}
-      fingerprints.add(hit.pageFingerprint)
       status.textContent=`已完成 ${pages} 页，核对 ${count} 条记录。${hit.summary}`
       cursor=hit.next
-      if(cursor!==null&&pages<100)await new Promise(resolve=>setTimeout(resolve,Math.max(0,6500-(Date.now()-started))))
+      // Allow the cloud write to complete before starting the next read.
+      // The helper independently spaces actual upstream navigations by 6.5s.
+      if(cursor!==null&&pages<100)await new Promise(resolve=>setTimeout(resolve,5500))
     }
     if(running())status.textContent=notice||`已同步 ${pages} 页，共核对 ${count} 条记录。${next===null?'已到达最后一页。':'已保存进度，可继续同步。'}`
-  }catch(e){if(running())status.textContent=(e.status===429?'原站请求受限，稍后可继续。':e.message)+' 已完成 '+pages+' 页，已成功入库的记录不会丢失。'}
+  }catch(e){if(running())status.textContent=(e.status===429?'同步频率受限，稍后可继续。':e.message)+' 已完成 '+pages+' 页，已成功入库的记录不会丢失。'}
   finally{
+    if(runId)try{await assistantRequest('ORBIT_OJ_YBT_RESULTS',{action:'stop',runId},2500)}catch{}
     try{
       if(current()){
         const updated=await orbitV2Reader.records()
         if(current()){records=updated;if(page==='logs')logPage()}
-        if(running()&&next!==null&&pages>0)status.insertAdjacentHTML('afterend',btn('ybtResultResume','继续同步','sync'))
+        if(running()&&next!==null&&pages>0)status.insertAdjacentHTML('afterend',ybtScanButton('ybtResultResume','继续同步'))
+        if(running()&&loginRequired)status.insertAdjacentHTML('afterend','<div class="actions">'+ext('https://ybt.ssoier.cn/login0.php','登录一本通')+ybtScanButton(pages?'ybtResultResume':'ybtResultSync','登录后重试')+'</div>')
+        if(running()&&status.textContent.includes('0.9.0'))status.insertAdjacentHTML('afterend','<div class="actions">'+btn('helperSetup','更新本机助手','dl')+'</div>')
       }
     }catch{if(running())status.textContent+=' 暂未刷新评测记录，可稍后手动刷新。'}
     ybtCloudRun=false

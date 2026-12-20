@@ -37,7 +37,7 @@ test('Edge and legacy artifacts are distinct and deterministic; only Edge strips
     assert.deepEqual(edgeZip,await buildEdgeHelper(join(path,'edge2.zip')))
     const edge=entries(edgeZip), normal=entries(zip)
     const m=JSON.parse(edge.get('manifest.json'))
-    assert.equal(m.version,'0.8.1')
+    assert.equal(m.version,'0.9.0')
     assert.deepEqual(m.permissions,['storage','tabs'])
     assert.equal(normal.has('vault-service.mjs'),true)
     assert.ok(JSON.parse(normal.get('manifest.json')).permissions.includes('scripting'))

@@ -52,12 +52,15 @@ window.addEventListener('click',event=>{
 },true)
 window.addEventListener('message',async event=>{
   if(!trustedOrbit||event.source!==window||event.origin!==location.origin||event.data?.type!=='ORBIT_OJ_YBT_RESULTS')return
-  const {nonce,handle}=event.data
-  if(typeof nonce!=='string'||nonce.length>80)return
-  if(!ybtApprovedAt||Date.now()-ybtApprovedAt>3500)return
-  ybtApprovedAt=0
+  const {nonce,handle,action,runId,cursor}=event.data
+  if(typeof nonce!=='string'||nonce.length>80||![undefined,'start','page','stop'].includes(action))return
+  if(action===undefined||action==='start'){
+    if(!ybtApprovedAt||Date.now()-ybtApprovedAt>3500)return
+    ybtApprovedAt=0
+  }
   try{
-    const answer=await chrome.runtime.sendMessage({type:'readVisibleYbt',handle,confirmation:'workbench'})
+    const answer=await chrome.runtime.sendMessage(action===undefined?{type:'readVisibleYbt',handle,confirmation:'workbench'}:
+      {type:'ybtHistory',action,handle,runId,cursor,...(action==='start'?{confirmation:'workbench'}:{})})
     window.postMessage({type:'ORBIT_OJ_REPLY',nonce,answer},location.origin)
   }catch(e){window.postMessage({type:'ORBIT_OJ_REPLY',nonce,answer:{ok:false,message:String(e.message)}},location.origin)}
 })

@@ -33,10 +33,93 @@ async function openOriginal(source){
   if(!Number.isInteger(tab?.id))throw Error('未能创建原站后台标签页')
   return tab
 }
+const ybtSessionKey='ybt-history-session'
+const ybtLastKey='ybt-history-last'
+let ybtBusy=false
+const ybtValidCursor=n=>Number.isSafeInteger(n)&&n>=0&&n<=19980&&n%20===0
+const ybtUid=h=>typeof h==='string'&&/^Uid[1-9]\d{0,14}$/.test(h)
+const ybtFilter=h=>typeof h==='string'&&/^[A-Za-z0-9_][A-Za-z0-9_.-]{0,31}$/.test(h)
+const ybtDelay=ms=>new Promise(resolve=>setTimeout(resolve,ms))
+const ybtStatus=(filter,cursor)=>'https://ybt.ssoier.cn/status.php?'+new URLSearchParams({start:String(cursor),showname:filter,showpid:'',showres:'',showlang:''})
+async function clearYbt(state){
+  await chrome.storage.session.remove(ybtSessionKey)
+  if(!state||!Number.isInteger(state.tab))return
+  try{
+    const tab=await chrome.tabs.get(state.tab)
+    // Only close a background tab created for this scan. If the person opened it,
+    // don't take their current browsing page away.
+    if(!tab.active&&((tab.url==='about:blank')||new URL(tab.url||tab.pendingUrl).origin==='https://ybt.ssoier.cn'))await chrome.tabs.remove(state.tab)
+  }catch{}
+}
+async function ybtRead(state,cursor,filter,resolveAlias=false){
+  const last=await get(ybtLastKey)||0
+  if(Date.now()-last<6500)await ybtDelay(6500-(Date.now()-last))
+  const now=Date.now(),url=ybtStatus(filter,cursor)
+  if(now>state.expires)return {ok:false,code:'expired'}
+  await chrome.storage.session.set({[ybtLastKey]:now})
+  await chrome.tabs.update(state.tab,{url})
+  const until=Date.now()+14000
+  while(Date.now()<until){
+    const tab=await chrome.tabs.get(state.tab)
+    if(tab.status==='complete'&&!tab.pendingUrl&&tab.url){
+      if(tab.url!==url){
+        if(new URL(tab.url).origin==='https://ybt.ssoier.cn'&&new URL(tab.url).pathname==='/login0.php')return {ok:false,code:'login_required'}
+        if(!tab.url.startsWith('about:')&&new URL(tab.url).origin!=='https://ybt.ssoier.cn')return {ok:false,code:'page_changed'}
+      }else{
+        try{
+          const data=await chrome.tabs.sendMessage(state.tab,{type:'ybtSessionPage',handle:state.handle,filter,cursor,resolveAlias},{frameId:0})
+          if(data?.ok===true&&Array.isArray(data.rows)&&data.rows.length<=20&&
+            (data.next===null||data.next===cursor+20)&&data.rows.every(r=>r?.uid===state.handle))return data
+          return {ok:false,code:['login_required','filter_mismatch','page_changed','use_username'].includes(data?.code)?data.code:'page_changed',
+            ...(['filter_mismatch','use_username'].includes(data?.code)&&ybtFilter(data.filter)?{filter:data.filter}:{})}
+        }catch{/* Wait for the content script to attach, without re-requesting the page. */}
+      }
+    }
+    await ybtDelay(250)
+  }
+  return {ok:false,code:'page_changed'}
+}
+async function ybtHistory(message,sender){
+  if(!fromOrbit(sender.url)||!sender.tab||sender.frameId!==0)return {ok:false,code:'denied'}
+  if(ybtBusy)return {ok:false,code:'busy'}
+  ybtBusy=true
+  let state
+  try{
+    state=await get(ybtSessionKey)
+    if(message.action==='stop'){
+      if(state?.sourceTab===sender.tab.id&&state.id===message.runId)await clearYbt(state)
+      return {ok:true}
+    }
+    if(message.action==='start'){
+      if(message.confirmation!=='workbench'||!ybtUid(message.handle)||!ybtValidCursor(message.cursor))return {ok:false,code:'denied'}
+      if(state&&state.expires>Date.now()&&state.sourceTab!==sender.tab.id)return {ok:false,code:'busy'}
+      if(state)await clearYbt(state)
+      const tab=await openOriginal(sender.tab)
+      state={id:crypto.randomUUID(),sourceTab:sender.tab.id,tab:tab.id,handle:message.handle,filter:message.handle,next:message.cursor,expires:Date.now()+20*60*1000}
+      await chrome.storage.session.set({[ybtSessionKey]:state})
+    }else if(message.action!=='page'||!state||state.sourceTab!==sender.tab.id||state.id!==message.runId||!ybtValidCursor(message.cursor)||state.next!==message.cursor||state.expires<Date.now()){
+      return {ok:false,code:'expired'}
+    }
+    let answer=await ybtRead(state,message.cursor,state.filter,message.action==='start')
+    if(message.action==='start'&&['filter_mismatch','use_username'].includes(answer.code)&&ybtFilter(answer.filter)&&answer.filter!==state.filter){
+      // A nickname read from the verified logged-in user's menu is the only
+      // permitted alternative; never guess one or try a global records scan.
+      state.filter=answer.filter
+      answer=await ybtRead(state,message.cursor,state.filter)
+    }
+    if(!answer.ok){await clearYbt(state);return {ok:false,code:answer.code}}
+    const result={ok:true,runId:state.id,rows:answer.rows,next:answer.next}
+    if(answer.next===null)await clearYbt(state)
+    else await chrome.storage.session.set({[ybtSessionKey]:{...state,next:answer.next}})
+    return result
+  }catch{if(state)await clearYbt(state);return {ok:false,code:'page_changed'}}
+  finally{ybtBusy=false}
+}
 chrome.runtime.onMessage.addListener((message,sender,reply)=>{
   ;(async()=>{
     if(!message||typeof message!=='object')return {ok:false}
     if(message.type==='vault')return handleVaultMessage(message,sender)
+    if(message.type==='ybtHistory')return ybtHistory(message,sender)
     if(message.type==='readVisibleYbt'){
       if(!fromOrbit(sender.url)||!sender.tab||sender.frameId!==0||message.confirmation!=='workbench')throw Error('请在 Orbit 本人点击同步')
       const handle=message.handle
@@ -127,6 +210,8 @@ chrome.runtime.onMessage.addListener((message,sender,reply)=>{
 chrome.tabs.onUpdated.addListener((tab,change)=>{
   if(!change.url)return
   void (async()=>{
+    const scan=await get(ybtSessionKey)
+    if(scan?.sourceTab===tab&&!fromOrbit(change.url))await clearYbt(scan)
     const state=await stateForTab(tab)
     if(!state||['closed','cancelled'].includes(state.phase))return
     let u;try{u=new URL(change.url)}catch{return}
@@ -144,6 +229,8 @@ chrome.tabs.onUpdated.addListener((tab,change)=>{
 })
 chrome.tabs.onRemoved.addListener(tab=>{
   void (async()=>{
+    const scan=await get(ybtSessionKey)
+    if(scan&&(scan.sourceTab===tab||scan.tab===tab))await clearYbt(scan)
     const state=await stateForTab(tab)
     if(state)await publish(state,'closed')
     await chrome.storage.session.remove([key(tab),pointer(tab)])
