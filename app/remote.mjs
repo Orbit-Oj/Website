@@ -18,18 +18,21 @@ function orbitHelperDesktop(){
 function probeOrbitHelper(timeout=900){
   return new Promise(resolve=>{
     const nonce=uuid()
-    let timer
-    function done(version){
-      clearTimeout(timer);window.removeEventListener('message',receive);resolve(version)
+    const copies=[]
+    let timer,settle
+    function done(){
+      clearTimeout(timer);clearTimeout(settle);window.removeEventListener('message',receive);resolve(copies)
     }
     function receive(event){
       const info=event.data
       if(event.source!==window||event.origin!==location.origin||info?.type!=='ORBIT_OJ_HELPER_INFO'||
         info.nonce!==nonce||info.protocol!==1||typeof info.version!=='string'||!helperVersionPattern.test(info.version))return
-      done(info.version)
+      copies.push({version:info.version,edition:info.edition==='edge-store'?'edge-store':'zip'})
+      if(copies.length>1)done()
+      else settle=setTimeout(done,180)
     }
     window.addEventListener('message',receive)
-    timer=setTimeout(()=>done(null),timeout)
+    timer=setTimeout(done,timeout)
     window.postMessage({type:'ORBIT_OJ_HELPER_PROBE',nonce},location.origin)
   })
 }
@@ -42,13 +45,25 @@ async function configureOrbitHelper(autoDownload){
   }
   dialog(title,'<p role="status" id="helperProbeStatus">正在检测本机助手…</p>')
   const status=modal.querySelector('#helperProbeStatus')
-  const version=await probeOrbitHelper()
+  const copies=await probeOrbitHelper()
+  const {version}=copies[0]||{}
   if(!modal.open||!modal.contains(status))return
+  if(copies.length>1){
+    dialog(title,'<p role="alert">检测到多个助手，请在浏览器扩展管理中停用旧版，不要卸载，以保留本地数据。刷新 Orbit OJ 后再检测。</p>')
+    return
+  }
   if(version&&helperAtLeast(version,helperMinimumVersion)){
     dialog(title,`<p role="status">已连接 Orbit OJ Helper ${h(version)}，无需额外配置。</p><p>使用前先绑定 OJ 账号，并在原站登录本人账号。检查和连接不会提交代码。</p>`)
     return
   }
   const edge=/Edg\//.test(navigator.userAgent), extensions=edge?'edge://extensions':'chrome://extensions'
+  if(edge&&edgeStoreListing){
+    dialog(title,`<p role="status">前往 Microsoft Edge 加载项安装 Orbit OJ Helper。浏览器会要求你确认。</p>
+      <p>如果以前用过 ZIP 版，请先在 <code>edge://extensions</code> 停用它，不要卸载，以保留本地数据。商店版不带保险库，也不会迁移旧密码。</p>
+      <p>安装后刷新 Orbit OJ，再点「配置 Orbit OJ Helper」。</p>
+      <div class="actions"><a class="btn primary" href="${h(edgeStoreListing)}" target="_blank" rel="noopener noreferrer">在 Edge 加载项安装</a><a class="btn" href="${helperDownloadPath}" download="Orbit-OJ-Helper.zip">改用 ZIP</a>${btn('helperRecheck','重新检测','sync')}</div>`)
+    return
+  }
   const guide=edge?'https://learn.microsoft.com/en-us/microsoft-edge/extensions-chromium/getting-started/extension-sideloading':'https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world#load-unpacked'
   dialog(title,`<p role="status">${version?'已检测到 '+h(version)+'，请更新本机助手。':'未检测到新版助手。若已安装，请确认启用并刷新页面。'}</p>
     <ol><li>下载并解压 ZIP。在地址栏打开 <code>${extensions}</code>，开启开发者模式。</li>
@@ -96,7 +111,13 @@ function applyAssistantStatus(id,phase,resumeAvailable=false){
   if(v.phase!==phase&&['requested','returned','closed'].includes(phase)&&document.visibilityState==='visible')queueMicrotask(syncReturnedOriginalResult)
   return true
 }
-function assistantRequest(type,body,timeout=6000){
+async function assistantRequest(type,body,timeout=6000,stillAllowed=()=>true){
+  // Only the selected edition receives a job. Store messages are invisible
+  // to old ZIP bridges (including releases without a configuration probe).
+  const copies=await probeOrbitHelper(450)
+  if(!stillAllowed())throw Error('当前账号、绑定或操作已变化，请重新发起。')
+  if(copies.length>1)throw Error('检测到多个助手。请停用旧版并刷新页面后重试。')
+  if(copies[0]?.edition==='edge-store')type=type.replace('ORBIT_OJ_','ORBIT_OJ_EDGE_STORE_')
   const nonce=uuid()
   return new Promise((resolve,reject)=>{
     const timer=setTimeout(()=>{window.removeEventListener('message',on);reject(Error('未收到本机助手响应。请先查看原站窗口，勿重复提交。'))},timeout)
@@ -110,7 +131,7 @@ async function assistantControl(action,quiet=false){
   if(!v)return
   const live=session,who=me.id
   try{
-    const r=await assistantRequest('ORBIT_OJ_CONTROL',{id:v.id,action})
+    const r=await assistantRequest('ORBIT_OJ_CONTROL',{id:v.id,action},6000,()=>live===session&&me?.id===who&&activeAssistantJob()?.id===v.id)
     if(live!==session||me?.id!==who)return
     if(!r?.ok){if(!quiet)toast(r?.message||'助手窗口已失效，请查看原站记录。');return}
     applyAssistantStatus(r.id,r.phase,r.resumeAvailable)
@@ -128,11 +149,12 @@ async function submitRemote(){
   if(!handle){bindingBox(x.oj);return}
   const code=validateSource($('#code').value), sessionAtStart=session, who=me.id
   const stillOwn=()=>session===sessionAtStart&&me?.id===who&&me?.links?.[x.oj]===handle
-  dialog('本机助手 · '+platName[x.oj],`<p>${h(x.id)} · ${h(handle)} · C++17</p><p>助手会使用不切换焦点的本机后台标签页。在此处确认将本次代码交给原站处理一次；需要登录或验证时才提示打开原站，完成后可继续原任务。不会自动归档代码。</p><small>${x.oj==='ybt'?'一本通只协助登录和核对、填写原站表单，最后请本人在原站提交。':''}需要桌面 Chrome/Edge 安装最新版 Orbit 本机助手。手机或未安装助手时，请使用手动提交。</small><div class="actions">${ext('https://github.com/Orbit-Oj/Website/tree/main/extension','获取提交助手')}</div><label class="flex"><input type="checkbox" name="practice" required> 这是已结束的比赛题或普通练习题。</label>`,async d=>{
+  dialog('本机助手 · '+platName[x.oj],`<p>${h(x.id)} · ${h(handle)} · C++17</p><p>助手会使用不切换焦点的本机后台标签页。在此处确认将本次代码交给原站处理一次；需要登录或验证时才提示打开原站，完成后可继续原任务。不会自动归档代码。</p><small>${x.oj==='ybt'?'一本通只协助登录和核对、填写原站表单，最后请本人在原站提交。':''}需要桌面 Chrome/Edge 安装最新版 Orbit 本机助手。手机或未安装助手时，请使用手动提交。</small><div class="actions">${orbitCleanMode?btn('helperSetup','配置 Orbit OJ Helper','arc'):ext('https://github.com/Orbit-Oj/Website/tree/main/extension','获取提交助手')}</div><label class="flex"><input type="checkbox" name="practice" required> 这是已结束的比赛题或普通练习题。</label>`,async d=>{
     check(d.get('practice')==='on','请确认用于练习')
     check(stillOwn(),'登录账号或绑定已变化，请重新发起')
     const since=Math.floor(Date.now()/1000)
-    const result=await assistantRequest('ORBIT_OJ_REQUEST',{job:{oj:x.oj,id:x.id,url:x.url,handle,code}},25000)
+    const form=modal.querySelector('form')
+    const result=await assistantRequest('ORBIT_OJ_REQUEST',{job:{oj:x.oj,id:x.id,url:x.url,handle,code}},25000,()=>stillOwn()&&modal.open&&modal.contains(form))
     if(!stillOwn())return
     check(result?.ok,result?.message||'本机助手暂时不可用')
     rememberOriginalAttempt(x,since,true)
@@ -345,7 +367,7 @@ async function ybtResultRead(){
   button.disabled=true
   status.textContent='正在读取已打开的记录页…'
   try{
-    const answer=await assistantRequest('ORBIT_OJ_YBT_RESULTS',{handle})
+    const answer=await assistantRequest('ORBIT_OJ_YBT_RESULTS',{handle},6000,()=>s===session&&me?.id===who&&me?.links?.ybt===handle&&modal.open&&modal.contains(button))
     if(s!==session||me?.id!==who||me?.links?.ybt!==handle||!modal.open||!modal.contains(button))return
     check(answer?.ok&&Array.isArray(answer.rows)&&answer.rows.length<=30,answer?.message||'无法读取一本通记录页。')
     const incoming=new Map()

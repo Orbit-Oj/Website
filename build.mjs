@@ -2,6 +2,7 @@ import {readFileSync as read, writeFileSync as write} from 'node:fs'
 import {createHash} from 'node:crypto'
 import {dirname,resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
+import {edgeHelperStoreURL} from './tools/edge-helper-listing.mjs'
 import {mkdirSync} from 'node:fs'
 import {statementVendors,statementRuntimeName,statementRuntimeHash} from './tools/statement-runtime.mjs'
 const load=path=>read(new URL(path,import.meta.url),'utf8')
@@ -21,7 +22,8 @@ if(Buffer.byteLength(starterRaw)>96*1024)throw Error('Public starter index too l
 const starter=JSON.parse(starterRaw)
 if(!Array.isArray(starter)||starter.length>1000)throw Error('Invalid public starter index')
 const starterJS=JSON.stringify(starter).replace(/</g,'\\u003c')
-const program='(()=>{\n"use strict";\n'+vendorCode+'const orbitStatementBundle='+JSON.stringify(runtime)+';\nconst orbitReadPreview='+JSON.stringify(orbitReadPreview)+';\nconst fastPublicIndexSha='+JSON.stringify(fastIndexSha)+';\nconst fastPublicStarter='+starterJS+';\nconst seeds='+load('app/seeds.json')+';\n'+modules.map(m=>
+const edgeStoreListing=orbitReadPreview?edgeHelperStoreURL(process.env.ORBIT_EDGE_HELPER_STORE_URL):''
+const program='(()=>{\n"use strict";\n'+vendorCode+'const orbitStatementBundle='+JSON.stringify(runtime)+';\nconst orbitReadPreview='+JSON.stringify(orbitReadPreview)+';\nconst edgeStoreListing='+JSON.stringify(edgeStoreListing)+';\nconst fastPublicIndexSha='+JSON.stringify(fastIndexSha)+';\nconst fastPublicStarter='+starterJS+';\nconst seeds='+load('app/seeds.json')+';\n'+modules.map(m=>
   load(m).replace(/^import .*$/gm,'').replace(/^export /gm,'')).join('\n')+'\n})();'
 new Function(program)
 const sha=createHash('sha256').update(program).digest('base64')

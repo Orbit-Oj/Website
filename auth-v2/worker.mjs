@@ -193,6 +193,13 @@ async function route(req,env,u) {
     if(!r.ok)return reply(404,null);
     return new Response(r.body,{status:r.status,headers:{'Content-Type':'application/octet-stream','Cache-Control':'public, max-age=300','X-Content-Type-Options':'nosniff','Cross-Origin-Resource-Policy':'same-origin'}});
   }
+  if(p==='/helper-edge-privacy.html'||p==='/helper-edge-privacy'){
+    if(!['GET','HEAD'].includes(req.method))return reply(405,null,{Allow:'GET, HEAD'});
+    // Cloudflare Pages serves HTML assets through their canonical extensionless path.
+    const r=await env.ASSETS.fetch(new Request(u.origin+'/helper-edge-privacy',{method:req.method}));
+    if(!r.ok)return reply(404,null);
+    return new Response(r.body,{status:r.status,headers:{...headers,'Content-Type':'text/html; charset=utf-8','Cache-Control':'public, max-age=300','Content-Security-Policy':"default-src 'none'; frame-ancestors 'none'; base-uri 'none'"}});
+  }
   if(assets.has(p)) {
     if(!['GET','HEAD'].includes(req.method)) return reply(405,null,{Allow:'GET, HEAD'});
     // No browser cookies or callback query strings passed to the asset handler.

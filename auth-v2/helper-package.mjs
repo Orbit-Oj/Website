@@ -8,12 +8,20 @@ export async function buildHelperPackage(output,source=new URL('../extension/',i
   const manifest=JSON.parse(await readFile(new URL('manifest.json',source),'utf8'));
   const hasYbtVisible=manifest.content_scripts?.some(script=>script.js?.includes('ybt-visible.js'));
   const entries=hasYbtVisible?[...filenames,'ybt-visible.js']:filenames;
+  const files=await Promise.all(entries.map(async file=>{
+    const url=new URL(file,source),stat=await lstat(url);
+    if(!stat.isFile()||stat.size>256*1024)throw Error('Invalid helper package entry '+file);
+    return [file,await readFile(url)];
+  }));
+  return writeHelperZip(output,files);
+}
+export async function writeHelperZip(output,entries){
   const local=[],directory=[];
   let offset=0;
-  for(const file of entries){
-    const url=new URL(file,source), stat=await lstat(url);
-    if(!stat.isFile()||stat.size>256*1024)throw Error('Invalid helper package entry '+file);
-    const name=Buffer.from(file), original=await readFile(url), data=deflateRawSync(original), crc=crc32(original);
+  for(const [file,original] of entries){
+    if(!/^[A-Za-z0-9][A-Za-z0-9.-]{0,63}$/.test(file)||!Buffer.isBuffer(original)||original.length>256*1024)
+      throw Error('Invalid helper package entry '+file);
+    const name=Buffer.from(file), data=deflateRawSync(original), crc=crc32(original);
     const meta=Buffer.alloc(26);
     meta.writeUInt16LE(20,0); // minimum reader version
     meta.writeUInt16LE(8,4); // DEFLATE

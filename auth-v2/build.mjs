@@ -9,7 +9,7 @@ import {statementRuntime,statementRuntimeName} from '../tools/statement-runtime.
 const flags=process.argv.slice(2);
 if(flags.length&&!(flags.length===1&&flags[0]==='--with-read-preview')) throw Error('Usage: node auth-v2/build.mjs [--with-read-preview]');
 const includePreview=flags.includes('--with-read-preview');
-const expected = new Set(['index.html', 'login.css', 'login.mjs', '_worker.js']);
+const expected = new Set(['index.html', 'login.css', 'login.mjs', '_worker.js', 'helper-edge-privacy.html']);
 if(includePreview){expected.add(helperPackageName);expected.add('preview.html');expected.add('public-index.bin');expected.add('app-cache-sw.js');expected.add(statementRuntimeName);}
 const dist = new URL('./dist/', import.meta.url);
 await mkdir(dist, {recursive:true});
