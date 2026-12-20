@@ -57,7 +57,8 @@ function orbitActionAvailable(a){
   if(!orbitReadPreview)return true
   const name=String(a).split(':',1)[0]
   if(orbitDiscussionActions.has(name))return orbitDiscussionAllowed()&&(name!=='lockTopic'||elevated(me))
-  if(a==='sync:cf')return orbitV2CanSubmit()&&orbitActiveCaps?.cfPracticeImport===true
+  if(a==='sync:cf'||a==='cfResultSync')return orbitV2CanSubmit()&&orbitActiveCaps?.cfPracticeImport===true
+  if(a==='remote')return orbitV2CanSubmit()&&orbitCleanMode
   if(!orbitUnavailableActions.has(name))return true
   return orbitV2CanSubmit()&&orbitPreviewSubmissionActions.has(name)
 }
@@ -366,7 +367,7 @@ async function loadLiveRecords(){
     records=next
     me={...me,links:linksFor(me,records)}
     orbitRecordsPhase='ready'
-    if(orbitActiveCaps?.atResults)queueMicrotask(maybeSyncReturnedAtCoder)
+    if(orbitActiveCaps?.atResults||orbitActiveCaps?.cfPracticeImport)queueMicrotask(maybeSyncReturnedAtCoder)
   }catch(e){
     if(!active()||records!==previous)return
     if(e.status===401){logout();return}
@@ -389,7 +390,7 @@ async function startLiveWorkspace(profile,active){
     if(!active())return
     orbitActiveCaps=caps
     if(!modal.open)render()
-    if(caps.atResults)queueMicrotask(maybeSyncReturnedAtCoder)
+    if(caps.atResults||caps.cfPracticeImport)queueMicrotask(maybeSyncReturnedAtCoder)
   }catch(e){
     if(!active())return
     if(e.status===401){logout();return}
@@ -643,7 +644,7 @@ async function loadSession(v,cred,stillValid=()=>modal.open){
   if(!managedMailAvailable())resetManagedMail()
   void resumeOAuthMailbox()
   render()
-  if(orbitReadPreview&&v.capabilities?.atResults)queueMicrotask(maybeSyncReturnedAtCoder)
+  if(orbitReadPreview&&(v.capabilities?.atResults||v.capabilities?.cfPracticeImport))queueMicrotask(maybeSyncReturnedAtCoder)
   if(changed)rememberRoute(true)
   return true
 }
@@ -915,9 +916,9 @@ function taskPage(){
   <div class="ide-launch"><button type="button" class="btn primary" data-a="openIde" aria-controls="taskIdePanel" aria-expanded="${idePanelOpen}">${idePanelOpen?'跳到 IDE':'打开 IDE'}</button></div>
   <section id="taskIdePanel" aria-label="C++17 本地 IDE" class="panel stack editor-panel"${idePanelOpen?'':' hidden'}><div class="bar wrap"><h3>${ico('code')}　C++17</h3><span class="sub" id="autosave">本机草稿</span><div class="actions">${icon('toStory','返回题面','up','mobile')}<button type="button" class="icon" data-a="editorTheme" aria-label="编辑器浅色背景" aria-pressed="${editMode==='light'}" title="${editorThemeAction(editMode)}">${ico(editMode==='light'?'moon':'sun')}</button>${icon('downloadCode','下载 .cpp 文件','dl')}${btn('closeIde','收起 IDE','','quiet')}</div></div>
   <div class="editor" data-editor-theme="${editMode}"><div class="gutter mono" aria-hidden="true"></div><textarea class="code" data-task="${h(active)}" wrap="off" aria-label="C++17 代码" spellcheck="false" autocorrect="off" autocapitalize="off" id="code">${h(draft)}</textarea></div>
-  <div class="actions">${btn('copy','复制代码')}${originalJudgeHandoffLink(x)}${x.oj==='at'?atResultButton():''}${x.oj==='cf'||!orbitReadPreview&&['at','ybt'].includes(x.oj)?btn('remote','提交评测','next','primary'):''}${btn('archive','归档代码','dl','primary')}</div>
+  <div class="actions">${btn('copy','复制代码')}${originalJudgeHandoffLink(x)}${originalResultButtons(x)}${assistantAvailable(x)?btn('remote','本机助手提交','next'):''}${btn('archive','归档代码','dl','primary')}</div>
   ${ideMarkup(x.id,x.detail)}
-  <div class="note">归档后代码对登录且获邀的小组成员可见，普通成员无法修改。归档不会触发评测。${x.oj==='orbit'?'本题用于离线练习。':x.oj==='lg'?'点击去洛谷提交，原站评测。':x.oj==='at'&&orbitReadPreview?'代码仍在 AtCoder 原站提交。已绑定的账号可在返回后同步公开判定和分数。':x.oj==='ybt'&&orbitReadPreview?'代码只复制到剪贴板，请在一本通原站粘贴并提交。提交间隔和次数以原站提示为准。':'提交评测使用本机浏览器助手；原站评测，提交前核对本人账号。'}</div></section></div>`
+  <div class="note">归档与评测分开：只有主动归档时，代码才会向已获邀成员共享。${x.oj==='orbit'?'本题用于离线练习。':x.oj==='lg'?'洛谷请在原站提交；仅同步公开做题进度，不代表本次评测结果。':x.oj==='ybt'?'一本通请以原站评测结果为准，暂不支持自动同步单次判定。':'已绑定账号可同步原站公开评测记录。登录、验证码与提交确认均在原站完成。'}</div></section></div>`
   const area=$('#code')
   area.style.fontSize=prefs().font+'px';area.style.tabSize=prefs().indent
   const gutter=$('.gutter')
@@ -940,7 +941,7 @@ function taskPage(){
 }
 function logPage(){
   const entries=Object.values(records.records).sort((a,b)=>Date.parse(b.time)-Date.parse(a.time))
-  $('#view').innerHTML=`<div class="bar wrap"><h1>评测记录</h1><div class="actions">${atResultButton()}${me&&elevated(me)?btn('import','导入用户记录','plus','primary'):''}${me?btn('refresh','刷新','sync'):''}</div></div>
+  $('#view').innerHTML=`<div class="bar wrap"><h1>评测记录</h1><div class="actions">${atResultButton()}${cfResultButton()}${me&&elevated(me)?btn('import','导入用户记录','plus','primary'):''}${me?btn('refresh','刷新','sync'):''}</div></div>
   <p class="sub space">${me?'代码向所有已注册成员开放。外站成绩与本地归档分开标注。':'登录后可查看组内代码和已同步的原站记录。'}</p>
   ${statusLine||pending.size?'<div class="note space">'+requestStatusMarkup()+'</div>':''}
   ${entries.length?`<div class="filters space recfilter">
@@ -1207,6 +1208,7 @@ async function act(action,button){
     catch{$('#code').select();toast('代码已选中，请手动复制')}
   }
   if(a==='atSync')return syncAtResult()
+  if(a==='cfResultSync')return syncCfResult()
   if(a==='remote')return submitRemote()
   if(a==='myHistory')return ownHistory(k)
   if(a==='archive'){

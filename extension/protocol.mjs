@@ -1,6 +1,7 @@
 export const SITE='https://orbit-oj.github.io'
+export const LIVE_SITE='https://orbit-oj-auth-lab.pages.dev'
 export function taskJob(raw){
-  if(!raw||typeof raw!=='object'||!['cf','at','ybt'].includes(raw.oj))throw Error('不支持该平台')
+  if(!raw||typeof raw!=='object'||Array.isArray(raw)||Object.keys(raw).length!==5||!['oj','id','handle','code','url'].every(k=>Object.hasOwn(raw,k))||!['cf','at','ybt'].includes(raw.oj))throw Error('不支持该平台')
   const {oj,id,handle,code,url}=raw
   if(typeof code!=='string'||!code.trim()||code.length>30000||/github_pat_|gh[pousr]_[A-Za-z0-9]{20,}|-----BEGIN .*PRIVATE KEY-----/.test(code))throw Error('代码为空、过长或疑似包含密钥')
   if(typeof handle!=='string'||!(oj==='ybt'?/^Uid[1-9]\d{0,14}$/:oj==='at'?/^[A-Za-z0-9_]{1,32}$/:/^[\w.-]{1,32}$/).test(handle))throw Error('请先绑定本人账号')
@@ -20,5 +21,5 @@ export function taskJob(raw){
   }
   return {oj,id,handle,code,origin,contest,problem,destination:origin+path}
 }
-export function fromOrbit(url){try{const u=new URL(url);return u.origin===SITE&&['/Website/','/Website/index.html','/','/index.html'].includes(u.pathname)}catch{return false}}
+export function fromOrbit(url){try{const u=new URL(url);return !u.username&&!u.password&&(u.origin===LIVE_SITE&&u.pathname==='/app'||u.origin===SITE&&['/Website/','/Website/index.html','/','/index.html'].includes(u.pathname))}catch{return false}}
 export function allowedPage(job,url){try{const u=new URL(url);return u.origin===job.origin&& (job.oj==='at'?u.pathname==='/contests/'+job.contest+'/submit':job.oj==='cf'?u.pathname==='/contest/'+job.contest+'/submit':u.pathname==='/problem_show.php'&&u.searchParams.get('pid')===job.problem||u.pathname==='/submit.php'&&u.searchParams.get('pid')===job.problem)}catch{return false}}

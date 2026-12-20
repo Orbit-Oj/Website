@@ -70,24 +70,37 @@
   if(!opt){message('找不到可核对的 C++17 选项，请在原站手动选择。');return}
   language.value=opt.value
   language.dispatchEvent(new Event('change',{bubbles:true}))
-  if(q('iframe[src*="captcha"],input[name*="captcha"],.g-recaptcha,.cf-turnstile')){
-    message('原站需要验证，请本人完成。助手没有发送代码。');return
+  // Verification is never copied, read, or submitted by the assistant. If
+  // present, prepare only the source and leave the site's own form to the user.
+  const challenge=()=>!!q('iframe[src*="captcha"],input[name*="captcha"],.g-recaptcha,.cf-turnstile')
+  if(!window.confirm('Orbit OJ 本机助手\n'+job.id+' · '+job.handle+'\n'+opt.textContent+'\n确认将本次代码交给原站提交？若需验证码或不能核对提交按钮，请在原站手动完成。'))return
+  const ok=await chrome.runtime.sendMessage({type:'consume'})
+  if(!ok?.ok)return
+  if(ownHandle().toLowerCase()!==job.handle.toLowerCase()||!choose(problem.value)||language.value!==opt.value||!form.isConnected){
+    message('原站账号或题号已变化，未填入代码。请重新核对。');return
   }
-  if(!window.confirm('Orbit OJ 提交确认\n'+job.id+' · '+job.handle+'\n'+opt.textContent+'\n确认向原站提交一次？'))return
-  // Use the existing authenticated HTML form, retaining original CSRF data.
   source.value=job.code
   source.dispatchEvent(new Event('input',{bubbles:true}))
   source.dispatchEvent(new Event('change',{bubbles:true}))
-  if(!choose(problem.value)||language.value!==opt.value||source.value!==job.code||!form.checkValidity()){
-    message('表单校验未通过，请手动检查。');return
-  }
   const data=new FormData(form)
   if(data.get(source.name)!==job.code||String(data.get(problem.name))!==job.problem){
-    message('源代码或题号无法核对，未发送。');return
+    message('源代码或题号无法核对，请手动检查；助手未发送代码。');return
   }
-  const ok=await chrome.runtime.sendMessage({type:'consume'})
-  if(!ok?.ok)return
-  message('正在发送一次提交。请以原站提交记录为准，失败时不会自动重试。')
-  // Native form submission preserves the normal site navigation and login session.
-  HTMLFormElement.prototype.submit.call(form)
+  if(challenge()){
+    message('代码已填入，请本人在原站完成验证码，再点击原站提交。助手不会读取或转发验证码。');return
+  }
+  // Only a single visible, same-origin submit control is eligible. Respect all
+  // original submit handlers, form validation and any subsequently shown checks.
+  const controls=[...form.elements].filter(e=>e.form===form&&e.type==='submit'&&!e.disabled&&e.getClientRects().length)
+  const control=controls.length===1?controls[0]:null
+  const target=control?.getAttribute('formtarget')||form.getAttribute('target')||'_self'
+  const buttonAction=new URL(control?.getAttribute('formaction')||form.getAttribute('action')||location.href,location.href)
+  const buttonMethod=(control?.getAttribute('formmethod')||form.method).toLowerCase()
+  if(!control||buttonAction.origin!==job.origin||buttonAction.href!==action.href||buttonMethod!=='post'||target!=='_self'||
+     control.formNoValidate||form.noValidate||!form.checkValidity()||typeof form.requestSubmit!=='function'){
+    message('代码已填入，请本人核对后点击原站提交。助手没有发送代码。');return
+  }
+  message('正在请求原站提交一次。请以原站显示为准；如出现验证码，请直接在原站完成。助手不会自动重试。')
+  form.requestSubmit(control)
+
 })().catch(e=>console.warn('Orbit OJ 本机助手：',e.message))
