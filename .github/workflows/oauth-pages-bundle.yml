@@ -1,0 +1,29 @@
+name: Build Orbit OJ Pages bundle
+on:
+  push:
+    branches:
+      - build/oauth-tickets-pages
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - name: Build and verify
+        run: |
+          node --version
+          npm ci --prefix auth-v2 --no-audit --no-fund
+          node --test auth-v2/tests/work-tickets.test.mjs tests/orbit-v2-reader.test.mjs
+          node auth-v2/build.mjs --with-read-preview
+          ls -lh auth-v2/dist
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: orbit-oj-pages-bundle
+          path: auth-v2/dist/
+          if-no-files-found: error
+          retention-days: 3
