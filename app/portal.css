@@ -294,3 +294,17 @@ html[data-theme=dark] .statement-meta a,html[data-theme=dark] .story .prose a{co
 .ticket-timeline{margin-top:18px;display:grid;gap:12px}
 .ticket-timeline article{border-top:1px solid var(--line);padding:16px 0 4px;min-width:0}
 .ticket-text{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65;margin-top:10px}
+
+/* Member homepage and independent privacy controls */
+.member-author{gap:8px;min-width:0;text-align:left;padding:0;align-items:center;color:inherit}
+button.member-author:hover b,button.topic-title:hover b{color:var(--blue)}
+.member-author .avatar{width:30px;height:30px;font-size:12px;flex-shrink:0}
+.topic-title{padding:0;text-align:left;justify-content:flex-start;max-width:100%;margin-bottom:7px}
+.topic-meta{gap:9px;flex-wrap:wrap}
+.member-bio{margin:8px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--sub);font-size:14px;line-height:1.55}
+.member-profile-header{align-items:flex-start}
+.member-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:12px 0}
+.member-stats>div{border:1px solid var(--line);border-radius:12px;padding:14px;text-align:center;min-width:0}
+.member-stats strong{font-size:25px;display:block;font-variant-numeric:tabular-nums}
+.member-stats small{display:block;color:var(--sub);margin-top:5px}
+.profile-privacy-choice{padding:11px 0;border-bottom:1px solid var(--line)}

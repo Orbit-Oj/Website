@@ -33,11 +33,11 @@ const art=`<svg class="art" viewBox="0 0 470 250" aria-hidden="true">
 let token='',me=null,mailAccess=false,roster={members:[]},records=empty('Submissions'),mail=empty('Mail'),bank=[...seeds],secret=null,allReleases=[],update=null
 const startView=new URLSearchParams(location.search).get('view')
 let page=orbitCleanMode&&['bank','tickets'].includes(startView)?startView:'home',filter={q:'',oj:'',tag:'',difficulty:'',hide:false},active='',part='',thread='',localPage=1,noticeTimer
-const pages={home:['home','主页'],bank:['book','题库'],lists:['list','训练题单'],contest:['bars','比赛'],logs:['chart','评测记录'],forum:['chat','讨论区'],mail:['mail','站内信'],tickets:['edit','工单'],saved:['star','我的收藏'],user:['user','个人中心'],admin:['shield','管理后台']}
+const pages={home:['home','主页'],bank:['book','题库'],lists:['list','训练题单'],contest:['bars','比赛'],logs:['chart','评测记录'],forum:['chat','讨论区'],member:['user','成员主页'],mail:['mail','站内信'],tickets:['edit','工单'],saved:['star','我的收藏'],user:['user','个人中心'],admin:['shield','管理后台']}
 const roleName={owner:'站长',admin:'管理员',member:'成员'}
 const storeKey=k=>(orbitCleanMode?'orbit.oauth.live.1.':'orbit.1.')+(me?.id||'guest')+'.'+k
 function local(k,fallback=null){try{return JSON.parse(localStorage.getItem(storeKey(k)))??fallback}catch{return fallback}}
-function save(k,v){try{localStorage.setItem(storeKey(k),JSON.stringify(v));trackProgress(k,v);return true}catch{toast('浏览器本地空间不足，请先导出备份');return false}}
+function save(k,v){try{localStorage.setItem(storeKey(k),JSON.stringify(v));trackProgress(k,v);queueMemberProgress(k,v);return true}catch{toast('浏览器本地空间不足，请先导出备份');return false}}
 function feedbackButton(){return btn('requestFeedback','前往站务反馈','','request-feedback')}
 function showMessage(target,message,feedback=false){
   target.textContent=message
@@ -110,11 +110,13 @@ function render(){
   if(page==='mail')mailPage()
   if(page==='tickets')ticketsPage()
   if(page==='user')profilePage()
+  if(page==='member')memberProfilePage()
   if(page==='admin')adminPage()
 }
 function go(next){
   if(page==='task'&&next!=='task'){ideLayoutTask=null;idePanelOpen=false;ideStop()}
   rememberPosition(next)
+  if(page==='member'&&next!=='member')memberProfileView=null
   page=next;thread='';localPage=1
   if(orbitCleanMode&&orbitNetworkLite()&&(page==='bank'||page==='saved'))void restorePublicCatalog()
   render();rememberRoute();window.scrollTo(0,0)
@@ -418,6 +420,7 @@ async function startLiveWorkspace(profile,active){
     if(!modal.open)render()
     return
   }
+  if(active()&&caps.memberProfiles)void syncOwnMemberProfile()
   if(active()&&!caps.managedMail&&(caps.permissions?.managedMail!==false||caps.mailPreview===true))void loadLiveMailbox(caps)
 }
 function orbitCatalogProgress(){
@@ -656,7 +659,7 @@ async function loadSession(v,cred,stillValid=()=>modal.open){
   localHeaders=saved
   token=cred;roster=v.roster;mail=v.mail;records=v.records;mailAccess=v.mailAccess;orbitActiveCaps=v.capabilities??null
   me={...v.me,links:linksFor(v.me,records)}
-  if(changed){resetManagedMail();resetMemberPermissionsUi();resetTicketsUi();orbitV2Reader?.resetLazyCatalog();if(orbitCleanMode){liveMailRequest=null;liveRecordsRequest=null;orbitMailboxPhase='idle';orbitRecordsPhase='idle'}setPrefs();currentList=contestId=currentTopic='';taskReturn='bank'}
+  if(changed){resetMemberProfiles();resetManagedMail();resetMemberPermissionsUi();resetTicketsUi();orbitV2Reader?.resetLazyCatalog();if(orbitCleanMode){liveMailRequest=null;liveRecordsRequest=null;orbitMailboxPhase='idle';orbitRecordsPhase='idle'}setPrefs();currentList=contestId=currentTopic='';taskReturn='bank'}
   if(!canManageMemberPermissions())resetMemberPermissionsUi()
   if(v.bank!==sharedCatalog){sharedCatalog=v.bank;assemble()}
   else if(changed){
@@ -669,10 +672,11 @@ async function loadSession(v,cred,stillValid=()=>modal.open){
   render()
   if(orbitReadPreview&&(v.capabilities?.atResults||v.capabilities?.cfPracticeImport))queueMicrotask(maybeSyncReturnedAtCoder)
   if(changed)rememberRoute(true)
+  if(memberProfilesAvailable())void syncOwnMemberProfile()
   return true
 }
 function logout(){
-  resetManagedMail();resetMemberPermissionsUi();resetTicketsUi()
+  resetMemberProfiles();resetManagedMail();resetMemberPermissionsUi();resetTicketsUi()
   cancelOAuthMailboxRestore();oauthMailboxLocked=null
   session++;autoLoginRun++;orbitMailReadRun++;secret=null;deviceRememberKey=null;token='';me=null;mailAccess=false;mail=empty('Mail');records=empty('Submissions');roster={members:[]}
   orbitV2Reader?.resetLazyCatalog();liveRefresh=null;liveMailRequest=null;liveRecordsRequest=null;orbitMailboxPhase='idle';orbitRecordsPhase='idle';orbitActiveCaps=null;orbitCatalogPhase='';pending.clear();modal.close();dockToast();modal.innerHTML='';sharedCatalog=null;localHeaders=[];assemble();restorePacks();active='';part='';thread='';statusLine='';statusFailed=false
@@ -1183,7 +1187,7 @@ async function act(action,button){
     if(k==='lists')currentList=''
     if(k==='contest')contestId=''
     if(k==='forum')currentTopic=''
-    if(k==='user')profileTab='overview'
+    if(k==='user'){profileTab='overview';if(memberProfilesAvailable())void syncOwnMemberProfile({retry:true})}
     go(k);return
   }
   if(a.startsWith('adminPermissions')){await memberPermissionsAction(a,k);return}

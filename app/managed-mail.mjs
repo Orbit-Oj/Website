@@ -209,15 +209,17 @@ async function sendInlineManagedMail(form){
   catch(e){if(active())m.inlineError=e.message}
   finally{if(active())managedMailPaint()}
 }
-function composeManagedMail(selected){
+function composeManagedMail(selected,recipient){
   if(!managedMailShows()||!managedMail.index)return
   const m=managedMail,who=me.id,serial=session
   const active=()=>session===serial&&me?.id===who&&managedMail===m&&managedMailAvailable()
   if(m.attempt?.busy){toast('这条消息还在发送，请稍等。');return}
   const prior=m.attempt?.payload
+  if(recipient&&(prior||!m.index.recipients.some(p=>p.id===recipient))){toast('此收件人暂不可用，或已有消息等待确认');return}
   const thread=prior?.thread||(!prior&&m.detail?.thread.id===selected?selected:null)
   const title=thread?'回复新版会话':'写新版消息'
   const people=thread?'':prior?'<p>收件人：'+h(prior.recipients.map(managedMailName).join('、'))+'</p>':
+    recipient?'<p>收件人：'+h(managedMailName(recipient))+'</p><input type="hidden" name="managedTo" value="'+h(recipient)+'">':
     m.index.recipients.length?'<fieldset><legend>选择 1–7 位收件人</legend>'+m.index.recipients.map(p=>'<label class="flex"><input type="checkbox" name="managedTo" value="'+h(p.id)+'"> '+h(p.login)+'</label>').join('')+'</fieldset>':
       '<p>暂无可用收件人。</p>'
   if(!thread&&!prior&&!m.index.recipients.length){toast('暂无可用收件人。');return}
