@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import vm from 'node:vm'
-import {fromOrbit,taskJob,allowedPage} from '../extension/protocol.mjs'
+import {fromOrbit,taskJob,allowedPage,canControlJob,publicJobStatus} from '../extension/protocol.mjs'
 
 const source=readFileSync(new URL('../app/remote.mjs',import.meta.url),'utf8')
 const cf={oj:'cf',id:'CF123A',url:'https://codeforces.com/problemset/problem/123/A'}
@@ -16,8 +16,8 @@ function client({signedIn=true,caps={cfPracticeImport:true,atResults:true,luoguP
     orbitActiveCaps:caps,me:signedIn?{id:'1',links:{cf:'Example',at:'Example',lg:'42'}}:null,
     orbitV2CanSubmit:()=>signedIn,page:'task',active:cf.id,session:1,
     itemOf:id=>[cf,at,lg,ybt].find(x=>x.id===id),
-    local:k=>store.get(k),save:(k,v)=>store.set(k,v),
-    h:String,ico:()=>'',btn:(name,label)=>name+':'+label,problemSubmitLink:()=>'',toast:x=>calls.push(x),
+    local:k=>store.get(k),save:(k,v)=>store.set(k,v),$:()=>null,
+    h:String,ico:()=>'',btn:(name,label)=>name+':'+label,ext:(url,label)=>label+':'+url,problemSubmitLink:()=>'',toast:x=>calls.push(x),
     document:{addEventListener:(name,fn)=>{hooks[name]=fn},visibilityState:'visible'},
     window:{addEventListener:(name,fn)=>{hooks[name]=fn}},
   })
@@ -86,22 +86,52 @@ async function runAssistant({captcha=false,wrongAccount=false,ambiguous=false}={
     createElement:()=>({style:{}}),body:{append:box=>notices.push(box.textContent)}
   }
   const context=vm.createContext({document,window:{confirm:()=>true},URL,Event:class{},FormData:class{get(n){return n===source.name?source.value:n===problem.name?problem.value:null}},location:{href:job.destination},console,
-    chrome:{runtime:{sendMessage:async m=>{events.push(m.type);return m.type==='job'?{ok:true,job}:{ok:true}}}}})
+    chrome:{runtime:{sendMessage:async m=>{events.push(m.type==='progress'?'progress:'+m.phase:m.type);return m.type==='job'?{ok:true,job}:{ok:true}}}}})
   await vm.runInContext(runner,context)
   return {events,notices,source}
 }
 test('assistant requests a normal original-site submit once only after local confirmation',async()=>{
   const r=await runAssistant()
-  assert.deepEqual(r.events,['job','consume','submitted'])
+  assert.deepEqual(r.events,['job','progress:confirm','consume','progress:requested','submitted'])
   assert.equal(r.source.value,'int main(){}')
 })
 test('captcha and ambiguous forms leave the original submit button to the user; wrong account gets no code',async()=>{
   const c=await runAssistant({captcha:true})
-  assert.deepEqual(c.events,['job','consume'])
+  assert.deepEqual(c.events,['job','progress:confirm','consume','progress:verification'])
   assert.match(c.notices.at(-1),/原站完成验证码/)
   const a=await runAssistant({ambiguous:true})
-  assert.deepEqual(a.events,['job','consume'])
+  assert.deepEqual(a.events,['job','progress:confirm','consume','progress:manual'])
   const b=await runAssistant({wrongAccount:true})
-  assert.deepEqual(b.events,['job'])
+  assert.deepEqual(b.events,['job','progress:login'])
   assert.equal(b.source.value,'')
+})
+
+test('assistant progress can be controlled only by the originating trusted top-level Orbit tab',()=>{
+  const id='caaf843a-0b92-4b9d-8a7c-11bf0000df88'
+  const state={id,sourceTab:42,tab:43,expires:1700000600000,phase:'verification',secret:'must-not-leave-extension'}
+  const sender={url:'https://orbit-oj-auth-lab.pages.dev/app',tab:{id:42},frameId:0}
+  const now=1700000000000
+  assert.equal(canControlJob(state,sender,now),true)
+  assert.equal(canControlJob(state,{...sender,tab:{id:43}},now),false)
+  assert.equal(canControlJob(state,{...sender,frameId:1},now),false)
+  assert.equal(canControlJob(state,{...sender,url:'https://evil.test/app'},now),false)
+  assert.equal(canControlJob(state,sender,now+600001),false)
+  assert.deepEqual(publicJobStatus(state),{id,phase:'verification'})
+})
+test('the workbench displays verification status only and ignores another job or a fake verdict',()=>{
+  const c=client()
+  c.ctx.me.links.cf='Example'
+  const v={id:'caaf843a-0b92-4b9d-8a7c-11bf0000df88',phase:'checking',oj:'cf',task:cf.id,handle:'Example',since:Date.now()}
+  c.store.set('latest-assistant-job',v)
+  assert.equal(c.ctx.applyAssistantStatus('caaf843a-0b92-4b9d-8a7c-11bf0000df89','verification'),false)
+  assert.equal(c.ctx.applyAssistantStatus(v.id,'AC'),false)
+  assert.equal(c.ctx.applyAssistantStatus(v.id,'verification'),true)
+  const markup=c.ctx.assistantStatusMarkup(cf)
+  assert.match(markup,/等待原站验证/)
+  assert.match(markup,/打开原站验证窗口/)
+  assert.doesNotMatch(markup,/<input|<iframe/)
+  assert.equal(c.ctx.assistantStatusMarkup(at),'')
+  assert.match(c.ctx.originalResultButtons(lg),/https:\/\/www.luogu.com.cn\/user\/42\/practice/)
+  c.ctx.me.links.cf='SomeoneElse'
+  assert.equal(c.ctx.activeAssistantJob(),null)
 })

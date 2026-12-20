@@ -917,6 +917,7 @@ function taskPage(){
   <section id="taskIdePanel" aria-label="C++17 本地 IDE" class="panel stack editor-panel"${idePanelOpen?'':' hidden'}><div class="bar wrap"><h3>${ico('code')}　C++17</h3><span class="sub" id="autosave">本机草稿</span><div class="actions">${icon('toStory','返回题面','up','mobile')}<button type="button" class="icon" data-a="editorTheme" aria-label="编辑器浅色背景" aria-pressed="${editMode==='light'}" title="${editorThemeAction(editMode)}">${ico(editMode==='light'?'moon':'sun')}</button>${icon('downloadCode','下载 .cpp 文件','dl')}${btn('closeIde','收起 IDE','','quiet')}</div></div>
   <div class="editor" data-editor-theme="${editMode}"><div class="gutter mono" aria-hidden="true"></div><textarea class="code" data-task="${h(active)}" wrap="off" aria-label="C++17 代码" spellcheck="false" autocorrect="off" autocapitalize="off" id="code">${h(draft)}</textarea></div>
   <div class="actions">${btn('copy','复制代码')}${originalJudgeHandoffLink(x)}${originalResultButtons(x)}${assistantAvailable(x)?btn('remote','本机助手提交','next'):''}${btn('archive','归档代码','dl','primary')}</div>
+  <div id="assistantStatus">${assistantStatusMarkup(x)}</div>
   ${ideMarkup(x.id,x.detail)}
   <div class="note">归档与评测分开：只有主动归档时，代码才会向已获邀成员共享。${x.oj==='orbit'?'本题用于离线练习。':x.oj==='lg'?'洛谷请在原站提交；仅同步公开做题进度，不代表本次评测结果。':x.oj==='ybt'?'一本通请以原站评测结果为准，暂不支持自动同步单次判定。':'已绑定账号可同步原站公开评测记录。登录、验证码与提交确认均在原站完成。'}</div></section></div>`
   const area=$('#code')
@@ -942,6 +943,7 @@ function taskPage(){
 function logPage(){
   const entries=Object.values(records.records).sort((a,b)=>Date.parse(b.time)-Date.parse(a.time))
   $('#view').innerHTML=`<div class="bar wrap"><h1>评测记录</h1><div class="actions">${atResultButton()}${cfResultButton()}${me&&elevated(me)?btn('import','导入用户记录','plus','primary'):''}${me?btn('refresh','刷新','sync'):''}</div></div>
+  <div id="assistantStatus">${assistantStatusMarkup(null)}</div>
   <p class="sub space">${me?'代码向所有已注册成员开放。外站成绩与本地归档分开标注。':'登录后可查看组内代码和已同步的原站记录。'}</p>
   ${statusLine||pending.size?'<div class="note space">'+requestStatusMarkup()+'</div>':''}
   ${entries.length?`<div class="filters space recfilter">
@@ -1210,6 +1212,8 @@ async function act(action,button){
   if(a==='atSync')return syncAtResult()
   if(a==='cfResultSync')return syncCfResult()
   if(a==='remote')return submitRemote()
+  if(a==='assistantFocus')return assistantControl('focus')
+  if(a==='assistantRefresh')return assistantControl('status')
   if(a==='myHistory')return ownHistory(k)
   if(a==='archive'){
     if(!me)return login()
@@ -1239,7 +1243,7 @@ async function act(action,button){
   if(a==='importLuoguPractice'){
     check(orbitV2Reader&&me?.links?.lg&&orbitActiveCaps?.luoguPracticeImport===true,'请先绑定并审核本人的洛谷账号')
     const id=uuid(),who=me.id,s=session
-    dialog('导入洛谷练习', '<p>只读取你绑定账号的一页公开练习汇总。导入本站支持的 P、B 题号，不读取源码或提交记录。</p>', async()=>{
+    dialog('导入洛谷练习', `<p>从本人绑定账号的公开练习页读取已通过和尝试过的题目。仅导入本站支持的 P、B 题号，不读取源码或单次提交判定。</p><div class="actions">${ext('https://www.luogu.com.cn/user/'+h(me.links.lg)+'/practice','查看原站已做题目')}</div>`, async()=>{
       try{
         const result=await orbitV2Reader.importLuoguPractice(id)
         if(s!==session||me?.id!==who)return

@@ -3,6 +3,61 @@
 function assistantAvailable(item){
   return ['cf','at','ybt'].includes(item?.oj)&&(!orbitReadPreview||orbitCleanMode&&!!me&&orbitV2CanSubmit())
 }
+const assistantJobKey='latest-assistant-job'
+const assistantPhaseLabels=Object.freeze({
+  checking:'正在核对原站',confirm:'等待本人确认',login:'等待原站登录',verification:'等待原站验证',
+  manual:'需要原站手动操作',requested:'已请求提交，等待原站结果',returned:'原站已跳转，待核对评测记录',
+  cancelled:'已取消本次助手请求',closed:'原站窗口已关闭'
+})
+function assistantJobId(id){return typeof id==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(id)}
+function activeAssistantJob(){
+  if(!me)return null
+  const v=local(assistantJobKey)
+  return v&&assistantJobId(v.id)&&Object.hasOwn(assistantPhaseLabels,v.phase)&&
+    ['cf','at','ybt'].includes(v.oj)&&typeof v.task==='string'&&v.handle===me.links?.[v.oj]&&
+    Number.isSafeInteger(v.since)&&v.since<=Date.now()&&Date.now()-v.since<=600000?v:null
+}
+function assistantStatusMarkup(item){
+  const v=activeAssistantJob()
+  if(!v||item&&v.task!==item.id)return ''
+  const open=!['closed','cancelled'].includes(v.phase)
+  return `<div class="note assistant-status" role="status"><div class="bar wrap"><strong>${h(v.task)} · ${h(assistantPhaseLabels[v.phase])}</strong></div>
+  <small>${v.phase==='verification'?'验证码请在原站弹出的真实窗口完成，Orbit 只接收验证状态。':v.phase==='login'?'请在原站登录绑定的本人账号。':v.phase==='requested'||v.phase==='returned'?'提交请求或页面跳转不代表评测成功；请同步公开结果。':'当前显示本机助手状态；评测判定以原站记录为准。'}</small>
+  <div class="actions">${open?btn('assistantFocus',v.phase==='verification'?'打开原站验证窗口':'查看原站窗口','out'):''}${open?btn('assistantRefresh','刷新助手状态','sync'):''}${v.oj==='cf'?cfResultButton():v.oj==='at'?atResultButton():''}</div></div>`
+}
+function renderAssistantStatus(){
+  const box=$('#assistantStatus')
+  if(box)box.innerHTML=assistantStatusMarkup(page==='task'?itemOf(active):null)
+}
+function applyAssistantStatus(id,phase){
+  const v=activeAssistantJob()
+  if(!v||id!==v.id||!Object.hasOwn(assistantPhaseLabels,phase))return false
+  save(assistantJobKey,{...v,phase});renderAssistantStatus();return true
+}
+function assistantRequest(type,body,timeout=6000){
+  const nonce=uuid()
+  return new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>{window.removeEventListener('message',on);reject(Error('未收到本机助手响应。请先查看原站窗口，勿重复提交。'))},timeout)
+    function on(e){if(e.source!==window||e.origin!==location.origin||e.data?.type!=='ORBIT_OJ_REPLY'||e.data.nonce!==nonce)return;clearTimeout(timer);window.removeEventListener('message',on);resolve(e.data.answer)}
+    window.addEventListener('message',on)
+    window.postMessage({type,nonce,...body},location.origin)
+  })
+}
+async function assistantControl(action,quiet=false){
+  const v=activeAssistantJob()
+  if(!v)return
+  const live=session,who=me.id
+  try{
+    const r=await assistantRequest('ORBIT_OJ_CONTROL',{id:v.id,action})
+    if(live!==session||me?.id!==who)return
+    if(!r?.ok){if(!quiet)toast(r?.message||'助手窗口已失效，请查看原站记录。');return}
+    applyAssistantStatus(r.id,r.phase)
+  }catch(error){if(!quiet&&live===session&&me?.id===who)toast(friendly(error))}
+}
+window.addEventListener('message',e=>{
+  if(e.source!==window||e.origin!==location.origin||e.data?.type!=='ORBIT_OJ_STATUS')return
+  applyAssistantStatus(e.data.id,e.data.phase)
+})
 async function submitRemote(){
   if(!me)return login()
   const x=itemOf(active)
@@ -11,19 +66,18 @@ async function submitRemote(){
   if(!handle){bindingBox(x.oj);return}
   const code=validateSource($('#code').value), sessionAtStart=session, who=me.id
   const stillOwn=()=>session===sessionAtStart&&me?.id===who&&me?.links?.[x.oj]===handle
-  dialog('本机助手 · '+platName[x.oj],`<p>${h(x.id)} · ${h(handle)} · C++17</p><p>助手打开原站，核对本人账号和题号，填写代码并在你确认后尝试提交一次。遇到登录、验证码或无法核对提交按钮时，在原站手动完成。本次不会自动归档代码。</p><small>需要桌面 Chrome/Edge 安装最新版 Orbit 本机助手。手机或未安装助手时，请使用手动提交。</small><div class="actions">${ext('https://github.com/Orbit-Oj/Website/tree/main/extension','获取提交助手')}</div><label class="flex"><input type="checkbox" name="practice" required> 这是已结束的比赛题或普通练习题。</label>`,async d=>{
+  dialog('本机助手 · '+platName[x.oj],`<p>${h(x.id)} · ${h(handle)} · C++17</p><p>助手会打开独立小窗口并在本提交页保留进度。核对原站本人账号、题号后，在你确认时尝试提交一次。需要登录或验证码时点击提交页中的「打开原站验证窗口」。不自动归档代码。</p><small>需要桌面 Chrome/Edge 安装最新版 Orbit 本机助手。手机或未安装助手时，请使用手动提交。</small><div class="actions">${ext('https://github.com/Orbit-Oj/Website/tree/main/extension','获取提交助手')}</div><label class="flex"><input type="checkbox" name="practice" required> 这是已结束的比赛题或普通练习题。</label>`,async d=>{
     check(d.get('practice')==='on','请确认用于练习')
     check(stillOwn(),'登录账号或绑定已变化，请重新发起')
-    const since=Math.floor(Date.now()/1000),nonce=uuid()
-    const result=await new Promise((resolve,reject)=>{
-      const timer=setTimeout(()=>{window.removeEventListener('message',on);reject(Error('未收到本机助手响应。请先查看原站是否已打开，再决定是否重试。'))},25000)
-      function on(e){if(e.source!==window||e.origin!==location.origin||e.data?.type!=='ORBIT_OJ_REPLY'||e.data.nonce!==nonce)return;clearTimeout(timer);window.removeEventListener('message',on);resolve(e.data.answer)}
-      window.addEventListener('message',on)
-      window.postMessage({type:'ORBIT_OJ_REQUEST',nonce,job:{oj:x.oj,id:x.id,url:x.url,handle,code}},location.origin)
-    })
+    const since=Math.floor(Date.now()/1000)
+    const result=await assistantRequest('ORBIT_OJ_REQUEST',{job:{oj:x.oj,id:x.id,url:x.url,handle,code}},25000)
     if(!stillOwn())return
     check(result?.ok,result?.message||'本机助手暂时不可用')
     rememberOriginalAttempt(x,since)
+    if(assistantJobId(result.jobId)){
+      save(assistantJobKey,{id:result.jobId,phase:'checking',oj:x.oj,task:x.id,handle,since:Date.now()})
+      void assistantControl('status',true)
+    }
     toast(result.message)
     if(page==='task'&&active===x.id)render()
   },'打开原站助手')
@@ -100,8 +154,8 @@ function cfResultButton(){
 function originalResultButtons(item){
   if(item?.oj==='at')return atResultButton()
   if(item?.oj==='cf')return cfResultButton()
-  if(item?.oj==='lg'&&orbitV2Reader&&me?.links?.lg&&orbitActiveCaps?.luoguPracticeImport===true)
-    return btn('importLuoguPractice','同步洛谷做题进度','sync')
+  if(item?.oj==='lg'&&orbitV2Reader&&/^[1-9]\d{0,14}$/.test(me?.links?.lg||'')&&orbitActiveCaps?.luoguPracticeImport===true)
+    return btn('importLuoguPractice','同步洛谷做题进度','sync')+ext('https://www.luogu.com.cn/user/'+me.links.lg+'/practice','查看已做题目')
   return ''
 }
 function rememberOriginalAttempt(item,since=Math.floor(Date.now()/1000)){
@@ -175,7 +229,7 @@ async function syncAtResult(auto=false){
   }finally{atResultRun=false}
 }
 function maybeSyncReturnedAtCoder(){
-  if(document.visibilityState==='visible'){const at=activeAtResult(),cf=activeCfResult();if(at&&!at.auto&&(!cf||cf.auto||at.since>=cf.since))void syncAtResult(true);else if(cf&&!cf.auto)void syncCfResult(true)}
+  if(document.visibilityState==='visible'){const job=activeAssistantJob();if(job&&!['closed','cancelled'].includes(job.phase))void assistantControl('status',true);const at=activeAtResult(),cf=activeCfResult();if(at&&!at.auto&&(!cf||cf.auto||at.since>=cf.since))void syncAtResult(true);else if(cf&&!cf.auto)void syncCfResult(true)}
 }
 window.addEventListener('focus',maybeSyncReturnedAtCoder)
 document.addEventListener('visibilitychange',maybeSyncReturnedAtCoder)

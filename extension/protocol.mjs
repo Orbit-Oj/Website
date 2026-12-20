@@ -23,3 +23,14 @@ export function taskJob(raw){
 }
 export function fromOrbit(url){try{const u=new URL(url);return !u.username&&!u.password&&(u.origin===LIVE_SITE&&u.pathname==='/app'||u.origin===SITE&&['/Website/','/Website/index.html','/','/index.html'].includes(u.pathname))}catch{return false}}
 export function allowedPage(job,url){try{const u=new URL(url);return u.origin===job.origin&& (job.oj==='at'?u.pathname==='/contests/'+job.contest+'/submit':job.oj==='cf'?u.pathname==='/contest/'+job.contest+'/submit':u.pathname==='/problem_show.php'&&u.searchParams.get('pid')===job.problem||u.pathname==='/submit.php'&&u.searchParams.get('pid')===job.problem)}catch{return false}}
+
+// These are workflow states only. No challenge image, token, cookie, password,
+// page HTML, text input, or account information is returned to the workbench.
+export const jobPhases=Object.freeze(['checking','confirm','login','verification','manual','requested','returned','cancelled','closed'])
+export const runnerPhases=Object.freeze(['confirm','login','verification','manual','requested','cancelled'])
+export const validJobId=id=>typeof id==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(id)
+export function canControlJob(state,sender,now=Date.now()){
+  return !!(state&&validJobId(state.id)&&state.expires>=now&&fromOrbit(sender?.url)&&
+    sender.frameId===0&&Number.isInteger(sender.tab?.id)&&sender.tab.id===state.sourceTab)
+}
+export function publicJobStatus(state){return {id:state.id,phase:state.phase}}
