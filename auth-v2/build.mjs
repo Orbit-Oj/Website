@@ -4,12 +4,13 @@ import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {buildFastPublicBank} from './public-index.mjs';
+import {helperPackageName,buildHelperPackage} from './helper-package.mjs';
 import {statementRuntime,statementRuntimeName} from '../tools/statement-runtime.mjs';
 const flags=process.argv.slice(2);
 if(flags.length&&!(flags.length===1&&flags[0]==='--with-read-preview')) throw Error('Usage: node auth-v2/build.mjs [--with-read-preview]');
 const includePreview=flags.includes('--with-read-preview');
 const expected = new Set(['index.html', 'login.css', 'login.mjs', '_worker.js']);
-if(includePreview){expected.add('preview.html');expected.add('public-index.bin');expected.add('app-cache-sw.js');expected.add(statementRuntimeName);}
+if(includePreview){expected.add(helperPackageName);expected.add('preview.html');expected.add('public-index.bin');expected.add('app-cache-sw.js');expected.add(statementRuntimeName);}
 const dist = new URL('./dist/', import.meta.url);
 await mkdir(dist, {recursive:true});
 for (const name of await readdir(dist)) {
@@ -31,7 +32,8 @@ for (const name of expected) {
     const digest=createHash('sha256').update(await readFile(new URL('preview.html',dist))).digest('hex');
     const template=await readFile(new URL('./public/app-cache-sw.js',import.meta.url),'utf8');
     await writeFile(new URL(name,dist),template.replace('ORBIT_STATIC_SHELL_SHA256',digest));
-  } else if(name===statementRuntimeName)await writeFile(new URL(name,dist),statementRuntime);
+  } else if(name===helperPackageName)await buildHelperPackage(new URL(name,dist));
+  else if(name===statementRuntimeName)await writeFile(new URL(name,dist),statementRuntime);
   else if(name!=='public-index.bin')await copyFile(new URL('./public/'+name,import.meta.url),new URL(name,dist));
 }
 console.log('Cloudflare Pages bundle: '+[...expected].join(', '));

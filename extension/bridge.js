@@ -15,6 +15,16 @@ function consumeApproval(action){
   approval=null
   return ok
 }
+// Configuration is a read-only handshake. It never reaches the background
+// service, authorizes a job, grants permissions, or reads user settings.
+window.addEventListener('message',event=>{
+  if(!trustedOrbit||event.source!==window||event.origin!==location.origin||event.data?.type!=='ORBIT_OJ_HELPER_PROBE')return
+  const {nonce}=event.data
+  if(typeof nonce!=='string'||!/^[a-f0-9-]{36}$/i.test(nonce))return
+  try{
+    window.postMessage({type:'ORBIT_OJ_HELPER_INFO',nonce,protocol:1,version:chrome.runtime.getManifest().version},location.origin)
+  }catch{/* Reloaded or removed extension: the frontend reports no connection. */}
+})
 window.addEventListener('message',async event=>{
   if(!trustedOrbit||event.source!==window||event.origin!==location.origin||!['ORBIT_OJ_REQUEST','ORBIT_OJ_CONTROL'].includes(event.data?.type))return
   const {nonce,job,id,action}=event.data
@@ -31,4 +41,23 @@ chrome.runtime.onMessage.addListener(message=>{
   const {id,phase,resumeAvailable}=message.status||{}
   if(typeof id!=='string'||typeof phase!=='string')return
   window.postMessage({type:'ORBIT_OJ_STATUS',id,phase,resumeAvailable:resumeAvailable===true},location.origin)
+})
+
+// Read-only YBT history flow, separate from submission permissions.
+let ybtApprovedAt=0
+window.addEventListener('click',event=>{
+  if(!trustedOrbit||!event.isTrusted)return
+  const button=event.target.closest?.('button[data-orbit-ybt-results]')
+  ybtApprovedAt=button&&!button.disabled?Date.now():0
+},true)
+window.addEventListener('message',async event=>{
+  if(!trustedOrbit||event.source!==window||event.origin!==location.origin||event.data?.type!=='ORBIT_OJ_YBT_RESULTS')return
+  const {nonce,handle}=event.data
+  if(typeof nonce!=='string'||nonce.length>80)return
+  if(!ybtApprovedAt||Date.now()-ybtApprovedAt>3500)return
+  ybtApprovedAt=0
+  try{
+    const answer=await chrome.runtime.sendMessage({type:'readVisibleYbt',handle,confirmation:'workbench'})
+    window.postMessage({type:'ORBIT_OJ_REPLY',nonce,answer},location.origin)
+  }catch(e){window.postMessage({type:'ORBIT_OJ_REPLY',nonce,answer:{ok:false,message:String(e.message)}},location.origin)}
 })

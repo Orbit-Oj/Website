@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#172449">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-tXrFyqYIwhLtQ5dSvybREzgSnhIUtGptC7iLutmD7qQ='; style-src 'unsafe-inline'; img-src data: https://avatars.githubusercontent.com/u/ https://cdn.luogu.com.cn https://img.atcoder.jp https://atcoder.jp https://codeforces.com https://espresso.codeforces.com https://assets.codeforces.com https://ybt.ssoier.cn; connect-src https://api.github.com https://cdn.luogu.com.cn 'self'; worker-src 'self'; manifest-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-d2LNsSk1UJpEIA6JgiuCPkk64/3XgyMehrPdcLMEbQI='; style-src 'unsafe-inline'; img-src data: https://avatars.githubusercontent.com/u/ https://cdn.luogu.com.cn https://img.atcoder.jp https://atcoder.jp https://codeforces.com https://espresso.codeforces.com https://assets.codeforces.com https://ybt.ssoier.cn; connect-src https://api.github.com https://cdn.luogu.com.cn 'self'; worker-src 'self'; manifest-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none'">
 <title>Orbit OJ · 算法训练</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Ccircle cx='20' cy='20' r='17' fill='%235062ff'/%3E%3Cellipse cx='20' cy='20' rx='19' ry='7' transform='rotate(-25 20 20)' stroke='white' stroke-width='2' fill='none'/%3E%3C/svg%3E">
 <style>*{box-sizing:border-box} :root{font:14px/1.6 Inter,"Segoe UI","PingFang SC","Microsoft Yahei",system-ui,sans-serif;color:#142340;background:#f6f8fc;--blue:#354fe1;--line:#e4e9f1;--sub:#687994;--mint:#11a888}body,h1,h2,h3,p{margin:0}body:has(dialog[open]){overflow:hidden}button,input,textarea,select{font:inherit;color:inherit}button,a,input,select{touch-action:manipulation}button,a{cursor:pointer;transition:background .15s,color .15s}button{border:none;background:none;padding:0}a{text-decoration:none;color:var(--blue)}[hidden]{display:none!important}svg{vertical-align:middle;flex-shrink:0}a:focus-visible,button:focus-visible{outline:3px solid #97a6ff;outline-offset:3px;border-radius:6px}button:disabled{opacity:.55;cursor:progress}h1{font-size:25px;line-height:1.35;letter-spacing:-.7px}h2{font-size:19px;line-height:1.45}h3{font-size:15px}p{line-height:1.85}small,.sub{color:var(--sub);font-size:13px}.tiny{font-size:12px}.mono,code,pre,textarea.code{font-family:ui-monospace,Consolas,monospace}pre{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.8;background:#f3f6fb;padding:14px;border-radius:10px;font-size:13px}summary{cursor:pointer}details{margin:12px 0}.flex,.bar,.actions,.btn,.nav,.brand,.icon,.pill{display:flex;align-items:center;gap:10px}.bar{justify-content:space-between}.actions{flex-wrap:wrap;gap:8px}.wrap{flex-wrap:wrap}.grow{flex:1;min-width:0}.stack{display:grid;gap:16px;align-content:start;min-width:0}.space{margin-top:16px}.panel{background:#fff;border:1px solid var(--line);border-radius:16px;padding:22px;min-width:0}.btn{display:inline-flex;justify-content:center;min-height:39px;background:white;border-radius:9px;border:1px solid #dfe4ed;padding:8px 14px;gap:7px;line-height:1.5;white-space:nowrap;font-weight:550;font-size:13px;color:#304062}.btn:hover,.icon:hover{background:#edf1fe;color:var(--blue)}.primary{background:var(--blue);color:white;border-color:transparent}.primary:hover{color:white;background:#243dc5}.icon{width:34px;height:34px;border-radius:8px;justify-content:center;color:#8391a9}.selected{color:var(--blue);background:#eff2ff}.star.on{color:#ea9a0a}.star.on svg{fill:#ffd677}.link{color:var(--blue);font-weight:550}.pill{display:inline-flex;font-weight:550;border-radius:6px;padding:3px 9px;font-size:12px;line-height:1.5;background:#f0f3f9;color:#586b8c;gap:5px}.green{color:#087b62;background:#e2f7f1}.blue{color:#3f54cc;background:#edf0ff}.amber{color:#a96007;background:#fff2d6}.badge{background:var(--blue);color:white;min-width:18px;border-radius:99px;font-size:11px;padding:0 6px;text-align:center}.iconlabel{color:var(--sub);font-size:12px;letter-spacing:.6px}
@@ -3036,8 +3036,8 @@ function taskPage(){
   problemContent(x,part)
 }
 function logPage(){
-  const entries=Object.values(records.records).sort((a,b)=>Date.parse(b.time)-Date.parse(a.time))
-  $('#view').innerHTML=`<div class="bar wrap"><h1>评测记录</h1><div class="actions">${atResultButton()}${cfResultButton()}${me&&elevated(me)?btn('import','导入用户记录','plus','primary'):''}${me?btn('refresh','刷新','sync'):''}</div></div>
+  const entries=[...Object.values(records.records),...localYbtRows().filter(x=>!Object.hasOwn(records.records,x.key))].sort((a,b)=>Date.parse(b.time)-Date.parse(a.time))
+  $('#view').innerHTML=`<div class="bar wrap"><h1>评测记录</h1><div class="actions">${atResultButton()}${cfResultButton()}${ybtResultsButton()}${me&&elevated(me)?btn('import','导入用户记录','plus','primary'):''}${me?btn('refresh','刷新','sync'):''}</div></div>
   <div id="assistantStatus">${assistantStatusMarkup(null)}</div>
   <p class="sub space">${me?'代码向所有已注册成员开放。外站成绩与本地归档分开标注。':'登录后可查看组内代码和已同步的原站记录。'}</p>
   ${statusLine||pending.size?'<div class="note space">'+requestStatusMarkup()+'</div>':''}
@@ -3051,11 +3051,11 @@ function logPage(){
     const part=($('#findRecord')?.value||'').trim().toLowerCase()
     const oj=$('#recOJ')?.value,result=$('#recResult')?.value,mine=$('#recUser')?.value
     const byNumber=part&&itemOf(part)?.id
-    const filtered=entries.filter(x=>(!mine||ownRecord(x))&&(!oj||oj===x.oj)&&(!result||result===x.result)&&
+    const filtered=entries.filter(x=>(!mine||x.origin==='ybt-local'||ownRecord(x))&&(!oj||oj===x.oj)&&(!result||result===x.result)&&
       (byNumber&&itemOf(x.task)?.id===byNumber||[x.task,x.language,x.handle,x.result,platName[x.oj]].join(' ').toLowerCase().includes(part)))
     $('#recordList').innerHTML=filtered.slice(0,40*localPage).map(x=>`<div class="item bar wrap"><div class="grow"><div class="actions">${pill(x.result,x.result==='AC'?'green':x.result==='已归档'?'blue':'amber')}${itemOf(x.task)?`<button class="link" data-a="task:${h(itemOf(x.task).id)}">${h(x.task)}</button>`:`<b>${h(x.task)}</b>`}<small>${h(x.handle)}　·　${h(x.language)}</small></div>
-    <div class="sub tiny">${time(x.time)}　·　${platName[x.oj]}　·　${x.correctedBy?'管理修订':x.origin==='self-file'?'本人导入 · 未核验':x.origin==='file'?'文件导入':x.origin==='query'?'数据源查询':'组内归档'} ${x.score!=null?('· '+h(x.score)+' 分'):''}</div>${x.note?'<p>'+h(x.note)+'</p>':''}</div>
-    <div class="actions">${(x.source||(orbitCleanMode&&x.oj==='orbit'&&x.visibility==='group'&&isId(x.key?.slice(6))))?btn('code:'+x.key,'源码','code'):pill(({hidden:'源码未公开',origin:'仅原站查看',unknown:'源码暂不可查'})[x.visibility])}${x.url?ext(x.url,'原站'):x.oj==='ybt'&&/^YBT[1-9]\d*$/.test(x.task)?ext('https://ybt.ssoier.cn/problem_show.php?pid='+x.task.slice(3),'原题'):''}${elevated(me)?icon('edit:'+x.key,'修订','edit'):''}</div></div>`).join('')||blank('logs',me?'暂无匹配记录':'登录后查看',me?'可以从题库归档代码，或同步已验证的 OJ 账号。':'这里会显示小组提交记录。',me?btn('nav:bank','回到题库'):btn('login','成员登录','lock','primary'))
+    <div class="sub tiny">${time(x.time)}　·　${platName[x.oj]}　·　${x.correctedBy?'管理修订':x.origin==='ybt-local'?'本人同步 · 仅本机 · 未核验':x.origin==='self-file'?'本人导入 · 未核验':x.origin==='file'?'文件导入':x.origin==='query'?'数据源查询':'组内归档'} ${x.score!=null?('· '+h(x.score)+' 分'):''}</div>${x.note?'<p>'+h(x.note)+'</p>':''}</div>
+    <div class="actions">${(x.source||(orbitCleanMode&&x.oj==='orbit'&&x.visibility==='group'&&isId(x.key?.slice(6))))?btn('code:'+x.key,'源码','code'):pill(({hidden:'源码未公开',origin:'仅原站查看',unknown:'源码暂不可查'})[x.visibility])}${x.url?ext(x.url,'原站'):x.oj==='ybt'&&/^YBT[1-9]\d*$/.test(x.task)?ext('https://ybt.ssoier.cn/problem_show.php?pid='+x.task.slice(3),'原题'):''}${elevated(me)&&x.origin!=='ybt-local'?icon('edit:'+x.key,'修订','edit'):''}</div></div>`).join('')||blank('logs',me?'暂无匹配记录':'登录后查看',me?'可以从题库归档代码，或同步已验证的 OJ 账号。':'这里会显示小组提交记录。',me?btn('nav:bank','回到题库'):btn('login','成员登录','lock','primary'))
     $('#more').innerHTML=filtered.length>localPage*40?btn('loadMore','更多记录'):''
   }
   list()
@@ -3306,10 +3306,13 @@ async function act(action,button){
   }
   if(a==='atSync')return syncAtResult()
   if(a==='cfResultSync')return syncCfResult()
+  if(a==='helperSetup'||a==='helperRecheck')return configureOrbitHelper(a==='helperSetup')
   if(a==='remote')return submitRemote()
   if(a==='assistantFocus')return assistantControl('focus')
   if(a==='assistantRefresh')return assistantControl('status')
   if(a==='assistantResume')return assistantControl('resume')
+  if(a==='ybtResultSync')return ybtResultSync()
+  if(a==='ybtResultRead')return await ybtResultRead()
   if(a==='myHistory')return ownHistory(k)
   if(a==='archive'){
     if(!me)return login()
@@ -3943,6 +3946,66 @@ async function problemContent(x,part){
   show('')
 }
 
+
+const helperMinimumVersion='0.8.0'
+const helperDownloadPath='/orbit-oj-helper.zip'
+const helperVersionPattern=/^\d{1,4}(?:\.\d{1,4}){2,3}$/
+function helperAtLeast(version,required){
+  if(!helperVersionPattern.test(version))return false
+  const current=version.split('.').map(Number), minimum=required.split('.').map(Number)
+  for(let i=0;i<4;i++){
+    const diff=(current[i]||0)-(minimum[i]||0)
+    if(diff)return diff>0
+  }
+  return true
+}
+function orbitHelperDesktop(){
+  const ua=navigator.userAgent
+  return navigator.userAgentData?.mobile!==true&&!/Android|iPhone|iPad|iPod|Mobile|CriOS|EdgiOS/i.test(ua)&&/(?:Chrome|Chromium|Edg)\//.test(ua)
+}
+function probeOrbitHelper(timeout=900){
+  return new Promise(resolve=>{
+    const nonce=uuid()
+    let timer
+    function done(version){
+      clearTimeout(timer);window.removeEventListener('message',receive);resolve(version)
+    }
+    function receive(event){
+      const info=event.data
+      if(event.source!==window||event.origin!==location.origin||info?.type!=='ORBIT_OJ_HELPER_INFO'||
+        info.nonce!==nonce||info.protocol!==1||typeof info.version!=='string'||!helperVersionPattern.test(info.version))return
+      done(info.version)
+    }
+    window.addEventListener('message',receive)
+    timer=setTimeout(()=>done(null),timeout)
+    window.postMessage({type:'ORBIT_OJ_HELPER_PROBE',nonce},location.origin)
+  })
+}
+async function configureOrbitHelper(autoDownload){
+  if(!orbitCleanMode)return
+  const title='配置 Orbit OJ Helper'
+  if(!orbitHelperDesktop()){
+    dialog(title,'<p>本机助手需要电脑 Chrome 或 Edge。请在电脑打开主站，再点「绑定 OJ → 配置 Orbit OJ Helper」。手机仍可在原站提交。</p>')
+    return
+  }
+  dialog(title,'<p role="status" id="helperProbeStatus">正在检测本机助手…</p>')
+  const status=modal.querySelector('#helperProbeStatus')
+  const version=await probeOrbitHelper()
+  if(!modal.open||!modal.contains(status))return
+  if(version&&helperAtLeast(version,helperMinimumVersion)){
+    dialog(title,`<p role="status">已连接 Orbit OJ Helper ${h(version)}，无需额外配置。</p><p>使用前先绑定 OJ 账号，并在原站登录本人账号。检查和连接不会提交代码。</p>`)
+    return
+  }
+  const edge=/Edg\//.test(navigator.userAgent), extensions=edge?'edge://extensions':'chrome://extensions'
+  const guide=edge?'https://learn.microsoft.com/en-us/microsoft-edge/extensions-chromium/getting-started/extension-sideloading':'https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world#load-unpacked'
+  dialog(title,`<p role="status">${version?'已检测到 '+h(version)+'，请更新本机助手。':'未检测到新版助手。若已安装，请确认启用并刷新页面。'}</p>
+    <ol><li>下载并解压 ZIP。在地址栏打开 <code>${extensions}</code>，开启开发者模式。</li>
+    <li>首次安装点「加载已解压的扩展程序」，选择包含 <code>manifest.json</code> 的文件夹。更新则覆盖原安装目录的文件，再在扩展管理中点「重新加载」；不要先卸载旧扩展。</li>
+    <li>刷新 Orbit OJ，再点「配置 Orbit OJ Helper」，自动连接。</li></ol>
+    <div class="actions"><a id="helperPackageDownload" class="btn primary" href="${helperDownloadPath}" download="Orbit-OJ-Helper.zip">下载 / 更新助手</a>
+    ${btn('helperRecheck','重新检测','sync')}${ext(guide,'浏览器安装说明')}</div>`)
+  if(autoDownload)modal.querySelector('#helperPackageDownload').click()
+}
 // The assistant receives only a single practice job; password, cookie and CAPTCHA
 // handling remains entirely within the original judge's own browser page.
 function assistantAvailable(item){
@@ -4202,6 +4265,56 @@ function maybeSyncReturnedAtCoder(){
 }
 window.addEventListener('focus',maybeSyncReturnedAtCoder)
 document.addEventListener('visibilitychange',maybeSyncReturnedAtCoder)
+
+function localYbtRows(){
+  const handle=me?.links?.ybt
+  if(!/^Uid[1-9]\d{0,14}$/.test(handle??''))return []
+  const list=local('ybt.results.'+handle,[])
+  if(!Array.isArray(list))return []
+  const out=[]
+  for(const raw of list.slice(0,500)){
+    try{out.push({...normalize('ybt',handle,raw),origin:'ybt-local',archivedBy:me.id})}catch{}
+  }
+  return out
+}
+function ybtResultsButton(){
+  return /^Uid[1-9]\d{0,14}$/.test(me?.links?.ybt??'')?btn('ybtResultSync','同步一本通成绩','sync'):''
+}
+function ybtResultSync(){
+  check(me?.links?.ybt,'请先绑定并审核本人一本通账号')
+  const handle=validHandle('ybt',me.links.ybt)
+  dialog('同步一本通成绩',`<p>先打开已绑定的一本通账号 ${h(handle)} 的提交记录，再回到这里读取当前页。只保存本人已显示的成绩，不读取源码或登录信息，也不自动翻页。</p><div class="actions">${ext(ybtRecords(handle),'打开本人原站记录')}</div><p class="sub">需要最新版桌面 Orbit OJ Helper。成绩仅保留在此浏览器，不用于比赛排名。</p><button type="button" data-a="ybtResultRead" data-orbit-ybt-results class="btn primary">读取已打开的记录页</button><p role="status" class="sub" data-ybt-status></p>`)
+}
+async function ybtResultRead(){
+  check(me?.links?.ybt,'请先绑定并审核本人一本通账号')
+  const handle=validHandle('ybt',me.links.ybt),who=me.id,s=session
+  const button=modal.querySelector('[data-orbit-ybt-results]'),status=modal.querySelector('[data-ybt-status]')
+  check(button&&status)
+  button.disabled=true
+  status.textContent='正在读取已打开的记录页…'
+  try{
+    const answer=await assistantRequest('ORBIT_OJ_YBT_RESULTS',{handle})
+    if(s!==session||me?.id!==who||me?.links?.ybt!==handle||!modal.open||!modal.contains(button))return
+    check(answer?.ok&&Array.isArray(answer.rows)&&answer.rows.length<=30,answer?.message||'无法读取一本通记录页。')
+    const incoming=new Map()
+    for(const row of answer.rows){try{incoming.set(normalize('ybt',handle,row).key,row)}catch{}}
+    if(!incoming.size){status.textContent='当前页没有可同步的本人最终成绩，先在原站确认用户名筛选。';return}
+    const storage='ybt.results.'+handle,persisted=new Map()
+    const saved=local(storage,[])
+    if(Array.isArray(saved))for(const row of saved.slice(0,500)){try{persisted.set(normalize('ybt',handle,row).key,row)}catch{}}
+    const candidates=new Set()
+    for(const [key,v] of incoming){
+      if(persisted.has(key)||Object.hasOwn(records.records,key))continue
+      persisted.set(key,v);candidates.add(v)
+    }
+    const kept=[...persisted.values()].sort((a,b)=>Date.parse(b.time)-Date.parse(a.time)).slice(0,500)
+    const added=kept.filter(v=>candidates.has(v)).length
+    if(added&&!save(storage,kept))throw Error('浏览器未能保存成绩。')
+    status.textContent=added?`已同步 ${added} 条本人记录。此浏览器最多保留最近 500 条；可在「评测记录」查看。`:candidates.size?'本页未保存新记录；此浏览器已保留 500 条更新的记录。':'记录已经存在，没有重复保存。'
+    if(page==='logs')logPage()
+  }catch(e){if(modal.contains(status))status.textContent=e.message?.startsWith('未收到本机助手响应')?'未收到助手响应，请先配置或更新扩展。':e.message}
+  finally{button.disabled=false}
+}
 
 const canOpenAdmin=()=>orbitCleanMode&&(me?.role==='admin'||me?.role==='owner')
 const canReviewMembers=()=>canOpenAdmin()&&me.role==='owner'&&orbitActiveCaps?.enrollmentAdmin===true
@@ -4953,6 +5066,7 @@ function bindings(){
       const b=records.bindings?.[me?.id+':'+oj],handle=me?.links?.[oj],pending=b?.status==='pending'
       return `<div class="providerline flex">${platformIcon(oj)}<div class="grow"><strong>${platName[oj]}</strong><small class="cut">${h(handle|| (pending?'待核验 · '+b.handle:b?.status==='rejected'?'申请已驳回':'未绑定'))}</small></div>${btn('bind:'+oj,handle?'管理':pending?'查看':'绑定','',!handle&&!pending?'tint':'')}</div>`
     }).join('')}
+    ${orbitCleanMode?'<div class="actions">'+btn('helperSetup','配置 Orbit OJ Helper','arc','tint')+'</div>':''}
     ${!me&&!orbitReadPreview?'<small class="footnote">登录小组后可绑定账号。CF 和 AtCoder 支持公开成绩同步。</small>':''}</section>`
 }
 function bindingBox(oj){
@@ -4962,8 +5076,8 @@ function bindingBox(oj){
   if(handle||b?.status==='pending'){
     const uid=handle||b.handle
     dialog(bindingName(oj)+' · '+uid,`${handle?pill('已绑定','green'):bindingProofNote(b)}
-      <div class="actions">${ext(accessUrl(oj,uid),'查看原站资料')}${['cf','at','ybt'].includes(oj)?ext(({cf:'https://codeforces.com/enter',at:'https://atcoder.jp/login',ybt:'https://ybt.ssoier.cn/login0.php'})[oj],'登录原站'):''}${handle&&['cf','at'].includes(oj)?btn('sync:'+oj,orbitReadPreview?'导入 Codeforces 练习记录':'同步记录','sync'):''}${oj==='ybt'?ext(ybtRecords(uid),'原站提交记录'):''}${handle&&['lg','ybt'].includes(oj)?btn('myHistory:'+oj,'导入本人记录','dl'):''}${handle&&oj==='lg'?ext('https://www.luogu.com.cn/user/'+uid+'/practice','已做题目')+(orbitActiveCaps?.luoguPracticeImport===true?btn('importLuoguPractice','导入洛谷已做题目','dl'):''):''}</div>
-      <small>${oj==='lg'?'洛谷可从已打开的本人记录页面导出后导入。':oj==='ybt'?'一本通不自动同步成绩。':''}${oj==='ybt'?'取消后保留已经归档的历史。':'取消后将停止同步，保留已经归档的历史。'}</small>`,
+      <div class="actions">${ext(accessUrl(oj,uid),'查看原站资料')}${['cf','at','ybt'].includes(oj)?ext(({cf:'https://codeforces.com/enter',at:'https://atcoder.jp/login',ybt:'https://ybt.ssoier.cn/login0.php'})[oj],'登录原站'):''}${handle&&['cf','at'].includes(oj)?btn('sync:'+oj,orbitReadPreview?'导入 Codeforces 练习记录':'同步记录','sync'):''}${oj==='ybt'?ext(ybtRecords(uid),'原站提交记录')+(handle?ybtResultsButton():''):''}${handle&&['lg','ybt'].includes(oj)?btn('myHistory:'+oj,'导入本人记录','dl'):''}${handle&&oj==='lg'?ext('https://www.luogu.com.cn/user/'+uid+'/practice','已做题目')+(orbitActiveCaps?.luoguPracticeImport===true?btn('importLuoguPractice','导入洛谷已做题目','dl'):''):''}</div>
+      <small>${oj==='lg'?'洛谷可从已打开的本人记录页面导出后导入。':oj==='ybt'?'一本通可同步已打开页面的本人评测成绩（仅本机）。':''}${oj==='ybt'?'取消后保留已经归档的历史。':'取消后将停止同步，保留已经归档的历史。'}</small>`,
       async()=>sendRequest('Submissions',request('unlink',{oj,ticket:b?.id||'legacy'})),handle?'解除绑定':'撤回申请')
     return
   }

@@ -37,6 +37,21 @@ chrome.runtime.onMessage.addListener((message,sender,reply)=>{
   ;(async()=>{
     if(!message||typeof message!=='object')return {ok:false}
     if(message.type==='vault')return handleVaultMessage(message,sender)
+    if(message.type==='readVisibleYbt'){
+      if(!fromOrbit(sender.url)||!sender.tab||sender.frameId!==0||message.confirmation!=='workbench')throw Error('请在 Orbit 本人点击同步')
+      const handle=message.handle
+      if(typeof handle!=='string'||!/^Uid[1-9]\d{0,14}$/.test(handle))throw Error('一本通绑定 UID 无效')
+      const tabs=await chrome.tabs.query({windowId:sender.tab.windowId,url:'https://ybt.ssoier.cn/status.php*'})
+      const matches=tabs.filter(tab=>{
+        if(!tab.url||tab.pendingUrl||tab.status!=='complete')return false
+        const u=new URL(tab.url),filter=u.searchParams.getAll('showname')
+        return u.origin==='https://ybt.ssoier.cn'&&u.pathname==='/status.php'&&filter.length===1&&filter[0]===handle
+      })
+      if(matches.length!==1)throw Error('请在同一个浏览器窗口打开本人一本通提交记录，且只保留一个本人记录标签页。')
+      const data=await chrome.tabs.sendMessage(matches[0].id,{type:'ybtVisibleRows',handle},{frameId:0})
+      if(!data?.ok||!Array.isArray(data.rows)||data.rows.length>30)throw Error('未能识别一本通记录页，请刷新原站记录页后重试。')
+      return {ok:true,rows:data.rows}
+    }
     if(message.type==='queue'){
       if(!fromOrbit(sender.url)||!sender.tab||sender.frameId!==0||message.confirmation!=='workbench')throw Error('请在 Orbit 提交页本人确认')
       if(queueBusy)throw Error('已有请求正在检查，请勿重复提交')

@@ -948,8 +948,8 @@ function taskPage(){
   problemContent(x,part)
 }
 function logPage(){
-  const entries=Object.values(records.records).sort((a,b)=>Date.parse(b.time)-Date.parse(a.time))
-  $('#view').innerHTML=`<div class="bar wrap"><h1>评测记录</h1><div class="actions">${atResultButton()}${cfResultButton()}${me&&elevated(me)?btn('import','导入用户记录','plus','primary'):''}${me?btn('refresh','刷新','sync'):''}</div></div>
+  const entries=[...Object.values(records.records),...localYbtRows().filter(x=>!Object.hasOwn(records.records,x.key))].sort((a,b)=>Date.parse(b.time)-Date.parse(a.time))
+  $('#view').innerHTML=`<div class="bar wrap"><h1>评测记录</h1><div class="actions">${atResultButton()}${cfResultButton()}${ybtResultsButton()}${me&&elevated(me)?btn('import','导入用户记录','plus','primary'):''}${me?btn('refresh','刷新','sync'):''}</div></div>
   <div id="assistantStatus">${assistantStatusMarkup(null)}</div>
   <p class="sub space">${me?'代码向所有已注册成员开放。外站成绩与本地归档分开标注。':'登录后可查看组内代码和已同步的原站记录。'}</p>
   ${statusLine||pending.size?'<div class="note space">'+requestStatusMarkup()+'</div>':''}
@@ -963,11 +963,11 @@ function logPage(){
     const part=($('#findRecord')?.value||'').trim().toLowerCase()
     const oj=$('#recOJ')?.value,result=$('#recResult')?.value,mine=$('#recUser')?.value
     const byNumber=part&&itemOf(part)?.id
-    const filtered=entries.filter(x=>(!mine||ownRecord(x))&&(!oj||oj===x.oj)&&(!result||result===x.result)&&
+    const filtered=entries.filter(x=>(!mine||x.origin==='ybt-local'||ownRecord(x))&&(!oj||oj===x.oj)&&(!result||result===x.result)&&
       (byNumber&&itemOf(x.task)?.id===byNumber||[x.task,x.language,x.handle,x.result,platName[x.oj]].join(' ').toLowerCase().includes(part)))
     $('#recordList').innerHTML=filtered.slice(0,40*localPage).map(x=>`<div class="item bar wrap"><div class="grow"><div class="actions">${pill(x.result,x.result==='AC'?'green':x.result==='已归档'?'blue':'amber')}${itemOf(x.task)?`<button class="link" data-a="task:${h(itemOf(x.task).id)}">${h(x.task)}</button>`:`<b>${h(x.task)}</b>`}<small>${h(x.handle)}　·　${h(x.language)}</small></div>
-    <div class="sub tiny">${time(x.time)}　·　${platName[x.oj]}　·　${x.correctedBy?'管理修订':x.origin==='self-file'?'本人导入 · 未核验':x.origin==='file'?'文件导入':x.origin==='query'?'数据源查询':'组内归档'} ${x.score!=null?('· '+h(x.score)+' 分'):''}</div>${x.note?'<p>'+h(x.note)+'</p>':''}</div>
-    <div class="actions">${(x.source||(orbitCleanMode&&x.oj==='orbit'&&x.visibility==='group'&&isId(x.key?.slice(6))))?btn('code:'+x.key,'源码','code'):pill(({hidden:'源码未公开',origin:'仅原站查看',unknown:'源码暂不可查'})[x.visibility])}${x.url?ext(x.url,'原站'):x.oj==='ybt'&&/^YBT[1-9]\d*$/.test(x.task)?ext('https://ybt.ssoier.cn/problem_show.php?pid='+x.task.slice(3),'原题'):''}${elevated(me)?icon('edit:'+x.key,'修订','edit'):''}</div></div>`).join('')||blank('logs',me?'暂无匹配记录':'登录后查看',me?'可以从题库归档代码，或同步已验证的 OJ 账号。':'这里会显示小组提交记录。',me?btn('nav:bank','回到题库'):btn('login','成员登录','lock','primary'))
+    <div class="sub tiny">${time(x.time)}　·　${platName[x.oj]}　·　${x.correctedBy?'管理修订':x.origin==='ybt-local'?'本人同步 · 仅本机 · 未核验':x.origin==='self-file'?'本人导入 · 未核验':x.origin==='file'?'文件导入':x.origin==='query'?'数据源查询':'组内归档'} ${x.score!=null?('· '+h(x.score)+' 分'):''}</div>${x.note?'<p>'+h(x.note)+'</p>':''}</div>
+    <div class="actions">${(x.source||(orbitCleanMode&&x.oj==='orbit'&&x.visibility==='group'&&isId(x.key?.slice(6))))?btn('code:'+x.key,'源码','code'):pill(({hidden:'源码未公开',origin:'仅原站查看',unknown:'源码暂不可查'})[x.visibility])}${x.url?ext(x.url,'原站'):x.oj==='ybt'&&/^YBT[1-9]\d*$/.test(x.task)?ext('https://ybt.ssoier.cn/problem_show.php?pid='+x.task.slice(3),'原题'):''}${elevated(me)&&x.origin!=='ybt-local'?icon('edit:'+x.key,'修订','edit'):''}</div></div>`).join('')||blank('logs',me?'暂无匹配记录':'登录后查看',me?'可以从题库归档代码，或同步已验证的 OJ 账号。':'这里会显示小组提交记录。',me?btn('nav:bank','回到题库'):btn('login','成员登录','lock','primary'))
     $('#more').innerHTML=filtered.length>localPage*40?btn('loadMore','更多记录'):''
   }
   list()
@@ -1218,10 +1218,13 @@ async function act(action,button){
   }
   if(a==='atSync')return syncAtResult()
   if(a==='cfResultSync')return syncCfResult()
+  if(a==='helperSetup'||a==='helperRecheck')return configureOrbitHelper(a==='helperSetup')
   if(a==='remote')return submitRemote()
   if(a==='assistantFocus')return assistantControl('focus')
   if(a==='assistantRefresh')return assistantControl('status')
   if(a==='assistantResume')return assistantControl('resume')
+  if(a==='ybtResultSync')return ybtResultSync()
+  if(a==='ybtResultRead')return await ybtResultRead()
   if(a==='myHistory')return ownHistory(k)
   if(a==='archive'){
     if(!me)return login()

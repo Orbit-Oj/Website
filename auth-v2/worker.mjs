@@ -181,6 +181,12 @@ async function route(req,env,u) {
     h.set('Cross-Origin-Resource-Policy','same-origin');
     return new Response(r.body,{status:r.status,headers:h});
   }
+  if(p==='/orbit-oj-helper.zip'){
+    if(!previewEnabled||u.search||!['GET','HEAD'].includes(req.method))return reply(404,null);
+    const r=await env.ASSETS.fetch(new Request(u.origin+p,{method:req.method,redirect:'manual'}));
+    if(!r.ok)return reply(404,null);
+    return new Response(r.body,{status:r.status,headers:{'Content-Type':'application/zip','Content-Disposition':'attachment; filename="Orbit-OJ-Helper.zip"','Cache-Control':'no-cache','X-Content-Type-Options':'nosniff','Cross-Origin-Resource-Policy':'same-origin'}});
+  }
   if(p==='/public-index.bin'){
     if(u.search||!['GET','HEAD'].includes(req.method))return reply(404,null);
     const r=await env.ASSETS.fetch(new Request(u.origin+p,{method:req.method}));

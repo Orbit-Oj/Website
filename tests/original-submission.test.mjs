@@ -174,12 +174,12 @@ test('resume is limited to canonical original login/verification tasks, unconsum
 })
 test('isolated bridge permits a queue or resume only after a fresh real confirmation click',async()=>{
   const listeners={},sent=[],answers=[]
-  const win={addEventListener:(type,fn)=>{listeners[type]=fn},postMessage:msg=>answers.push(msg)}
+  const win={addEventListener:(type,fn)=>{(listeners[type]??=[]).push(fn)},postMessage:msg=>answers.push(msg)}
   const location={origin:'https://orbit-oj-auth-lab.pages.dev',pathname:'/app'}
   const chrome={runtime:{onMessage:{addListener(){}},sendMessage:async msg=>{sent.push(msg);return {ok:true}}}}
   vm.runInContext(readFileSync(new URL('../extension/bridge.js',import.meta.url),'utf8'),vm.createContext({window:win,location,chrome,Date}))
-  const request=(type,extra={})=>listeners.message({source:win,origin:location.origin,data:{type,nonce:'a',job:{},...extra}})
-  const click=(trusted,queue)=>listeners.click({isTrusted:trusted,target:{closest:()=>({disabled:false,hasAttribute:()=>queue})}})
+  const request=(type,extra={})=>Promise.all(listeners.message.map(fn=>fn({source:win,origin:location.origin,data:{type,nonce:'a',job:{},...extra}})))
+  const click=(trusted,queue)=>listeners.click.forEach(fn=>fn({isTrusted:trusted,target:{closest:selector=>selector.includes('assistant-confirm')?{disabled:false,hasAttribute:()=>queue}:null}}))
   await request('ORBIT_OJ_REQUEST')
   assert.equal(sent.length,0)
   click(false,true);await request('ORBIT_OJ_REQUEST')
@@ -195,6 +195,14 @@ test('isolated bridge permits a queue or resume only after a fresh real confirma
   click(true,false);await request('ORBIT_OJ_CONTROL',{id:'job',action:'resume'})
   assert.equal(sent[2].confirmation,'workbench')
   assert.equal(answers.at(-1).answer.ok,true)
+  await request('ORBIT_OJ_YBT_RESULTS',{handle:'Uid123'})
+  click(true,true);await request('ORBIT_OJ_YBT_RESULTS',{handle:'Uid123'})
+  assert.equal(sent.length,3,'submit confirmation never grants history access')
+  listeners.click.forEach(fn=>fn({isTrusted:true,target:{closest:selector=>selector.includes('ybt-results')?{disabled:false}:null}}))
+  await request('ORBIT_OJ_YBT_RESULTS',{handle:'Uid123'})
+  assert.deepEqual([sent.length,sent[3].type], [4,'readVisibleYbt'])
+  await request('ORBIT_OJ_YBT_RESULTS',{handle:'Uid123'})
+  assert.equal(sent.length,4,'a history click grants at most one read')
 })
 
 test('background worker keeps the Orbit tab active and restores a pending login task only once allowed',async()=>{

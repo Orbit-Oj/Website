@@ -1,3 +1,63 @@
+
+const helperMinimumVersion='0.8.0'
+const helperDownloadPath='/orbit-oj-helper.zip'
+const helperVersionPattern=/^\d{1,4}(?:\.\d{1,4}){2,3}$/
+function helperAtLeast(version,required){
+  if(!helperVersionPattern.test(version))return false
+  const current=version.split('.').map(Number), minimum=required.split('.').map(Number)
+  for(let i=0;i<4;i++){
+    const diff=(current[i]||0)-(minimum[i]||0)
+    if(diff)return diff>0
+  }
+  return true
+}
+function orbitHelperDesktop(){
+  const ua=navigator.userAgent
+  return navigator.userAgentData?.mobile!==true&&!/Android|iPhone|iPad|iPod|Mobile|CriOS|EdgiOS/i.test(ua)&&/(?:Chrome|Chromium|Edg)\//.test(ua)
+}
+function probeOrbitHelper(timeout=900){
+  return new Promise(resolve=>{
+    const nonce=uuid()
+    let timer
+    function done(version){
+      clearTimeout(timer);window.removeEventListener('message',receive);resolve(version)
+    }
+    function receive(event){
+      const info=event.data
+      if(event.source!==window||event.origin!==location.origin||info?.type!=='ORBIT_OJ_HELPER_INFO'||
+        info.nonce!==nonce||info.protocol!==1||typeof info.version!=='string'||!helperVersionPattern.test(info.version))return
+      done(info.version)
+    }
+    window.addEventListener('message',receive)
+    timer=setTimeout(()=>done(null),timeout)
+    window.postMessage({type:'ORBIT_OJ_HELPER_PROBE',nonce},location.origin)
+  })
+}
+async function configureOrbitHelper(autoDownload){
+  if(!orbitCleanMode)return
+  const title='配置 Orbit OJ Helper'
+  if(!orbitHelperDesktop()){
+    dialog(title,'<p>本机助手需要电脑 Chrome 或 Edge。请在电脑打开主站，再点「绑定 OJ → 配置 Orbit OJ Helper」。手机仍可在原站提交。</p>')
+    return
+  }
+  dialog(title,'<p role="status" id="helperProbeStatus">正在检测本机助手…</p>')
+  const status=modal.querySelector('#helperProbeStatus')
+  const version=await probeOrbitHelper()
+  if(!modal.open||!modal.contains(status))return
+  if(version&&helperAtLeast(version,helperMinimumVersion)){
+    dialog(title,`<p role="status">已连接 Orbit OJ Helper ${h(version)}，无需额外配置。</p><p>使用前先绑定 OJ 账号，并在原站登录本人账号。检查和连接不会提交代码。</p>`)
+    return
+  }
+  const edge=/Edg\//.test(navigator.userAgent), extensions=edge?'edge://extensions':'chrome://extensions'
+  const guide=edge?'https://learn.microsoft.com/en-us/microsoft-edge/extensions-chromium/getting-started/extension-sideloading':'https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world#load-unpacked'
+  dialog(title,`<p role="status">${version?'已检测到 '+h(version)+'，请更新本机助手。':'未检测到新版助手。若已安装，请确认启用并刷新页面。'}</p>
+    <ol><li>下载并解压 ZIP。在地址栏打开 <code>${extensions}</code>，开启开发者模式。</li>
+    <li>首次安装点「加载已解压的扩展程序」，选择包含 <code>manifest.json</code> 的文件夹。更新则覆盖原安装目录的文件，再在扩展管理中点「重新加载」；不要先卸载旧扩展。</li>
+    <li>刷新 Orbit OJ，再点「配置 Orbit OJ Helper」，自动连接。</li></ol>
+    <div class="actions"><a id="helperPackageDownload" class="btn primary" href="${helperDownloadPath}" download="Orbit-OJ-Helper.zip">下载 / 更新助手</a>
+    ${btn('helperRecheck','重新检测','sync')}${ext(guide,'浏览器安装说明')}</div>`)
+  if(autoDownload)modal.querySelector('#helperPackageDownload').click()
+}
 // The assistant receives only a single practice job; password, cookie and CAPTCHA
 // handling remains entirely within the original judge's own browser page.
 function assistantAvailable(item){
@@ -257,3 +317,53 @@ function maybeSyncReturnedAtCoder(){
 }
 window.addEventListener('focus',maybeSyncReturnedAtCoder)
 document.addEventListener('visibilitychange',maybeSyncReturnedAtCoder)
+
+function localYbtRows(){
+  const handle=me?.links?.ybt
+  if(!/^Uid[1-9]\d{0,14}$/.test(handle??''))return []
+  const list=local('ybt.results.'+handle,[])
+  if(!Array.isArray(list))return []
+  const out=[]
+  for(const raw of list.slice(0,500)){
+    try{out.push({...normalize('ybt',handle,raw),origin:'ybt-local',archivedBy:me.id})}catch{}
+  }
+  return out
+}
+function ybtResultsButton(){
+  return /^Uid[1-9]\d{0,14}$/.test(me?.links?.ybt??'')?btn('ybtResultSync','同步一本通成绩','sync'):''
+}
+function ybtResultSync(){
+  check(me?.links?.ybt,'请先绑定并审核本人一本通账号')
+  const handle=validHandle('ybt',me.links.ybt)
+  dialog('同步一本通成绩',`<p>先打开已绑定的一本通账号 ${h(handle)} 的提交记录，再回到这里读取当前页。只保存本人已显示的成绩，不读取源码或登录信息，也不自动翻页。</p><div class="actions">${ext(ybtRecords(handle),'打开本人原站记录')}</div><p class="sub">需要最新版桌面 Orbit OJ Helper。成绩仅保留在此浏览器，不用于比赛排名。</p><button type="button" data-a="ybtResultRead" data-orbit-ybt-results class="btn primary">读取已打开的记录页</button><p role="status" class="sub" data-ybt-status></p>`)
+}
+async function ybtResultRead(){
+  check(me?.links?.ybt,'请先绑定并审核本人一本通账号')
+  const handle=validHandle('ybt',me.links.ybt),who=me.id,s=session
+  const button=modal.querySelector('[data-orbit-ybt-results]'),status=modal.querySelector('[data-ybt-status]')
+  check(button&&status)
+  button.disabled=true
+  status.textContent='正在读取已打开的记录页…'
+  try{
+    const answer=await assistantRequest('ORBIT_OJ_YBT_RESULTS',{handle})
+    if(s!==session||me?.id!==who||me?.links?.ybt!==handle||!modal.open||!modal.contains(button))return
+    check(answer?.ok&&Array.isArray(answer.rows)&&answer.rows.length<=30,answer?.message||'无法读取一本通记录页。')
+    const incoming=new Map()
+    for(const row of answer.rows){try{incoming.set(normalize('ybt',handle,row).key,row)}catch{}}
+    if(!incoming.size){status.textContent='当前页没有可同步的本人最终成绩，先在原站确认用户名筛选。';return}
+    const storage='ybt.results.'+handle,persisted=new Map()
+    const saved=local(storage,[])
+    if(Array.isArray(saved))for(const row of saved.slice(0,500)){try{persisted.set(normalize('ybt',handle,row).key,row)}catch{}}
+    const candidates=new Set()
+    for(const [key,v] of incoming){
+      if(persisted.has(key)||Object.hasOwn(records.records,key))continue
+      persisted.set(key,v);candidates.add(v)
+    }
+    const kept=[...persisted.values()].sort((a,b)=>Date.parse(b.time)-Date.parse(a.time)).slice(0,500)
+    const added=kept.filter(v=>candidates.has(v)).length
+    if(added&&!save(storage,kept))throw Error('浏览器未能保存成绩。')
+    status.textContent=added?`已同步 ${added} 条本人记录。此浏览器最多保留最近 500 条；可在「评测记录」查看。`:candidates.size?'本页未保存新记录；此浏览器已保留 500 条更新的记录。':'记录已经存在，没有重复保存。'
+    if(page==='logs')logPage()
+  }catch(e){if(modal.contains(status))status.textContent=e.message?.startsWith('未收到本机助手响应')?'未收到助手响应，请先配置或更新扩展。':e.message}
+  finally{button.disabled=false}
+}

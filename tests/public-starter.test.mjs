@@ -18,10 +18,14 @@ test('actual starter is small, balanced, deterministic and contains only exact p
   assert.equal(starter.includes('<'),false,'safe in HTML inline script')
   const full=JSON.parse(gunzipSync(zipped)).items, indexed=new Map(full.map(x=>[x.id,x]))
   const rows=JSON.parse(starter), counts=rows.reduce((s,x)=>(s[x.oj]=(s[x.oj]??0)+1,s),{})
-  assert.deepEqual(Object.keys(counts).sort(),['at','cf','lg','ybt'])
-  assert.ok(Math.max(...Object.values(counts))-Math.min(...Object.values(counts))<=1)
+  assert.deepEqual(Object.keys(counts).sort(),['acw','at','cf','lg','ybt'])
+  const fullCounts=full.reduce((s,x)=>(!x.paper&&(s[x.oj]=(s[x.oj]??0)+1),s),{})
+  const largest=Math.max(...Object.values(counts))
+  for(const [oj,n] of Object.entries(counts)){
+    assert.ok(n>=Math.min(fullCounts[oj],largest-1),oj+' should be balanced or exhaust its available rows')
+  }
   assert.ok(rows.length>=320)
-  for(const sample of ['P1001','CF4A','abc350_f','YBT1000'])assert.ok(rows.some(x=>x.id===sample))
+  for(const sample of ['P1001','CF4A','abc350_f','YBT1000','ACW1'])assert.ok(rows.some(x=>x.id===sample))
   for(const row of rows)assert.deepEqual(row,indexed.get(row.id))
   assert.equal(starter,buildPublicStarter(full))
 })
