@@ -71,11 +71,14 @@ function drawer(open){
   document.querySelectorAll('[data-a="drawer"]').forEach(b=>b.setAttribute('aria-expanded',String(open)))
   if(open)nav.querySelector('.nav.active')?.focus()
 }
+function githubAvatarImage(id,lazy=false){
+  const account=String(id??'')
+  if(!/^[1-9][0-9]{0,15}$/.test(account))return ''
+  return `<img class="github-avatar" src="https://avatars.githubusercontent.com/u/${account}?s=80" alt="" referrerpolicy="no-referrer" decoding="async"${lazy?' loading="lazy"':''}>`
+}
 function ownAvatar(){
   const initial=Array.from(nameMe())[0]?.toUpperCase()||'访'
-  const id=String(me?.id??'')
-  const src=/^[1-9][0-9]{0,15}$/.test(id)?'https://avatars.githubusercontent.com/u/'+id+'?s=80':''
-  return `<span aria-hidden="true">${h(initial)}</span>${src?`<img class="github-avatar" src="${src}" alt="" referrerpolicy="no-referrer" decoding="async">`:''}`
+  return `<span aria-hidden="true">${h(initial)}</span>${githubAvatarImage(me?.id)}`
 }
 document.addEventListener('load',event=>{
   if(event.target instanceof HTMLImageElement&&event.target.classList.contains('github-avatar'))event.target.classList.add('loaded')

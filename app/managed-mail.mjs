@@ -12,9 +12,9 @@ const managedMailName=id=>managedMail.index?.recipients.find(p=>p.id===id)?.logi
 const managedMailTitle=t=>t.participantIds.filter(id=>id!==me.id).map(managedMailName).join('、')
 const managedMailShows=()=>page==='mail'&&managedMailSelected()
 const managedMailPaint=()=>{if(managedMailShows()&&!modal.open)managedMailPage()}
-function managedMailAvatar(name,style=''){
+function managedMailAvatar(name,style='',id){
   const first=Array.from(String(name||'?').trim())[0]||'?'
-  return '<span class="mail-chat-avatar '+style+'" aria-hidden="true">'+h(first.toUpperCase())+'</span>'
+  return '<span class="mail-chat-avatar '+style+'" aria-hidden="true"><span>'+h(first.toUpperCase())+'</span>'+githubAvatarImage(id,true)+'</span>'
 }
 function managedChatListTime(value){
   const date=new Date(value),today=new Date()
@@ -28,7 +28,8 @@ function managedThreadList(m){
   const rows=m.index.threads.filter(t=>!key||managedMailTitle(t).toLocaleLowerCase().includes(key))
   return rows.length?rows.map(t=>{
     const title=managedMailTitle(t)
-    return '<button type="button" class="mail-chat-choice" aria-pressed="'+(t.id===m.selected)+'" data-a="managedMailThread:'+h(t.id)+'">'+managedMailAvatar(title)+
+    const peer=t.participantIds.length===2?t.participantIds.find(id=>id!==me.id):null
+    return '<button type="button" class="mail-chat-choice" aria-pressed="'+(t.id===m.selected)+'" data-a="managedMailThread:'+h(t.id)+'">'+managedMailAvatar(title,'',peer)+
       '<span class="mail-chat-choice-copy"><b title="'+h(title)+'">'+h(title)+'</b><small>'+h(t.participantIds.length>2?'群聊':'私信')+'</small></span><time datetime="'+h(t.updatedAt)+'" title="'+h(time(t.updatedAt))+'">'+h(managedChatListTime(t.updatedAt))+'</time></button>'
   }).join(''):'<p class="mail-chat-list-empty">'+(key?'没有匹配的会话。':'暂无会话。点「写消息」开始聊天。')+'</p>'
 }
@@ -65,7 +66,7 @@ function managedMailPage(){
         (m.detail.messages.length?m.detail.messages.map((a,i,all)=>{
           const own=a.by===me.id, sender=managedMailName(a.by)
           const separated=!i||Math.abs(Date.parse(a.at)-Date.parse(all[i-1].at))>=300000
-          return (separated?'<div class="mail-chat-stamp">'+h(time(a.at))+'</div>':'')+'<div class="mail-chat-line'+(own?' mine':'')+'">'+managedMailAvatar(sender,own?'own':'')+
+          return (separated?'<div class="mail-chat-stamp">'+h(time(a.at))+'</div>':'')+'<div class="mail-chat-line'+(own?' mine':'')+'">'+managedMailAvatar(sender,own?'own':'',a.by)+
             '<div class="letter '+(own?'mine':'')+'">'+(!own&&t.participantIds.length>2?'<small>'+h(sender)+'</small>':'')+'<p>'+h(a.text)+'</p></div></div>'
         }).join(''):'<p class="mail-chat-list-empty">还没有消息。</p>'):
         blank('mail','选择会话','从左侧选择会话，或写一条新消息。')

@@ -4,6 +4,8 @@ const {chromium}=require('playwright-core')
 ;(async()=>{
  const app=readFileSync(process.env.ORBIT_PREVIEW),host='https://orbit-auth-preview.test'
  const me={id:'42',login:'fixture-member',role:'member'}, peer={id:'43',login:'fixture-peer',role:'member'}
+ const peerAvatar='https://avatars.githubusercontent.com/u/43?s=80'
+ const avatarPixel=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR00AAAAASUVORK5CYII=','base64')
  const threadId='ccee8eaf-a481-4317-a2d9-8022ae096163', msgId='dfaa2aa2-a481-4317-a2d9-8022ae096164'
  const text='<img src=x onerror=alert(1)> synthetic'
  const date='2026-01-02T03:04:05.000Z', thread={id:threadId,participantIds:[me.id,peer.id],updatedAt:date}
@@ -11,9 +13,13 @@ const {chromium}=require('playwright-core')
  try{
   for(const [width,managedMail,mailPreview] of [[360,true,false],[1280,true,true],[360,false,true]]){
    const context=await browser.newContext({viewport:{width,height:820},serviceWorkers:'block'})
-   const sends=[],replies=[];let old=0,index=0,signedIn=true,deny=false
+   const sends=[],replies=[];let old=0,index=0,signedIn=true,deny=false,avatarHits=0
    await context.route('https://**/*',async r=>{
     const url=new URL(r.request().url()),path=url.pathname
+    if(url.href===peerAvatar){
+     avatarHits++;assert.equal(r.request().headers().referer,undefined)
+     return width===360?r.fulfill({status:404}):r.fulfill({contentType:'image/png',body:avatarPixel})
+    }
     if(url.origin!==host)return r.fulfill({status:404,body:''})
     if(path==='/app')return r.fulfill({contentType:'text/html',body:app})
     if(path==='/auth/logout'){signedIn=false;return r.fulfill({status:204,body:''})}
@@ -46,7 +52,7 @@ const {chromium}=require('playwright-core')
       const older=url.searchParams.has('before')
       if(older)assert.equal(url.searchParams.get('before'),'9')
       const messages=[{
-       id:older?'ec003aa2-a481-4317-a2d9-8022ae096165':msgId,by:me.id,at:date,text:older?'older synthetic':text
+       id:older?'ec003aa2-a481-4317-a2d9-8022ae096165':msgId,by:older?me.id:peer.id,at:date,text:older?'older synthetic':text
       }]
       if(!older&&replies.length>=2)messages.push({id:replies[0].id,by:me.id,at:date,text:'inline synthetic'})
       return r.fulfill({json:{thread,nextBefore:older?null:'9',messages}})
@@ -81,6 +87,17 @@ const {chromium}=require('playwright-core')
     await p.getByRole('checkbox',{name:'我知道这条消息不是端到端加密'}).check()
     await p.getByRole('button',{name:'重试发送原消息'}).click()
     await p.locator('#view').getByText(text,{exact:true}).waitFor()
+    const peerImage=p.locator('.mail-chat-feed img[src="'+peerAvatar+'"]')
+    await peerImage.waitFor({state:'attached'})
+    await p.waitForFunction(src=>[...document.querySelectorAll('.mail-chat-feed img')].some(img=>img.src===src&&img.complete),peerAvatar)
+    assert.ok(avatarHits>0)
+    if(width===360){
+     assert.equal(await peerImage.isVisible(),false)
+     assert.equal(await p.locator('.mail-chat-feed .mail-chat-avatar > span').first().innerText(),'F')
+    }else{
+     await peerImage.waitFor({state:'visible'})
+     await p.locator('.mail-chat-list img[src="'+peerAvatar+'"]').waitFor({state:'visible'})
+    }
     assert.equal(sends.length,2)
     assert.equal(await p.locator('.letter img').count(),0)
     const reader=p.getByRole('region',{name:'聊天区'})

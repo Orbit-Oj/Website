@@ -241,7 +241,7 @@ html[data-theme=dark] .statement-meta a,html[data-theme=dark] .story .prose a{co
 .mail-chat-choice:hover,.mail-chat-choice[aria-pressed=true]{background:var(--chat-on)}
 .mail-chat-choice[aria-pressed=true]{border-inline-start-color:var(--chat-send)}
 .mail-chat-choice:focus-visible,.mail-chat-feed:focus-visible{outline-offset:-3px}
-.mail-chat-avatar{display:grid;place-items:center;align-self:start;width:36px;height:36px;border-radius:7px;background:#e1e8ec;color:#354858;font-size:15px;font-weight:650;flex:none}
+.mail-chat-avatar{position:relative;overflow:hidden;display:grid;place-items:center;align-self:start;width:36px;height:36px;border-radius:7px;background:#e1e8ec;color:#354858;font-size:15px;font-weight:650;flex:none}
 .mail-chat-avatar.own{background:#d2ebdc;color:#225b42}
 .mail-chat-choice-copy{min-width:0}
 .mail-chat-choice-copy b,.mail-chat-choice-copy small{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
