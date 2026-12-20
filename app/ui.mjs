@@ -31,7 +31,7 @@ const art=`<svg class="art" viewBox="0 0 470 250" aria-hidden="true">
 <path d="M159 121a128 33 0 0 0 256 0" transform="rotate(-21 287 121)" fill="none" stroke="url(#ring)" stroke-width="7"/>
 <path fill="white" d="M193 52l2 8 8 2-8 2-2 8-2-8-8-2 8-2zM369 156l2 7 7 2-7 2-2 7-2-7-7-2 7-2z"/></svg>`
 let token='',me=null,mailAccess=false,roster={members:[]},records=empty('Submissions'),mail=empty('Mail'),bank=[...seeds],secret=null,allReleases=[],update=null
-let page='home',filter={q:'',oj:'',tag:'',difficulty:'',hide:false},active='',part='',thread='',localPage=1,noticeTimer
+let page=orbitCleanMode&&new URLSearchParams(location.search).get('view')==='bank'?'bank':'home',filter={q:'',oj:'',tag:'',difficulty:'',hide:false},active='',part='',thread='',localPage=1,noticeTimer
 const pages={home:['home','主页'],bank:['book','题库'],lists:['list','训练题单'],contest:['bars','比赛'],logs:['chart','评测记录'],forum:['chat','讨论区'],mail:['mail','站内信'],tickets:['edit','工单'],saved:['star','我的收藏'],user:['user','个人中心'],admin:['shield','管理后台']}
 const roleName={owner:'站长',admin:'管理员',member:'成员'}
 const storeKey=k=>(orbitCleanMode?'orbit.oauth.live.1.':'orbit.1.')+(me?.id||'guest')+'.'+k
