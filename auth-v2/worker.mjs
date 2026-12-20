@@ -1,3 +1,4 @@
+import {WORK_TICKETS_ROUTE,workTicketsEnabled,serveWorkTickets} from './staging/work-tickets.mjs';
 import {BINDING_PROOF_ROUTE,bindingProofEnabled,serveBindingProof} from './staging/binding-proof.mjs';
 import {AT_RESULTS_ROUTE,atResultsEnabled,serveAtResults} from './staging/at-results.mjs';
 import {cfImportEnabled} from './staging/cf-practice.mjs';
@@ -201,6 +202,8 @@ async function route(req,env,u) {
   const archiveId=cleanData?/^\/api\/oj\/archives\/([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/.exec(p)?.[1]:null;
   const isMail=mailRoute(p), isEnrollment=p===ENROLLMENT_ROUTE, isMemberPermissions=p===MEMBER_PERMISSIONS_ROUTE;
   const policyEnabled=memberPermissionsEnabled(env), isManagedMail=p===MANAGED_MAIL_ROUTE;
+  const ticketsReady=workTicketsEnabled(env),isTickets=p===WORK_TICKETS_ROUTE;
+  if(isTickets&&!ticketsReady)return json(404,{error:'not_found'});
   const managedConfig=cleanData&&previewEnabled&&enrollmentEnabled(env)&&env.DB?managedMailConfig(env):null;
   if(isManagedMail&&!managedConfig)return json(404,{error:'not_found'});
   if(isMemberPermissions&&!policyEnabled)return json(404,{error:'not_found'});
@@ -218,7 +221,7 @@ async function route(req,env,u) {
   if(isLuoguPractice&&!luoguPracticeReady)return json(404,{error:'not_found'});
   if(archiveId&&!submissionsReady)return json(404,{error:'not_found'});
   if(gatewayRoute(p)&&!gatewayEnabled(env)) return json(404,{error:'not_found'});
-  const method=(preview||isMail||isManagedMail||isEnrollment||isMemberPermissions)?req.method:(p===SUBMISSIONS_ROUTE||isLuoguPractice||isAtResults||isBindingProof)?'POST':gatewayRoute(p)?'GET':({'/auth/start':'GET','/auth/callback':'GET','/api/me':'GET','/auth/logout':'POST'})[p];
+  const method=(preview||isMail||isManagedMail||isEnrollment||isMemberPermissions||isTickets)?req.method:(p===SUBMISSIONS_ROUTE||isLuoguPractice||isAtResults||isBindingProof)?'POST':gatewayRoute(p)?'GET':({'/auth/start':'GET','/auth/callback':'GET','/api/me':'GET','/auth/logout':'POST'})[p];
   if(!method) return json(404,{error:'not_found'});
   if(req.method!==method) return reply(405,null,{Allow:method});
   if((p==='/auth/start'||p==='/auth/callback')&&(!env.GITHUB_CLIENT_ID||!env.GITHUB_CLIENT_SECRET)) return badLogin('service');
@@ -260,6 +263,7 @@ async function route(req,env,u) {
   if(isEnrollment)return serveEnrollment(req,{enabled:true,db:env.DB,origin:env.APP_ORIGIN,
     session:{id:String(member.github_id),hash:member.session_hash},
     authorizeOwner:async id=>(await canonicalMember(env,id,member.role))?.role==='owner'});
+  if(isTickets)return serveWorkTickets(req,{enabled:ticketsReady,db:env.DB,origin:env.APP_ORIGIN,session:member,readRoster:()=>runtimeRoster(env)});
   if(isManagedMail){
     if(permissions?.managedMail===false)return json(403,{error:'mail_not_granted'});
     return serveManagedMail(req,{config:managedConfig,db:env.DB,origin:env.APP_ORIGIN,session:member,
@@ -299,6 +303,7 @@ async function route(req,env,u) {
       // A configured mailbox can be loaded independently. Its API still
       // verifies the session, membership and mailbox scope on each access.
       ...(mailReady&&permissions?.managedMail!==false&&profileGrants.includes(actor.id)?{mailPreview:true}:{}),
+      ...(ticketsReady?{tickets:true}:{}),
       ...(managedConfig&&permissions?.managedMail!==false?{managedMail:true}:{})
     }):null;
     return serveGateway(req,env,u,member,{
@@ -314,6 +319,7 @@ async function route(req,env,u) {
     return json(200,{login:enrollmentEnabled(env)?effective.login:member.login,role:effective.role,
       ...(permissions?{permissions,...(effective.role==='owner'?{memberPermissionsAdmin:true}:{}),
         ...(submissionsReady&&permissions.discussionPost?{discussionWrite:true}:{})}:{}),...(previewEnabled?{readPreview:true}:{}),...(submissionsReady?{submissionsWrite:true}:{}),...(cleanData?{cleanData:true}:{}),...(atResultsReady?{atResults:true}:{}),...(bindingProofReady?{bindingProof:true}:{}),...(luoguPracticeReady?{luoguPracticeImport:true}:{}),...(submissionsReady&&cfImportEnabled(env)?{cfPracticeImport:true}:{}) ,...(enrollmentEnabled(env)&&effective.role==='owner'?{enrollmentAdmin:true}:{}),...(mailReady&&permissions?.managedMail!==false&&await mailAvailable(optionsForMail(env,member,true,meGrants))?{mailPreview:true}:{}),
+      ...(ticketsReady?{tickets:true}:{}),
       ...(managedConfig&&permissions?.managedMail!==false?{managedMail:true}:{})});
   }
   return json(200,{login:member.login,role:member.role});

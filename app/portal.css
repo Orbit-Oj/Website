@@ -285,3 +285,10 @@ html[data-theme=dark] .statement-meta a,html[data-theme=dark] .story .prose a{co
   .mail-chat-composer textarea{height:59px;min-height:59px}
   .mail-chat-feed{padding-inline:10px}
 }
+
+/* OAuth support tickets */
+.ticket-detail{min-width:0}
+.ticket-detail h2,.ticket-detail p,.ticket-detail small{overflow-wrap:anywhere}
+.ticket-timeline{margin-top:18px;display:grid;gap:12px}
+.ticket-timeline article{border-top:1px solid var(--line);padding:16px 0 4px;min-width:0}
+.ticket-text{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65;margin-top:10px}

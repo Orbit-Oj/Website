@@ -25,6 +25,7 @@ function adminPage(){
   const s=adminViewState(), rows=pendingBindings()
   $('#view').innerHTML=`<div class="page-head admin-head"><h1>管理后台</h1><p class="sub">集中处理 Orbit OJ 的审核事务。当前身份：${h(roleName[me.role])}</p></div>
     <div class="admin-stack">
+    ${ticketsAvailable()?'<section class="panel admin-section"><div class="bar wrap"><h2>工单处理</h2>'+btn('nav:tickets','查看成员工单','edit')+'</div></section>':''}
     ${canReviewMembers()?adminMemberMarkup(s):''}
     ${canManageMemberPermissions()?memberPermissionsMarkup():''}
     <section class="panel admin-section" aria-labelledby="admin-bindings">

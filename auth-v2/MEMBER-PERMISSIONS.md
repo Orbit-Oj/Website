@@ -30,8 +30,9 @@ organization, or repository rights are changed by an override.
   the new bit can restrict but never add that older access.
 - Discussion permission applies to creating and replying to topics and
   moderation locks; users can still read group discussions.
-- The ticket flag is reserved for a future feature. There is no ticket route,
-  draft, or provider call.
+- With the independently enabled work-ticket service, `postTickets` gates new
+  tickets and ordinary member replies. Members may still read their own tickets;
+  verified site administrators can process tickets separately. See WORK-TICKETS.md.
 - Policy changes and before/after audit rows are atomic. The same transaction
   rotates private D1 heads so stale in-flight durable operations retry under
   current permissions. No existing content is migrated or removed.
