@@ -5,14 +5,13 @@ const root=new URL('../public-bank/',import.meta.url)
 const read=p=>readFile(new URL(p,root))
 const sha=b=>createHash('sha256').update(b).digest('hex')
 const fields=['oj','id','title','level','tags','url','solutionUrl','aliases','estimate','paper']
-const hosts={at:['atcoder.jp'],cf:['codeforces.com'],lg:['www.luogu.com.cn','www.luogu.com'],ybt:['ybt.ssoier.cn','bas.ssoier.cn'],acw:['www.acwing.com']}
+const hosts={at:['atcoder.jp'],cf:['codeforces.com'],lg:['www.luogu.com.cn','www.luogu.com'],ybt:['ybt.ssoier.cn','bas.ssoier.cn'],acw:['www.acwing.com','acwing.com']}
 function clean(row){
   if(!Object.hasOwn(hosts,row?.oj)||!Array.isArray(row.tags)||!Array.isArray(row.aliases??[]))throw Error('Invalid public catalog row')
   const result=Object.fromEntries(fields.filter(k=>k!=='paper'&&Object.hasOwn(row,k)).map(k=>[k,row[k]]))
   for(const key of ['url','solutionUrl'])if(Object.hasOwn(result,key)){
     const u=new URL(result[key]);if(u.protocol!=='https:'||!hosts[result.oj].includes(u.host)||u.username||u.password)throw Error('Invalid public catalog link')
   }
-  if(row.oj==='acw'&&(!/^ACW[1-9]\d{0,8}$/.test(row.id)||result.url!=='https://www.acwing.com/problem/content/'+row.id.slice(3)+'/'||result.solutionUrl))throw Error('Invalid AcWing link')
   if(row.paper?.file&&/^problems\/ccf\/(?:day[12]|CSP-[JS]2-2025|NOIP2025)\.pdf$/.test(row.paper.file)&&
      /^https:\/\/noi\.ccf\.org\.cn\//.test(row.paper.source)&&/^[a-f0-9]{64}$/.test(row.paper.sha256)&&Number.isSafeInteger(row.paper.page)){
     result.paper=Object.fromEntries(['file','source','sha256','page'].map(k=>[k,row.paper[k]]))

@@ -104,13 +104,19 @@ function accountLinks(actor,state) {
   }
   return links;
 }
-function projectRecords(state,actor) {
+export function projectRecords(state,actor) {
   const links=accountLinks(actor,state);
-  // Read only own external history, or metadata deliberately archived with group visibility. Never source.
+  // Keep existing private histories private. Locally synced YBT metadata is shared with members; never return source.
   const own=r=>platform.includes(r.oj)&&typeof r.handle==='string'&&typeof links[r.oj]==='string'&&links[r.oj].toLowerCase()===r.handle.toLowerCase();
   const fields=['key','oj','by','handle','task','language','result','visibility','rev','time','score','url','origin','correctedBy','updated'];
   const filter=(x,allow,keys)=>Object.fromEntries(objects(x).filter(([k,v])=>allow(v,k)).map(([k,v])=>[k,mapFields(v,keys)]));
-  const records = filter(state.records,r=>own(r)||r.oj==='orbit'&&r.visibility==='group',fields);
+  const records = filter(state.records,r=>own(r)||r.oj==='orbit'&&r.visibility==='group'||r.oj==='ybt'&&['query','ybt-session'].includes(r.origin),fields);
+  for(const [k,r] of Object.entries(records)){
+    const points=state.records[k]?.points;
+    if(r.oj==='ybt'&&Array.isArray(points)&&points.length<=100)
+      r.points=points.filter(p=>plain(p)&&Number.isSafeInteger(p.index)&&typeof p.result==='string'&&p.result.length<=32&&
+        [p.memoryKb,p.timeMs].every(n=>n===null||Number.isSafeInteger(n)&&n>=0)).map(p=>mapFields(p,['index','result','memoryKb','timeMs']));
+  }
   const sync = filter(state.sync,own,['at','handle','oj','next','count']);
   const practice = filter(state.practice,(p,k)=>k===actor.id+':lg'&&links.lg===p.handle,['handle','passed','attempted','at','origin']);
   const bindings=filter(state.bindings,b=>b.by===actor.id||(actor.role!=='member'&&b.status==='pending'),['id','by','oj','handle','status','at','reviewer','reviewed','ownershipVerified','manualRequested']);

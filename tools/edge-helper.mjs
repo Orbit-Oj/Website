@@ -40,8 +40,8 @@ export function orbitIcon(n){
 export async function buildEdgeHelper(output){
   const manifest=JSON.parse(await load('manifest.json'))
   manifest.name='Orbit OJ Helper'
-  manifest.version='0.8.1'
-  manifest.description='连接 Orbit OJ 与原评测站。协助练习提交，并在你确认后读取已打开的评测结果。'
+  manifest.version='0.9.0'
+  manifest.description='连接 Orbit OJ 与原评测站。协助练习提交，并在你确认后读取本人已登录原站的评测结果。'
   if(JSON.stringify(manifest.permissions)!=='["storage","tabs","scripting"]')throw Error('Review Edge permissions')
   manifest.permissions=['storage','tabs']
   const luoguHost='https://www.luogu.com.cn/*'

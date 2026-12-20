@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#172449">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-e0jlpShqwjAIIkCoC5vSmN0rmFZ74sDdC0TRTN0YMZc='; style-src 'unsafe-inline'; img-src 'self' data: https://avatars.githubusercontent.com/u/ https://cdn.luogu.com.cn https://img.atcoder.jp https://atcoder.jp https://codeforces.com https://espresso.codeforces.com https://assets.codeforces.com https://ybt.ssoier.cn; connect-src https://api.github.com https://cdn.luogu.com.cn 'self'; worker-src 'self'; manifest-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Wa2vVsnKn5K/DNwRkFqziM60v/DzN0q+/T4Bm6Oo1DU='; style-src 'unsafe-inline'; img-src 'self' data: https://avatars.githubusercontent.com/u/ https://cdn.luogu.com.cn https://img.atcoder.jp https://atcoder.jp https://codeforces.com https://espresso.codeforces.com https://assets.codeforces.com https://ybt.ssoier.cn; connect-src https://api.github.com https://cdn.luogu.com.cn 'self'; worker-src 'self'; manifest-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none'">
 <title>Orbit OJ · 算法训练</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Ccircle cx='20' cy='20' r='17' fill='%235062ff'/%3E%3Cellipse cx='20' cy='20' rx='19' ry='7' transform='rotate(-25 20 20)' stroke='white' stroke-width='2' fill='none'/%3E%3C/svg%3E">
 <style>*{box-sizing:border-box} :root{font:14px/1.6 Inter,"Segoe UI","PingFang SC","Microsoft Yahei",system-ui,sans-serif;color:#142340;background:#f6f8fc;--blue:#354fe1;--line:#e4e9f1;--sub:#687994;--mint:#11a888}body,h1,h2,h3,p{margin:0}body:has(dialog[open]){overflow:hidden}button,input,textarea,select{font:inherit;color:inherit}button,a,input,select{touch-action:manipulation}button,a{cursor:pointer;transition:background .15s,color .15s}button{border:none;background:none;padding:0}a{text-decoration:none;color:var(--blue)}[hidden]{display:none!important}svg{vertical-align:middle;flex-shrink:0}a:focus-visible,button:focus-visible{outline:3px solid #97a6ff;outline-offset:3px;border-radius:6px}button:disabled{opacity:.55;cursor:progress}h1{font-size:25px;line-height:1.35;letter-spacing:-.7px}h2{font-size:19px;line-height:1.45}h3{font-size:15px}p{line-height:1.85}small,.sub{color:var(--sub);font-size:13px}.tiny{font-size:12px}.mono,code,pre,textarea.code{font-family:ui-monospace,Consolas,monospace}pre{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.8;background:#f3f6fb;padding:14px;border-radius:10px;font-size:13px}summary{cursor:pointer}details{margin:12px 0}.flex,.bar,.actions,.btn,.nav,.brand,.icon,.pill{display:flex;align-items:center;gap:10px}.bar{justify-content:space-between}.actions{flex-wrap:wrap;gap:8px}.wrap{flex-wrap:wrap}.grow{flex:1;min-width:0}.stack{display:grid;gap:16px;align-content:start;min-width:0}.space{margin-top:16px}.panel{background:#fff;border:1px solid var(--line);border-radius:16px;padding:22px;min-width:0}.btn{display:inline-flex;justify-content:center;min-height:39px;background:white;border-radius:9px;border:1px solid #dfe4ed;padding:8px 14px;gap:7px;line-height:1.5;white-space:nowrap;font-weight:550;font-size:13px;color:#304062}.btn:hover,.icon:hover{background:#edf1fe;color:var(--blue)}.primary{background:var(--blue);color:white;border-color:transparent}.primary:hover{color:white;background:#243dc5}.icon{width:34px;height:34px;border-radius:8px;justify-content:center;color:#8391a9}.selected{color:var(--blue);background:#eff2ff}.star.on{color:#ea9a0a}.star.on svg{fill:#ffd677}.link{color:var(--blue);font-weight:550}.pill{display:inline-flex;font-weight:550;border-radius:6px;padding:3px 9px;font-size:12px;line-height:1.5;background:#f0f3f9;color:#586b8c;gap:5px}.green{color:#087b62;background:#e2f7f1}.blue{color:#3f54cc;background:#edf0ff}.amber{color:#a96007;background:#fff2d6}.badge{background:var(--blue);color:white;min-width:18px;border-radius:99px;font-size:11px;padding:0 6px;text-align:center}.iconlabel{color:var(--sub);font-size:12px;letter-spacing:.6px}
@@ -830,7 +830,7 @@ function ybtDecimal(value,maxDigits){
   return digits
 }
 function normalizeYbt(handle,row){
-  strict(row,['rid','task','result','language','time','score'])
+  strict(row,['rid','task','result','language','time','score','points'])
   const rid=ybtDecimal(row.rid,18)
   const task='YBT'+ybtDecimal(typeof row.task==='string'?row.task.replace(/^ybt/i,''):row.task,10)
   const ts=typeof row.time==='string'&&/^(\d{4})-(\d{2})-(\d{2})T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,3})?(?:Z|[+-](?:(?:0\d|1[0-3]):[0-5]\d|14:00))$/.exec(row.time)
@@ -841,8 +841,21 @@ function normalizeYbt(handle,row){
   let result=field(row.result,64).trim()
   if(/^(?:通过(?:\s*100\s*分)?|accepted|ac)$/i.test(result))result='AC'
   if(result==='编译错误')result='CE'
+  check(result!=='AC'||row.score==null||row.score===100,'一本通分数与判定不匹配')
+  const points=row.points
+  if(points!==undefined){
+    check(Array.isArray(points)&&points.length<=100,'一本通测试点格式无效')
+    const indices=new Set()
+    for(const point of points){
+      strict(point,['index','result','memoryKb','timeMs'])
+      check(Number.isSafeInteger(point.index)&&point.index>=1&&point.index<=999&&!indices.has(point.index))
+      indices.add(point.index)
+      check(['答案正确','答案错误','时间超限','运行错误','内存超限','输出超限','格式错误','系统错误','编译错误','未通过','通过','时间限制超出','内存限制超出','等待评测','评测中','部分正确'].includes(point.result))
+      for(const value of [point.memoryKb,point.timeMs])check(value===null||Number.isSafeInteger(value)&&value>=0&&value<=999999999)
+    }
+  }
   return {key:'ybt-'+rid,oj:'ybt',handle:validHandle('ybt',handle),task,language:field(row.language,100),result,
-    url:null,time:time.toISOString(),score:row.score??null,visibility:'unknown'}
+    url:null,time:time.toISOString(),score:row.score??null,visibility:'unknown',...(points?.length?{points}:{})}
 }
 // Normalized historical data never accepts source code.
 function normalize(oj,handle,row) {
@@ -877,7 +890,7 @@ async function publicKey(pub) {
   check(k.algorithm.modulusLength===2048 && b64(await crypto.subtle.exportKey('spki',k))===pub,'无效公钥')
   return k
 }
-async function applyRequest({scope,roster,state,actor,req,now,fetchRows}) {
+async function applyRequest({scope,roster,state,actor,req,now,fetchRows,allowYbtSync=false}) {
   const user=member(roster,actor)
   strict(req,['id','op','p'])
   const {id,op,p}=req
@@ -935,8 +948,8 @@ async function applyRequest({scope,roster,state,actor,req,now,fetchRows}) {
       if(op==='import')check(elevated(user),'仅管理员或站长可以导入指定用户')
       strict(p,op==='import'?['oj','handle','rows','cursor']:['oj','cursor'])
       const oj=p.oj
-      if(oj==='ybt')check(op==='import'&&Array.isArray(p.rows)&&p.rows.length>0&&p.cursor==null,
-        '一本通不支持自动同步，仅管理员可导入授权记录文件')
+      if(oj==='ybt')check(op==='sync'&&allowYbtSync==='session'&&typeof fetchRows==='function'||op==='import'&&Array.isArray(p.rows)&&p.rows.length>0&&p.cursor==null,
+        '一本通只支持本人公开记录同步或管理员授权文件导入')
       const handle=validHandle(oj,op==='sync'?linksFor(user,s)[oj]:p.handle)
       if(oj==='ybt'){
         const matches=roster.members.filter(m=>linksFor(m,s).ybt===handle)
@@ -949,12 +962,16 @@ async function applyRequest({scope,roster,state,actor,req,now,fetchRows}) {
       check(Array.isArray(result.rows)&& result.rows.length<=500)
       let added=0,changed=0,kept=0
       for(const row of result.rows){
-        const entry=normalize(oj,handle,row), prior=s.records[entry.key]
-        const origin=p.rows===undefined?'query':'file'
+        const entry=normalize(oj,handle,row)
+        const sessionYbt=oj==='ybt'&&op==='sync'&&allowYbtSync==='session'
+        if(sessionYbt)entry.key='ybt-'+actor+'-'+row.rid
+        const prior=s.records[entry.key]
+        const origin=sessionYbt?'ybt-session':p.rows===undefined?'query':'file'
         if(prior){
           if(prior.correctedBy||prior.handle.toLowerCase()!==handle.toLowerCase()||
-            prior.origin==='query'&&origin==='file'){kept++;continue}
-          if(prior.result===entry.result && prior.score===entry.score && prior.visibility===entry.visibility && prior.origin===origin)continue
+            prior.origin==='query'&&origin==='file'||oj==='ybt'&&op==='sync'&&prior.archivedBy!==actor){kept++;continue}
+          if(oj==='ybt'&&!entry.points&&prior.points&&prior.result===entry.result&&prior.score===entry.score)entry.points=prior.points
+          if(prior.result===entry.result && prior.score===entry.score && prior.visibility===entry.visibility && prior.origin===origin && (oj!=='ybt'||JSON.stringify(prior.points)===JSON.stringify(entry.points)))continue
           changed++
         } else added++
         s.records[entry.key]={...entry,origin,rev:(prior?.rev??0)+1,archivedBy:actor}
@@ -1669,7 +1686,7 @@ function createOrbitV2Reader({enabled=false,pageUrl,fetchImpl=globalThis.fetch}=
   const openBankPermissions=permissions=>({...Object.fromEntries(orbitMemberPermissionFields.map(k=>[k,permissions[k]])),questionBank:true})
   const readCapabilities=(info,me)=>{
     const caps={submissionsWrite:info?.submissionsWrite===true}
-    for(const key of ['mailPreview','luoguPracticeImport','cfPracticeImport','atResults','bindingProof','enrollmentAdmin','managedMail','discussionWrite','memberPermissionsAdmin','tickets']){
+    for(const key of ['mailPreview','luoguPracticeImport','cfPracticeImport','atResults','ybtResults','bindingProof','enrollmentAdmin','managedMail','discussionWrite','memberPermissionsAdmin','tickets']){
       if(info?.[key]===true&&(!['enrollmentAdmin','memberPermissionsAdmin'].includes(key)||me.role==='owner'))caps[key]=true
     }
     if(orbitV2Plain(info?.permissions)&&orbitMemberPermissionFields.every(k=>typeof info.permissions[k]==='boolean'))
@@ -1690,6 +1707,11 @@ function createOrbitV2Reader({enabled=false,pageUrl,fetchImpl=globalThis.fetch}=
     if(!response.ok){
       const error=Error(({401:'尚未登录新版 Orbit OJ',403:'此账号没有新版 Orbit OJ 的访问权限',404:'新版 Orbit OJ 接口尚未就绪',413:'本次操作的数据过大',422:'新版 Orbit OJ 没有接受此操作，请核对权限和当前状态',429:'操作过于频繁，请稍后重试'})[response.status]||'新版 Orbit OJ 服务暂时不可用')
       error.status=response.status
+      if(path==='/api/oj/ybt-results'&&response.status===502){
+        const body=await response.json().catch(()=>null)
+        if(body?.error==='filter_mismatch')error.message='一本通未保留本人筛选或返回他人记录，已停止以防误导入。'
+        else error.message='一本通公开记录页暂不可读取，已停止。'
+      }
       throw error
     }
     if(logout){check(response.status===204,'新版 Orbit OJ 未确认退出');return}
@@ -1870,6 +1892,13 @@ function createOrbitV2Reader({enabled=false,pageUrl,fetchImpl=globalThis.fetch}=
     check(typeof result?.summary==='string'&&result.summary.length<=300&&Number.isSafeInteger(result.count)&&result.count>=0&&result.count<=20&&typeof result.pending==='boolean','未收到有效同步回执')
     return result
   }
+  const ybtResult=async q=>{
+    check(isId(q?.id)&&Number.isSafeInteger(q.cursor)&&q.cursor>=0&&q.cursor<=19980&&q.cursor%20===0&&/^Uid[1-9]\d{0,14}$/.test(q.handle)&&Array.isArray(q.rows)&&q.rows.length<=20&&q.rows.every(r=>r?.uid===q.handle)&&(q.next===null||q.next===q.cursor+20),'无效的一本通同步请求')
+    const result=await get('/api/oj/ybt-results',{writeBody:q})
+    check(typeof result?.summary==='string'&&result.summary.length<=300&&Number.isSafeInteger(result.count)&&result.count>=0&&result.count<=20&&
+      (result.next===null||result.next===q.cursor+20)&&/^[a-f0-9]{64}$/.test(result.pageFingerprint??''),'未收到有效同步回执')
+    return result
+  }
   const archiveSource=async key=>{
     check(typeof key==='string'&&key.startsWith('orbit-')&&isId(key.slice(6)),'无效的归档编号')
     const value=await get('/api/oj/archives/'+key.slice(6))
@@ -1981,7 +2010,7 @@ function createOrbitV2Reader({enabled=false,pageUrl,fetchImpl=globalThis.fetch}=
   return Object.freeze({
     authStart:new URL('/auth/start',origin).href,
     logout:()=>get('/auth/logout',{logout:true}),
-    profile,capabilities,ticketList,ticketDetail,ticketWrite,publicTickets,ticketPublication,catalog,catalogFile,lookupProblem,resetLazyCatalog,records,submit,memberPermissions,saveMemberPermissions,enrollment,decideEnrollment,archiveSource,importLuoguPractice,atcoderResult,bindingProof,mailIndex,mailLetter,mailWrite,managedIndex,managedRead,managedSend,
+    profile,capabilities,ticketList,ticketDetail,ticketWrite,publicTickets,ticketPublication,catalog,catalogFile,lookupProblem,resetLazyCatalog,records,submit,memberPermissions,saveMemberPermissions,enrollment,decideEnrollment,archiveSource,importLuoguPractice,atcoderResult,ybtResult,bindingProof,mailIndex,mailLetter,mailWrite,managedIndex,managedRead,managedSend,
     loadWorkspace,loadCatalog,loadWorkspaceMail,
     async load(previous,{skipCatalog=false}={}){
       const workspace=await loadWorkspace(previous)
@@ -3086,7 +3115,7 @@ function taskPage(){
   problemContent(x,part)
 }
 function logPage(){
-  const entries=[...Object.values(records.records),...localYbtRows().filter(x=>!Object.hasOwn(records.records,x.key))].sort((a,b)=>Date.parse(b.time)-Date.parse(a.time))
+  const entries=[...Object.values(records.records),...localYbtRows().filter(x=>!Object.hasOwn(records.records,x.key)&&!Object.hasOwn(records.records,'ybt-'+me?.id+'-'+x.key.slice(4)))].sort((a,b)=>Date.parse(b.time)-Date.parse(a.time))
   $('#view').innerHTML=`<div class="bar wrap"><h1>评测记录</h1><div class="actions">${atResultButton()}${cfResultButton()}${ybtResultsButton()}${me&&elevated(me)?btn('import','导入用户记录','plus','primary'):''}${me?btn('refresh','刷新','sync'):''}</div></div>
   <div id="assistantStatus">${assistantStatusMarkup(null)}</div>
   <p class="sub space">${me?'代码向所有已注册成员开放。外站成绩与本地归档分开标注。':'登录后可查看组内代码和已同步的原站记录。'}</p>
@@ -3104,7 +3133,7 @@ function logPage(){
     const filtered=entries.filter(x=>(!mine||x.origin==='ybt-local'||ownRecord(x))&&(!oj||oj===x.oj)&&(!result||result===x.result)&&
       (byNumber&&itemOf(x.task)?.id===byNumber||[x.task,x.language,x.handle,x.result,platName[x.oj]].join(' ').toLowerCase().includes(part)))
     $('#recordList').innerHTML=filtered.slice(0,40*localPage).map(x=>`<div class="item bar wrap"><div class="grow"><div class="actions">${pill(x.result,x.result==='AC'?'green':x.result==='已归档'?'blue':'amber')}${itemOf(x.task)?`<button class="link" data-a="task:${h(itemOf(x.task).id)}">${h(x.task)}</button>`:`<b>${h(x.task)}</b>`}<small>${h(x.handle)}　·　${h(x.language)}</small></div>
-    <div class="sub tiny">${time(x.time)}　·　${platName[x.oj]}　·　${x.correctedBy?'管理修订':x.origin==='ybt-local'?'本人同步 · 仅本机 · 未核验':x.origin==='self-file'?'本人导入 · 未核验':x.origin==='file'?'文件导入':x.origin==='query'?'数据源查询':'组内归档'} ${x.score!=null?('· '+h(x.score)+' 分'):''}</div>${x.note?'<p>'+h(x.note)+'</p>':''}</div>
+    <div class="sub tiny">${time(x.time)}　·　${platName[x.oj]}　·　${x.correctedBy?'管理修订':x.origin==='ybt-local'?'本人同步 · 仅本机 · 未核验':x.origin==='self-file'?'本人导入 · 未核验':x.origin==='file'?'文件导入':x.origin==='query'?'外站记录':x.origin==='ybt-session'?'外站记录 · 本机同步':'组内归档'} ${x.score!=null?('· '+h(x.score)+' 分'):''}</div>${x.note?'<p>'+h(x.note)+'</p>':''}${x.oj==='ybt'&&Array.isArray(x.points)&&x.points.length?'<details><summary>测试点详情（'+h(x.points.length)+'）</summary>'+x.points.map(p=>'<div class="tiny">测试点 '+h(p.index)+'：'+h(p.result)+(p.memoryKb===null?'':' · '+h(p.memoryKb)+' KB')+(p.timeMs===null?'':' · '+h(p.timeMs)+' MS')+'</div>').join('')+'</details>':''}</div>
     <div class="actions">${(x.source||(orbitCleanMode&&x.oj==='orbit'&&x.visibility==='group'&&isId(x.key?.slice(6))))?btn('code:'+x.key,'源码','code'):pill(({hidden:'源码未公开',origin:'仅原站查看',unknown:'源码暂不可查'})[x.visibility])}${x.url?ext(x.url,'原站'):x.oj==='ybt'&&/^YBT[1-9]\d*$/.test(x.task)?ext('https://ybt.ssoier.cn/problem_show.php?pid='+x.task.slice(3),'原题'):''}${elevated(me)&&x.origin!=='ybt-local'?icon('edit:'+x.key,'修订','edit'):''}</div></div>`).join('')||blank('logs',me?'暂无匹配记录':'登录后查看',me?'可以从题库归档代码，或同步已验证的 OJ 账号。':'这里会显示小组提交记录。',me?btn('nav:bank','回到题库'):btn('login','成员登录','lock','primary'))
     $('#more').innerHTML=filtered.length>localPage*40?btn('loadMore','更多记录'):''
   }
@@ -3115,7 +3144,7 @@ function logPage(){
 function importDialog(){
   check(elevated(me))
   dialog('导入指定用户的历史成绩',`<label>原站<select name="oj">${options([['cf','Codeforces'],['at','AtCoder Problems'],['lg','洛谷 · 文件导入'],['ybt','一本通 · 文件导入']])}</select></label>
-  <label>原站用户名或 UID<input name="handle" required maxlength="32"></label><label>可选的成绩 JSON 文件<input type="file" name="file" accept=".json"></label><small>CF 和 AtCoder 可按用户名分批查询。洛谷、一本通请提供获准使用的成绩数组；一本通不自动查询。文件不得包含源码、令牌或 Cookie。</small>
+  <label>原站用户名或 UID<input name="handle" required maxlength="32"></label><label>可选的成绩 JSON 文件<input type="file" name="file" accept=".json"></label><small>CF 和 AtCoder 可按用户名分批查询。洛谷、一本通请提供获准使用的成绩数组；一本通本人可使用已审核绑定进行公开记录云同步；文件不得包含源码、令牌或 Cookie。</small>
   <details><summary>JSON 示例</summary><pre>[{"rid":"123","task":"P1001","result":"AC","language":"C++17","time":"2026-01-02T03:04:05Z","visibility":"hidden"}]</pre><p>一本通示例（仅限已核验绑定账号）：</p><pre>[{"rid":"900000001","task":"1006","result":"AC","language":"G++14","time":"2026-12-18T19:50:11+08:00","score":100}]</pre></details>`,
   async data=>{
     const oj=data.get('oj'),handle=validHandle(oj,data.get('handle').trim())
@@ -3364,6 +3393,7 @@ async function act(action,button){
   if(a==='assistantResume')return assistantControl('resume')
   if(a==='ybtResultSync')return ybtResultSync()
   if(a==='ybtResultRead')return await ybtResultRead()
+  if(a==='ybtResultResume')return await syncYbtCloud(true)
   if(a==='myHistory')return ownHistory(k)
   if(a==='archive'){
     if(!me)return login()
@@ -4047,7 +4077,7 @@ async function problemContent(x,part){
 }
 
 
-const helperMinimumVersion='0.8.0'
+const helperMinimumVersion='0.9.0'
 const helperDownloadPath='/orbit-oj-helper.zip'
 const helperVersionPattern=/^\d{1,4}(?:\.\d{1,4}){2,3}$/
 function helperAtLeast(version,required){
@@ -4165,6 +4195,7 @@ async function assistantRequest(type,body,timeout=6000,stillAllowed=()=>true){
   const copies=await probeOrbitHelper(450)
   if(!stillAllowed())throw Error('当前账号、绑定或操作已变化，请重新发起。')
   if(copies.length>1)throw Error('检测到多个助手。请停用旧版并刷新页面后重试。')
+  if(type==='ORBIT_OJ_YBT_RESULTS'&&body.action&&(!copies[0]||!helperAtLeast(copies[0].version,'0.9.0')))throw Error('请先安装或更新到 0.9.0 版 Orbit OJ Helper，并刷新本页面。')
   if(copies[0]?.edition==='edge-store')type=type.replace('ORBIT_OJ_','ORBIT_OJ_EDGE_STORE_')
   const nonce=uuid()
   return new Promise((resolve,reject)=>{
@@ -4399,13 +4430,73 @@ function localYbtRows(){
   }
   return out
 }
+function ybtScanButton(action,label){
+  return `<button type="button" class="btn" data-a="${action}" data-orbit-ybt-results>${ico('sync',16)}${h(label)}</button>`
+}
 function ybtResultsButton(){
-  return /^Uid[1-9]\d{0,14}$/.test(me?.links?.ybt??'')?btn('ybtResultSync','同步一本通成绩','sync'):''
+  return /^Uid[1-9]\d{0,14}$/.test(me?.links?.ybt??'')?ybtScanButton('ybtResultSync','同步一本通成绩')+(ybtCloudReady()&&Number.isSafeInteger(records.sync?.['ybt:'+me.links.ybt.toLowerCase()]?.next)?ybtScanButton('ybtResultResume','继续上次同步'):''):''
+}
+let ybtCloudRun=false
+const ybtCloudReady=()=>!!(orbitV2Reader&&me?.links?.ybt&&orbitActiveCaps?.ybtResults===true)
+async function syncYbtCloud(resume=false){
+  if(ybtCloudRun||!ybtCloudReady())return
+  const who=me.id,handle=validHandle('ybt',me.links.ybt),live=session
+  const savedCursor=records.sync?.['ybt:'+handle.toLowerCase()]?.next
+  let cursor=resume&&Number.isSafeInteger(savedCursor)?savedCursor:0
+  dialog('同步一本通成绩',`<p>使用当前浏览器中已登录的本人一本通账号 ${h(handle)}，助手在后台读取记录，每页约 6.5 秒。成绩及测试点将向 Orbit OJ 成员公开，标注外站记录（本机同步），不计入比赛排名。</p><p role="status" data-ybt-cloud-status>准备读取…</p><p class="sub">若登录失效，请在原站登录本人账号后重新同步。关闭窗口停止后续翻页，已保存页面会保留。</p>`)
+  const status=modal.querySelector('[data-ybt-cloud-status]')
+  const current=()=>session===live&&me?.id===who&&me?.links?.ybt===handle
+  const running=()=>current()&&modal.open&&modal.contains(status)
+  ybtCloudRun=true
+  let pages=0,count=0,notice='',next=cursor,runId=null,loginRequired=false
+  const fingerprints=new Set()
+  try{
+    while(running()&&cursor!==null&&pages<100){
+      status.textContent=`正在读取第 ${cursor/20+1} 页… 已完成 ${pages} 页，核对 ${count} 条记录。`
+      const localPage=await assistantRequest('ORBIT_OJ_YBT_RESULTS',
+        runId?{action:'page',runId,cursor}:{action:'start',handle,cursor},45000,running)
+      if(isId(localPage?.runId))runId=localPage.runId
+      if(!running())break
+      if(!localPage?.ok){
+        loginRequired=localPage?.code==='login_required'
+        throw Error(({login_required:'未确认原站已登录本人账号，请先在一本通登录与绑定一致的账号。',filter_mismatch:'原站用户名筛选失效或出现他人记录，已停止。',page_changed:'原站页面暂不可识别，请检查原站后重试。',busy:'已有同步任务，请稍后重试。',expired:'本机同步会话已结束，请重新发起。'})[localPage?.code]||'读取原站记录失败。')
+      }
+      check(runId&&Array.isArray(localPage.rows)&&localPage.rows.length<=20&&localPage.rows.every(r=>r?.uid===handle)&&
+        (localPage.next===null||localPage.next===cursor+20),'本机助手版本过旧或回执无效，请更新后重试。')
+      const signature=JSON.stringify(localPage.rows.map(r=>r.rid).sort())
+      if(fingerprints.has(signature)&&localPage.rows.length){notice='原站重复返回同一批记录，已停止。';break}
+      fingerprints.add(signature)
+      if(!running())break
+      const hit=await orbitV2Reader.ybtResult({id:uuid(),cursor,handle,rows:localPage.rows,next:localPage.next})
+      pages++;count+=hit.count;next=hit.next
+      if(!running())break
+      status.textContent=`已完成 ${pages} 页，核对 ${count} 条记录。${hit.summary}`
+      cursor=hit.next
+      // Allow the cloud write to complete before starting the next read.
+      // The helper independently spaces actual upstream navigations by 6.5s.
+      if(cursor!==null&&pages<100)await new Promise(resolve=>setTimeout(resolve,5500))
+    }
+    if(running())status.textContent=notice||`已同步 ${pages} 页，共核对 ${count} 条记录。${next===null?'已到达最后一页。':'已保存进度，可继续同步。'}`
+  }catch(e){if(running())status.textContent=(e.status===429?'同步频率受限，稍后可继续。':e.message)+' 已完成 '+pages+' 页，已成功入库的记录不会丢失。'}
+  finally{
+    if(runId)try{await assistantRequest('ORBIT_OJ_YBT_RESULTS',{action:'stop',runId},2500)}catch{}
+    try{
+      if(current()){
+        const updated=await orbitV2Reader.records()
+        if(current()){records=updated;if(page==='logs')logPage()}
+        if(running()&&next!==null&&pages>0)status.insertAdjacentHTML('afterend',ybtScanButton('ybtResultResume','继续同步'))
+        if(running()&&loginRequired)status.insertAdjacentHTML('afterend','<div class="actions">'+ext('https://ybt.ssoier.cn/login0.php','登录一本通')+ybtScanButton(pages?'ybtResultResume':'ybtResultSync','登录后重试')+'</div>')
+        if(running()&&status.textContent.includes('0.9.0'))status.insertAdjacentHTML('afterend','<div class="actions">'+btn('helperSetup','更新本机助手','dl')+'</div>')
+      }
+    }catch{if(running())status.textContent+=' 暂未刷新评测记录，可稍后手动刷新。'}
+    ybtCloudRun=false
+  }
 }
 function ybtResultSync(){
   check(me?.links?.ybt,'请先绑定并审核本人一本通账号')
   const handle=validHandle('ybt',me.links.ybt)
-  dialog('同步一本通成绩',`<p>先打开已绑定的一本通账号 ${h(handle)} 的提交记录，再回到这里读取当前页。只保存本人已显示的成绩，不读取源码或登录信息，也不自动翻页。</p><div class="actions">${ext(ybtRecords(handle),'打开本人原站记录')}</div><p class="sub">需要最新版桌面 Orbit OJ Helper。成绩仅保留在此浏览器，不用于比赛排名。</p><button type="button" data-a="ybtResultRead" data-orbit-ybt-results class="btn primary">读取已打开的记录页</button><p role="status" class="sub" data-ybt-status></p>`)
+  if(ybtCloudReady())return syncYbtCloud()
+  dialog('同步一本通成绩',`<p>自动云同步暂未启用。若需要本机读取，先打开已绑定的一本通账号 ${h(handle)} 的提交记录，再回到这里读取当前页。只保存本人已显示的成绩，不读取源码或登录信息，也不自动翻页。</p><div class="actions">${ext(ybtRecords(handle),'打开本人原站记录')}</div><p class="sub">需要最新版桌面 Orbit OJ Helper。成绩仅保留在此浏览器，不用于比赛排名。</p><button type="button" data-a="ybtResultRead" data-orbit-ybt-results class="btn primary">读取已打开的记录页</button><p role="status" class="sub" data-ybt-status></p>`)
 }
 async function ybtResultRead(){
   check(me?.links?.ybt,'请先绑定并审核本人一本通账号')
@@ -5193,7 +5284,7 @@ function platformIcon(oj){
 }
 const bindingName=oj=>oj==='ybt'?'信息学奥赛一本通':platName[oj]
 const bindingHandle=oj=>oj==='lg'?'洛谷数字 UID':oj==='ybt'?'一本通 UID（如 Uid123456）':'原站用户名'
-const ybtRecords=uid=>'https://ybt.ssoier.cn/status.php?showname='+encodeURIComponent(uid)
+const ybtRecords=uid=>'https://ybt.ssoier.cn/status.php?'+new URLSearchParams({start:'0',showname:uid,showpid:'',showres:'',showlang:''})
 const bindingProofField=oj=>({cf:'组织（Organization）',at:'所属（Affiliation）'})[oj]
 const bindingProofReady=oj=>!!(orbitV2Reader&&orbitActiveCaps?.bindingProof&&bindingProofField(oj))
 const bindingProofBusy=new Set()
@@ -5256,8 +5347,8 @@ function bindingBox(oj){
   if(handle||b?.status==='pending'){
     const uid=handle||b.handle
     dialog(bindingName(oj)+' · '+uid,`${handle?pill('已绑定','green'):bindingProofNote(b)}
-      <div class="actions">${ext(accessUrl(oj,uid),'查看原站资料')}${['cf','at','ybt'].includes(oj)?ext(({cf:'https://codeforces.com/enter',at:'https://atcoder.jp/login',ybt:'https://ybt.ssoier.cn/login0.php'})[oj],'登录原站'):''}${handle&&['cf','at'].includes(oj)?btn('sync:'+oj,orbitReadPreview?'导入 Codeforces 练习记录':'同步记录','sync'):''}${oj==='ybt'?ext(ybtRecords(uid),'原站提交记录')+(handle?ybtResultsButton():''):''}${handle&&['lg','ybt'].includes(oj)?btn('myHistory:'+oj,'导入本人记录','dl'):''}${handle&&oj==='lg'?ext('https://www.luogu.com.cn/user/'+uid+'/practice','已做题目')+(orbitActiveCaps?.luoguPracticeImport===true?btn('importLuoguPractice','导入洛谷已做题目','dl'):''):''}</div>
-      <small>${oj==='lg'?'洛谷可从已打开的本人记录页面导出后导入。':oj==='ybt'?'一本通可同步已打开页面的本人评测成绩（仅本机）。':''}${oj==='ybt'?'取消后保留已经归档的历史。':'取消后将停止同步，保留已经归档的历史。'}</small>`,
+      <div class="actions">${ext(accessUrl(oj,uid),'查看原站资料')}${['cf','at','ybt'].includes(oj)?ext(({cf:'https://codeforces.com/enter',at:'https://atcoder.jp/login',ybt:'https://ybt.ssoier.cn/login0.php'})[oj],'登录原站'):''}${handle&&['cf','at'].includes(oj)?btn('sync:'+oj,orbitReadPreview&&oj==='cf'?'导入 Codeforces 练习记录':'同步记录','sync'):''}${oj==='ybt'?ext(ybtRecords(uid),'原站提交记录')+(handle?ybtResultsButton():''):''}${handle&&(oj==='lg'||oj==='ybt'&&orbitActiveCaps?.ybtResults!==true)?btn('myHistory:'+oj,'导入本人记录','dl'):''}${handle&&oj==='lg'?ext('https://www.luogu.com.cn/user/'+uid+'/practice','已做题目')+(orbitActiveCaps?.luoguPracticeImport===true?btn('importLuoguPractice','导入洛谷已做题目','dl'):''):''}</div>
+      <small>${oj==='lg'?'洛谷可从已打开的本人记录页面导出后导入。':oj==='ybt'?(orbitActiveCaps?.ybtResults===true?'在原站登录本人账号后，点击同步即可自动翻页，每页间隔约 6.5 秒。需要 0.9.0 版桌面助手。':'自动云同步尚未启用，可读取已打开页面的本机成绩。'):''}${oj==='ybt'?'取消后保留已经归档的历史。':'取消后将停止同步，保留已经归档的历史。'}</small>`,
       async()=>sendRequest('Submissions',request('unlink',{oj,ticket:b?.id||'legacy'})),handle?'解除绑定':'撤回申请')
     return
   }

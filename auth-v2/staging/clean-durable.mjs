@@ -1,6 +1,7 @@
 import {isId, linksFor, member} from '../../lib/core.mjs';
 import {approvedOwnCf,validCfCursor} from './cf-practice.mjs';
 import {approvedOwnAt} from './at-results.mjs';
+import {approvedOwnYbt,validYbtCursor,ybtSessionKey} from './ybt-results.mjs';
 
 // Clean-write storage: normalized D1 tables, actor-scoped mail snapshots and replay receipts.
 // A request-local instance receives only the verified internal session data from the Worker.
@@ -57,6 +58,9 @@ export function createD1DurableStorage({db,readRoster,mailGrants,session,memberP
     const atTicket=scope==='Submissions'&&isId(intent?.atResult)?intent.atResult:null;
     const atIds=Array.isArray(intent.atIds)?intent.atIds:[];
     if(atTicket)check(atIds.length<=20&&atIds.every(id=>Number.isSafeInteger(id)&&id>0));
+    const ybtTicket=scope==='Submissions'&&isId(intent?.ybtResult)?intent.ybtResult:null;
+    const ybtIds=Array.isArray(intent.ybtIds)?intent.ybtIds:[];
+    if(ybtTicket)check(ybtIds.length<=20&&ybtIds.every(id=>typeof id==='string'&&/^[1-9]\d{0,17}$/.test(id)));
     const requestedThread=intent.thread??request?.p?.thread??'';
     const thread=scope==='Mail'?(threadSyntax.test(requestedThread)?requestedThread:(narrow?'':null)):null;
     // This batch pins authorization and data to one SQL snapshot. Pending content stays private.
@@ -76,7 +80,8 @@ export function createD1DurableStorage({db,readRoster,mailGrants,session,memberP
         key IN (SELECT thread FROM orbit_v2_live_memberships WHERE github_id=? AND (? IS NULL OR thread=?))))`,scope,receipt,actor,receipt,actor,thread,thread):
       (profileBindingsOnly?prepare(itemQuery+"kind='bindings' AND key IN (?,?,?,?)",scope,...['cf','at','lg','ybt'].map(oj=>actor+':'+oj)):
         proofFinalize?prepare(itemQuery+"kind='bindings'",scope):proofTicket?prepare(itemQuery+`kind='bindings' AND json_extract(payload,'$.id')=? AND (json_extract(payload,'$.status')='pending' OR (json_extract(payload,'$.status')='approved' AND json_extract(payload,'$.by')=?)) AND
-        (json_extract(payload,'$.by')=? OR EXISTS (SELECT 1 FROM orbit_v2_members m WHERE m.github_id=? AND m.active=1 AND ${mayReviewProof}))`,scope,proofTicket,actor,actor,Number(actor)):atTicket?prepare(itemQuery+`((kind='done' AND key=?) OR (kind='bindings' AND key=?) OR (kind='sync' AND owner=?) OR
+        (json_extract(payload,'$.by')=? OR EXISTS (SELECT 1 FROM orbit_v2_members m WHERE m.github_id=? AND m.active=1 AND ${mayReviewProof}))`,scope,proofTicket,actor,actor,Number(actor)):ybtTicket?prepare(itemQuery+`((kind='done' AND key=?) OR (kind='bindings' AND key=?) OR (kind='sync' AND owner=?) OR
+        (kind='records' AND key IN (SELECT value FROM json_each(?))))`,scope,ybtTicket,actor+':ybt',actor,serial(ybtIds.map(x=>ybtSessionKey(actor,x)))):atTicket?prepare(itemQuery+`((kind='done' AND key=?) OR (kind='bindings' AND key=?) OR (kind='sync' AND owner=?) OR
         (kind='records' AND key IN (SELECT value FROM json_each(?))))`,scope,atTicket,actor+':at',actor,serial(atIds.map(x=>'at-'+x))):lgTicket?prepare(itemQuery+"((kind='done' AND key=?) OR (kind IN ('bindings','practice') AND key=?))",scope,lgTicket,actor+':lg'):archive?prepare(itemQuery+"kind='records' AND key=?",scope,archive):cfSync?prepare(itemQuery+`((kind='done' AND key=?) OR (kind='bindings' AND key=?)
         OR (kind='sync' AND owner=?) OR (kind='records' AND key IN (SELECT value FROM json_each(?))))`,scope,receipt,actor+':cf',actor,serial(cfIds.map(id=>'cf-'+id))):isDiscussion?prepare(itemQuery+
         "((kind='done' AND key=?) OR (kind='topics' AND key=?))",scope,receipt,topicId):narrow?prepare(itemQuery+`((kind='done' AND key=?) OR (kind='records' AND key=?) OR (kind='bindings' AND ?<>'record'))`,scope,receipt,'orbit-'+receipt,request.op):
@@ -128,8 +133,10 @@ export function createD1DurableStorage({db,readRoster,mailGrants,session,memberP
     const state=JSON.parse(files['data/state.json']);check(plain(state)&&plain(state.done)&&Object.hasOwn(state.done,ticket)&&state.done[ticket].actor===actor);
     const authorizedKinds=scope==='Mail'?(op==='key'?['done','keys']:['done','threads']):(op==='record'?['done','records']:op==='sync'?['done','records','sync']:op==='practiceList'?['done','practice']:discussionOps.has(op)?['done','topics']:['done','bindings']);
     const atSync=op==='sync'&&audit.source==='atcoder-public-result';
-    const external=op==='sync'?(atSync?approvedOwnAt(old.state,actor):approvedOwnCf(old.state,actor)):null;
-    const source=atSync?'at':'cf';
+    const ybtSync=op==='sync'&&audit.source==='ybt-session-result';
+    const external=op==='sync'?(ybtSync?approvedOwnYbt(old.state,actor):atSync?approvedOwnAt(old.state,actor):approvedOwnCf(old.state,actor)):null;
+    const source=ybtSync?'ybt':atSync?'at':'cf';
+    if(ybtSync)check(state.done[ticket].source===audit.source);
     if(op==='sync')check(external&&isId(external.id));
     const next=revision(), statements=[];
     const append=(q,...b)=>statements.push(prepare(q,...b));
@@ -146,13 +153,13 @@ export function createD1DurableStorage({db,readRoster,mailGrants,session,memberP
         if(k==='done'){check(key===ticket&&prior===null&&value.actor===actor&&value.op===op);owner=actor;}
         if(k==='keys'){check(key===actor&&prior===null&&typeof value==='string');owner=actor;}
         if(k==='records'){
-          if(op==='sync')check(key.startsWith(source+'-')&&/^[1-9]\d{0,15}$/.test(key.slice(3))&&value.key===key&&value.oj===source&&value.handle===external.handle&&value.origin==='query'&&value.archivedBy===actor&&
+          if(op==='sync')check((ybtSync?key.startsWith('ybt-'+actor+'-')&&/^[1-9]\d{0,17}$/.test(key.slice(('ybt-'+actor+'-').length)):key.startsWith(source+'-')&&/^[1-9]\d{0,15}$/.test(key.slice(source.length+1)))&&value.key===key&&value.oj===source&&value.handle===external.handle&&value.origin===(ybtSync?'ybt-session':'query')&&value.archivedBy===actor&&
             !Object.hasOwn(value,'source')&&(!prior||prior.archivedBy===actor&&prior.handle.toLowerCase()===external.handle.toLowerCase()));
           else check(key==='orbit-'+ticket&&prior===null&&value.by===actor&&value.source==='code/'+ticket+'.txt');
           owner=actor;
         }
         if(k==='sync'){check(op==='sync'&&key===source+':'+external.handle.toLowerCase()&&value.oj===source&&value.handle===external.handle&&
-          (value.next===null||!atSync&&validCfCursor(value.next)&&value.next>0)&&Number.isSafeInteger(value.count)&&value.count>=0&&value.count<=20);owner=actor;}
+          (value.next===null||!atSync&&(ybtSync?validYbtCursor(value.next):validCfCursor(value.next))&&value.next>0)&&Number.isSafeInteger(value.count)&&value.count>=0&&value.count<=20);if(ybtSync)check(value.binding===external.id&&Number.isSafeInteger(value.day)&&value.day>=0&&Number.isSafeInteger(value.used)&&value.used>=1&&value.used<=100);owner=actor;}
         if(k==='practice'){
           const binding=old.state.bindings[actor+':lg'];
           check(key===actor+':lg'&&value.origin==='luogu-public-practice'&&audit.source===value.origin&&

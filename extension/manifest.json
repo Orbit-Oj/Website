@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Orbit OJ 本机提交助手",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "本机加密凭据保险库和本人授权的原站练习提交助手；不上传密码或 Cookie。",
   "permissions": [
     "storage",
