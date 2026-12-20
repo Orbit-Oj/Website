@@ -441,8 +441,8 @@ function visibleTopics(){
   return Object.values(records.topics||{}).sort((a,b)=>Date.parse(b.last)-Date.parse(a.last))
 }
 function topicLine(t){
-  return `<button class="bar taskline align-left fullwidth" data-a="topic:${t.id}"><div class="grow"><div class="actions">${pill(t.section,'blue')}${t.locked?pill('已锁定'):''}<b class="wrapany">${h(t.title)}</b></div>
-  <small>${h(label(t.by))}　·　${time(t.last)}</small></div><span class="flex sub">${ico('chat',16)} ${t.replies.length}</span></button>`
+  return `<div class="bar taskline align-left fullwidth forum-topic"><div class="grow"><button type="button" class="topic-title actions" data-a="topic:${h(t.id)}">${pill(t.section,'blue')}${t.locked?pill('已锁定'):''}<b class="wrapany">${h(t.title)}</b></button>
+  <div class="flex topic-meta">${discussionAuthor(t.by)}<small>·　${time(t.last)}</small></div></div><button type="button" class="flex sub" data-a="topic:${h(t.id)}" aria-label="查看回复">${ico('chat',16)} ${t.replies.length}</button></div>`
 }
 function writeTopic(forTask=''){
   if(!me)return login()
@@ -463,7 +463,7 @@ function writeTopic(forTask=''){
 function forumPage(){
   const t=records.topics?.[currentTopic]
   if(t){
-    const entry=x=>`<div class="post"><div class="flex"><span class="avatar">${h(label(x.by).slice(0,1))}</span><b>${h(label(x.by))}</b><small>${time(x.at)}</small></div><p>${h(x.body)}</p></div>`
+    const entry=x=>`<div class="post"><div class="flex">${discussionAuthor(x.by)}<small>${time(x.at)}</small></div><p>${h(x.body)}</p></div>`
     $('#view').innerHTML=`<button class="link flex back" data-a="nav:forum">${ico('back')} 返回讨论区</button>
      ${stage(t.title,t.section+' · '+t.replies.length+' 条回复',elevated(me)?btn('lockTopic',t.locked?'解锁':'锁定讨论','lock'):'')}
      <section class="panel">${t.problem&&itemOf(t.problem)?btn('task:'+t.problem,'关联题目 '+t.problem,'book'):''}${entry(t)}${t.replies.map(entry).join('')}</section>
@@ -485,9 +485,10 @@ function forumPage(){
 function profilePage(){
   const cfg=prefs()
   $('#view').innerHTML=`<div class="page-head bar"><h1>个人中心</h1>${me?btn('logout','退出登录'):btn('register','注册账号','plus','primary')}</div>
-   <div class="tabs profile-tabs">${[['overview','个人主页'],['prefs','个人设置'],['data','备份与更新'],...(!orbitCleanMode&&me?.role==='owner'?[['members','成员管理']]:[])].map(([key,title])=>`<button data-a="profile:${key}" class="${key===profileTab?'chosen':''}">${title}</button>`).join('')}</div><div id="tabContent"></div>`
+   <div class="tabs profile-tabs">${[['overview','个人主页'],['prefs','个人设置'],['privacy','隐私设置'],['data','备份与更新'],...(!orbitCleanMode&&me?.role==='owner'?[['members','成员管理']]:[])].map(([key,title])=>`<button data-a="profile:${key}" class="${key===profileTab?'chosen':''}">${title}</button>`).join('')}</div><div id="tabContent"></div>`
   const el=$('#tabContent')
   if(profileTab==='data'){dataPanel(el);return}
+  if(profileTab==='privacy'){privacyMemberPanel(el);return}
   if(profileTab==='members'){
     if(me?.role!=='owner'){profileTab='overview';profilePage();return}
     el.innerHTML=`<section class="panel stack"><div class="bar wrap"><h2>成员管理</h2>${btn('refresh','刷新成员','sync')}</div><p class="sub">新注册用户默认为普通成员。只有服主能任免站内管理员。</p>${roster.members.map(m=>`<div class="bar wrap item"><span class="wrapany"><b>${h(m.login)}</b> ${pill(roleName[m.role])}</span>${m.role==='owner'?pill('不可修改'):btn('roleRequest:'+m.id,m.role==='admin'?'撤销管理员':'设为管理员','edit')}</div>`).join('')}</section>`
@@ -496,8 +497,8 @@ function profilePage(){
   if(profileTab==='overview'){
     const drafts=bank.filter(x=>progressKeys.has('draft.'+x.id))
     el.innerHTML=`<div class="dash"><div class="stack"><section class="panel"><div class="flex">
-      <span class="avatar big-avatar">${ownAvatar()}</span><div class="grow"><h2 class="wrapany">${h(nameMe())}</h2><small>${me?'@'+h(me.login)+' · '+roleName[me.role]:'仅保存在当前浏览器'}</small></div>
-      ${icon('profile:prefs','个人设置','sliders')}</div><div class="actions space">${btn('nav:saved','我的收藏','star')}${mailUiAvailable()||managedMailAvailable()?btn('nav:mail','站内信','mail'):''}${btn('homebind','管理 OJ 绑定','link')}${!me?btn('login','登录账号','user','primary'):''}</div></section>
+      <span class="avatar big-avatar">${ownAvatar()}</span><div class="grow"><div class="flex wrap"><h2 class="wrapany">${h(nameMe())}</h2>${memberProfilesAvailable()?icon('editMemberBio','编辑个人简介','edit'): ''}</div><small>${me?'@'+h(me.login)+' · '+roleName[me.role]:'仅保存在当前浏览器'}</small>${memberProfilesAvailable()?'<p class="member-bio">'+h(ownMemberProfile?.profile?.bio||'暂未填写个人简介')+'</p>':''}</div>
+      ${icon('profile:prefs','个人设置','sliders')}</div><div class="actions space">${memberProfilesAvailable()?btn('memberProfile:'+me.id,'查看公开主页','eye'):''}${btn('nav:saved','我的收藏','star')}${mailUiAvailable()||managedMailAvailable()?btn('nav:mail','站内信','mail'):''}${btn('homebind','管理 OJ 绑定','link')}${!me?btn('login','登录账号','user','primary'):''}</div>${ownProfileStatus()}</section>
       <section class="panel">${heading('代码草稿',pill(drafts.length+' 份'))}${drafts.map((x,i)=>taskLine(x.id,i)).join('')||'<small>在题目页写下的代码将自动保存在本机。</small>'}</section></div>
       <section class="panel">${heading('我的进度')}${profileNumbers()}<div class="space">${scheme.slice(0,7).map(([name,_,color],i)=>{
         const list=bank.filter(x=>inSection(x,i)),done=list.filter(x=>finished(x.id)).length
@@ -555,7 +556,15 @@ function portalAction(a,k){
   }
   if(a==='allbank'||a==='zone'){matchClear();if(a==='zone')filter.zone=k;go('bank')}
   if(a==='progressFilter'){taskFilter=k;localPage=1;catalog()}
-  if(a==='profile'){profileTab=k;profilePage()}
+  if(a==='profile'){profileTab=k;if(k==='privacy'&&memberProfilesAvailable())void syncOwnMemberProfile({retry:true});profilePage();if(memberProfilesAvailable()&&!ownMemberProfile?.profile)void syncOwnMemberProfile()}
+  if(a==='editMemberBio')editMemberBio()
+  if(a==='memberProfileRetry')return syncOwnMemberProfile({retry:true})
+  if(a==='memberProfile')openMemberProfile(k)
+  if(a==='memberProfileReload'){memberProfileView=null;memberProfilePage()}
+  if(a==='memberBack')go(memberReturnPage==='member'?'forum':memberReturnPage)
+  if(a==='memberPrivacyOpen'){profileTab='privacy';void syncOwnMemberProfile({retry:true});go('user')}
+  if(a==='memberFavoritePage'){memberFavoritePage=Number(k)||1;memberProfilePage()}
+  if(a==='memberMessage')return messageMember(k)
   if(a==='resetPrefs'){save('prefs',{});setPrefs();render();toast('已恢复默认')}
   if(a==='list'){currentList=k;go('lists')}
   if(a==='newList'||a==='editList')listEditor(a==='editList')
@@ -594,7 +603,7 @@ function rememberRoute(reset=false){
   const key=++routeNumber
   try{
     history[reset?'replaceState':'pushState']({orbit:key},'')
-    routeStack.set(key,{page,currentList,currentTopic,tabForum,contestId,profileTab,taskReturn,active,part,filter:{...filter},taskFilter,localPage,thread,y:0})
+    routeStack.set(key,{page,currentList,currentTopic,tabForum,contestId,profileTab,memberProfileId,memberReturnPage,memberFavoritePage,taskReturn,active,part,filter:{...filter},taskFilter,localPage,thread,y:0})
     if(routeStack.size>160)routeStack.delete(routeStack.keys().next().value)
   }catch{/* Local viewers can forbid history changes. In-app links still work. */}
 }
@@ -617,7 +626,8 @@ window.addEventListener('popstate',e=>{
     page='home';thread=currentList=currentTopic=contestId=''
     matchClear();render();rememberRoute(true);window.scrollTo(0,0);return
   }
-  ;({page,currentList,currentTopic,tabForum,contestId,profileTab,taskReturn,active,part,taskFilter,localPage,thread}=prev)
+  memberProfileView=null
+  ;({page,currentList,currentTopic,tabForum,contestId,profileTab,memberProfileId,memberReturnPage,memberFavoritePage,taskReturn,active,part,taskFilter,localPage,thread}=prev)
   filter={...prev.filter,hide:filter.hide}
   render();window.scrollTo(0,prev.y)
 })

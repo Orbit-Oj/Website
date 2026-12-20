@@ -143,6 +143,21 @@ test('owner-authored member permissions enforce live API gates and audit over ac
   assert.equal(profile.status,200);
   assert.deepEqual(profile.body.capabilities.permissions,defaults);
   assert.equal(profile.body.capabilities.discussionWrite,true);
+  const homepage='/api/oj/member-profile';
+  assert.equal(profile.body.capabilities.memberProfiles,true);
+  assert.equal((await api(homepage)).status,401);
+  assert.equal((await api(homepage,ordinary.sid,{actor:'42',op:'bio',bio:'Hello from the member'})).status,200);
+  assert.equal((await api(homepage+'?id=42',owner.sid)).body.bio,'Hello from the member');
+  assert.equal((await api(homepage,ordinary.sid,{actor:'42',op:'progress',changes:[{kind:'favorites',id:'P1001',enabled:true}]})).status,200);
+  assert.deepEqual((await api(homepage+'?id=42',owner.sid)).body.favorites,['P1001']);
+  assert.equal((await api(homepage,ordinary.sid,{actor:'42',op:'privacy',visibility:{bio:false,favorites:false,problemStats:false,bindings:false}})).status,200);
+  const inspection=(await api(homepage+'?id=42',owner.sid)).body;
+  assert.equal(inspection.ownerInspection,true);
+  assert.deepEqual(inspection.hiddenFields,['bio','favorites','problemStats','bindings']);
+  assert.equal(inspection.bio,'Hello from the member');
+  assert.deepEqual((await api(homepage+'?id=42',ordinary.sid)).body,{member:{id:'42',login:'renamed-member',role:'member'}});
+  assert.equal((await api(homepage,ordinary.sid)).body.profile.bio,'Hello from the member');
+
   assert.equal(profile.body.capabilities.memberPermissionsAdmin,undefined);
   assert.equal((await api(manager,ordinary.sid)).status,403);
   const listing=await api(manager,owner.sid);
