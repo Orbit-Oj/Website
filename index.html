@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#172449">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-mxY+A5HzGcnwVk9cfFHyrCnQA9gRWWDhpJwiY3cbvQk='; style-src 'unsafe-inline'; img-src data: https://avatars.githubusercontent.com/u/ https://cdn.luogu.com.cn https://img.atcoder.jp https://atcoder.jp https://codeforces.com https://espresso.codeforces.com https://assets.codeforces.com https://ybt.ssoier.cn; connect-src https://api.github.com https://cdn.luogu.com.cn 'self'; worker-src 'self'; manifest-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-2mPHI5MEvaeo30WuWSAdsDYaJ+olWOHB3TcQSZcQOn4='; style-src 'unsafe-inline'; img-src data: https://avatars.githubusercontent.com/u/ https://cdn.luogu.com.cn https://img.atcoder.jp https://atcoder.jp https://codeforces.com https://espresso.codeforces.com https://assets.codeforces.com https://ybt.ssoier.cn; connect-src https://api.github.com https://cdn.luogu.com.cn 'self'; worker-src 'self'; manifest-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none'">
 <title>Orbit OJ · 算法训练</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Ccircle cx='20' cy='20' r='17' fill='%235062ff'/%3E%3Cellipse cx='20' cy='20' rx='19' ry='7' transform='rotate(-25 20 20)' stroke='white' stroke-width='2' fill='none'/%3E%3C/svg%3E">
 <style>*{box-sizing:border-box} :root{font:14px/1.6 Inter,"Segoe UI","PingFang SC","Microsoft Yahei",system-ui,sans-serif;color:#142340;background:#f6f8fc;--blue:#354fe1;--line:#e4e9f1;--sub:#687994;--mint:#11a888}body,h1,h2,h3,p{margin:0}body:has(dialog[open]){overflow:hidden}button,input,textarea,select{font:inherit;color:inherit}button,a,input,select{touch-action:manipulation}button,a{cursor:pointer;transition:background .15s,color .15s}button{border:none;background:none;padding:0}a{text-decoration:none;color:var(--blue)}[hidden]{display:none!important}svg{vertical-align:middle;flex-shrink:0}a:focus-visible,button:focus-visible{outline:3px solid #97a6ff;outline-offset:3px;border-radius:6px}button:disabled{opacity:.55;cursor:progress}h1{font-size:25px;line-height:1.35;letter-spacing:-.7px}h2{font-size:19px;line-height:1.45}h3{font-size:15px}p{line-height:1.85}small,.sub{color:var(--sub);font-size:13px}.tiny{font-size:12px}.mono,code,pre,textarea.code{font-family:ui-monospace,Consolas,monospace}pre{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.8;background:#f3f6fb;padding:14px;border-radius:10px;font-size:13px}summary{cursor:pointer}details{margin:12px 0}.flex,.bar,.actions,.btn,.nav,.brand,.icon,.pill{display:flex;align-items:center;gap:10px}.bar{justify-content:space-between}.actions{flex-wrap:wrap;gap:8px}.wrap{flex-wrap:wrap}.grow{flex:1;min-width:0}.stack{display:grid;gap:16px;align-content:start;min-width:0}.space{margin-top:16px}.panel{background:#fff;border:1px solid var(--line);border-radius:16px;padding:22px;min-width:0}.btn{display:inline-flex;justify-content:center;min-height:39px;background:white;border-radius:9px;border:1px solid #dfe4ed;padding:8px 14px;gap:7px;line-height:1.5;white-space:nowrap;font-weight:550;font-size:13px;color:#304062}.btn:hover,.icon:hover{background:#edf1fe;color:var(--blue)}.primary{background:var(--blue);color:white;border-color:transparent}.primary:hover{color:white;background:#243dc5}.icon{width:34px;height:34px;border-radius:8px;justify-content:center;color:#8391a9}.selected{color:var(--blue);background:#eff2ff}.star.on{color:#ea9a0a}.star.on svg{fill:#ffd677}.link{color:var(--blue);font-weight:550}.pill{display:inline-flex;font-weight:550;border-radius:6px;padding:3px 9px;font-size:12px;line-height:1.5;background:#f0f3f9;color:#586b8c;gap:5px}.green{color:#087b62;background:#e2f7f1}.blue{color:#3f54cc;background:#edf0ff}.amber{color:#a96007;background:#fff2d6}.badge{background:var(--blue);color:white;min-width:18px;border-radius:99px;font-size:11px;padding:0 6px;text-align:center}.iconlabel{color:var(--sub);font-size:12px;letter-spacing:.6px}
@@ -1271,7 +1271,8 @@ function normalizeProblem(row){
   for(const key of ['url','solutionUrl']){
     if(!row[key])continue
     const u=new URL(row[key])
-    check(u.protocol==='https:'&& ['atcoder.jp','codeforces.com','www.luogu.com.cn','www.luogu.com','ybt.ssoier.cn'].includes(u.hostname)&&!u.username&&!u.password&&!u.port)
+    const beginner=oj==='ybt'&&/^YBTB[1-9]\d*$/.test(id)&&u.hostname==='bas.ssoier.cn'&&u.pathname==='/problem_show.php'&&/^\?pid=3\d{3}$/.test(u.search)&&!u.hash
+    check(u.protocol==='https:'&& (beginner||['atcoder.jp','codeforces.com','www.luogu.com.cn','www.luogu.com','ybt.ssoier.cn'].includes(u.hostname))&&!u.username&&!u.password&&!u.port)
     clean[key]=u.href
   }
   if(row.document){
@@ -1316,6 +1317,7 @@ function problemKey(value){
   if((m=q.match(/^(?:https?:\/\/)?(?:www\.)?codeforces\.com\/(?:problemset\/problem\/(\d+)\/|contest\/(\d+)\/problem\/)([\w.-]+)/)))q='cf'+(m[1]||m[2])+m[3]
   else if((m=q.match(/^(?:https?:\/\/)?(?:www\.)?luogu\.com(?:\.cn)?\/problem\/(?:solution\/)?([\w.-]+)/)))q=m[1]
   else if((m=q.match(/^(?:https?:\/\/)?atcoder\.jp\/contests\/[\w.-]+\/tasks\/([\w.-]+)/)))q=m[1]
+  else if((m=q.match(/^(?:https?:\/\/)?bas\.ssoier\.cn\/problem_show\.php\?pid=(3\d{3})$/)))q='ybtb'+m[1]
   else if((m=q.match(/^(?:https?:\/\/)?ybt\.ssoier\.cn\/problem_show\.php\?pid=(\d+)$/)))q='ybt'+m[1]
   else if((m=q.match(/^(?:一本通|ybt)\s*[-#:]?\s*(\d+)$/)))q='ybt'+m[1]
   return compact(q).replace(/^(?:洛谷|luogu|lg)(?=[bp]\d)/,'')
@@ -3904,6 +3906,7 @@ async function problemContent(x,part){
   const paper=!isSol&&x.paper?paperBlock(x.paper):''
   if(!value){
     const links=(link?ext(link,isSol&&x.solutionUrl?'在原站看题解':'打开原题'):'')+
+      (!isSol&&x.oj==='ybt'&&/^YBTB[1-9]\d*$/.test(x.id)?ext('https://hydro.ac/ybtbas.zip','下载 Hydro 原包'):'')+
       (tip&&orbitCleanMode?btn('part:'+part,'重试读取','sync'):'')+(!isSol&&!x.paper?btn('pack','导入本机题面','plus','tint'):'')
     el.innerHTML=paper+(paper?'':blank('out',isSol?'题解尚未归档':'当前仅收录题目索引',tip+(link?'可直接在原站查看题面，无需登录 Orbit-OJ；编辑器会保留草稿。':'暂无原站地址。'),'<div class="actions center-links">'+links+'</div>'))
     return
@@ -3927,7 +3930,7 @@ async function problemContent(x,part){
 // The assistant receives only a single practice job; password, cookie and CAPTCHA
 // handling remains entirely within the original judge's own browser page.
 function assistantAvailable(item){
-  return ['cf','at','ybt'].includes(item?.oj)&&(!orbitReadPreview||orbitCleanMode&&!!me&&orbitV2CanSubmit())
+  return !/^YBTB/i.test(item?.id||'')&&['cf','at','ybt'].includes(item?.oj)&&(!orbitReadPreview||orbitCleanMode&&!!me&&orbitV2CanSubmit())
 }
 const assistantJobKey='latest-assistant-job'
 const assistantPhaseLabels=Object.freeze({

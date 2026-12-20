@@ -313,6 +313,7 @@ async function problemContent(x,part){
   const paper=!isSol&&x.paper?paperBlock(x.paper):''
   if(!value){
     const links=(link?ext(link,isSol&&x.solutionUrl?'在原站看题解':'打开原题'):'')+
+      (!isSol&&x.oj==='ybt'&&/^YBTB[1-9]\d*$/.test(x.id)?ext('https://hydro.ac/ybtbas.zip','下载 Hydro 原包'):'')+
       (tip&&orbitCleanMode?btn('part:'+part,'重试读取','sync'):'')+(!isSol&&!x.paper?btn('pack','导入本机题面','plus','tint'):'')
     el.innerHTML=paper+(paper?'':blank('out',isSol?'题解尚未归档':'当前仅收录题目索引',tip+(link?'可直接在原站查看题面，无需登录 Orbit-OJ；编辑器会保留草稿。':'暂无原站地址。'),'<div class="actions center-links">'+links+'</div>'))
     return

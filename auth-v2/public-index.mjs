@@ -5,7 +5,7 @@ const root=new URL('../public-bank/',import.meta.url)
 const read=p=>readFile(new URL(p,root))
 const sha=b=>createHash('sha256').update(b).digest('hex')
 const fields=['oj','id','title','level','tags','url','solutionUrl','aliases','estimate','paper']
-const hosts={at:['atcoder.jp'],cf:['codeforces.com'],lg:['www.luogu.com.cn','www.luogu.com'],ybt:['ybt.ssoier.cn']}
+const hosts={at:['atcoder.jp'],cf:['codeforces.com'],lg:['www.luogu.com.cn','www.luogu.com'],ybt:['ybt.ssoier.cn','bas.ssoier.cn']}
 function clean(row){
   if(!Object.hasOwn(hosts,row?.oj)||!Array.isArray(row.tags)||!Array.isArray(row.aliases??[]))throw Error('Invalid public catalog row')
   const result=Object.fromEntries(fields.filter(k=>k!=='paper'&&Object.hasOwn(row,k)).map(k=>[k,row[k]]))

@@ -1,7 +1,7 @@
 // The assistant receives only a single practice job; password, cookie and CAPTCHA
 // handling remains entirely within the original judge's own browser page.
 function assistantAvailable(item){
-  return ['cf','at','ybt'].includes(item?.oj)&&(!orbitReadPreview||orbitCleanMode&&!!me&&orbitV2CanSubmit())
+  return !/^YBTB/i.test(item?.id||'')&&['cf','at','ybt'].includes(item?.oj)&&(!orbitReadPreview||orbitCleanMode&&!!me&&orbitV2CanSubmit())
 }
 const assistantJobKey='latest-assistant-job'
 const assistantPhaseLabels=Object.freeze({

@@ -19,8 +19,11 @@ test('public bank strictly exposes metadata only; hashes and counts match',async
     }
   }
   const bank=await inflateCatalog(manifest,async file=>readFile(new URL(file,root)))
-  assert.equal(bank.items.length,41481)
+  assert.equal(bank.items.length,41961)
   const search=makeSearch(bank.items)
+  assert.equal(manifest.counts.ybt,1840)
+  assert.equal(search.find("一本通编程启蒙").length,480)
+  assert.equal(search.get("https://bas.ssoier.cn/problem_show.php?pid=3001").id,"YBTB1")
   for(const id of ['CF4A','P10086','abc350_f','YBT1000'])assert(search.get(id),id)
   assert.equal(search.get('CF4A').url,'https://codeforces.com/problemset/problem/4/A')
   for(const x of bank.items)assert(!x.detail&&!x.packet&&!x.solution&&!x.detailFile)
