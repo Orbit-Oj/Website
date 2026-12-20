@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#172449">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-2mPHI5MEvaeo30WuWSAdsDYaJ+olWOHB3TcQSZcQOn4='; style-src 'unsafe-inline'; img-src data: https://avatars.githubusercontent.com/u/ https://cdn.luogu.com.cn https://img.atcoder.jp https://atcoder.jp https://codeforces.com https://espresso.codeforces.com https://assets.codeforces.com https://ybt.ssoier.cn; connect-src https://api.github.com https://cdn.luogu.com.cn 'self'; worker-src 'self'; manifest-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-tXrFyqYIwhLtQ5dSvybREzgSnhIUtGptC7iLutmD7qQ='; style-src 'unsafe-inline'; img-src data: https://avatars.githubusercontent.com/u/ https://cdn.luogu.com.cn https://img.atcoder.jp https://atcoder.jp https://codeforces.com https://espresso.codeforces.com https://assets.codeforces.com https://ybt.ssoier.cn; connect-src https://api.github.com https://cdn.luogu.com.cn 'self'; worker-src 'self'; manifest-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none'">
 <title>Orbit OJ · 算法训练</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Ccircle cx='20' cy='20' r='17' fill='%235062ff'/%3E%3Cellipse cx='20' cy='20' rx='19' ry='7' transform='rotate(-25 20 20)' stroke='white' stroke-width='2' fill='none'/%3E%3C/svg%3E">
 <style>*{box-sizing:border-box} :root{font:14px/1.6 Inter,"Segoe UI","PingFang SC","Microsoft Yahei",system-ui,sans-serif;color:#142340;background:#f6f8fc;--blue:#354fe1;--line:#e4e9f1;--sub:#687994;--mint:#11a888}body,h1,h2,h3,p{margin:0}body:has(dialog[open]){overflow:hidden}button,input,textarea,select{font:inherit;color:inherit}button,a,input,select{touch-action:manipulation}button,a{cursor:pointer;transition:background .15s,color .15s}button{border:none;background:none;padding:0}a{text-decoration:none;color:var(--blue)}[hidden]{display:none!important}svg{vertical-align:middle;flex-shrink:0}a:focus-visible,button:focus-visible{outline:3px solid #97a6ff;outline-offset:3px;border-radius:6px}button:disabled{opacity:.55;cursor:progress}h1{font-size:25px;line-height:1.35;letter-spacing:-.7px}h2{font-size:19px;line-height:1.45}h3{font-size:15px}p{line-height:1.85}small,.sub{color:var(--sub);font-size:13px}.tiny{font-size:12px}.mono,code,pre,textarea.code{font-family:ui-monospace,Consolas,monospace}pre{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.8;background:#f3f6fb;padding:14px;border-radius:10px;font-size:13px}summary{cursor:pointer}details{margin:12px 0}.flex,.bar,.actions,.btn,.nav,.brand,.icon,.pill{display:flex;align-items:center;gap:10px}.bar{justify-content:space-between}.actions{flex-wrap:wrap;gap:8px}.wrap{flex-wrap:wrap}.grow{flex:1;min-width:0}.stack{display:grid;gap:16px;align-content:start;min-width:0}.space{margin-top:16px}.panel{background:#fff;border:1px solid var(--line);border-radius:16px;padding:22px;min-width:0}.btn{display:inline-flex;justify-content:center;min-height:39px;background:white;border-radius:9px;border:1px solid #dfe4ed;padding:8px 14px;gap:7px;line-height:1.5;white-space:nowrap;font-weight:550;font-size:13px;color:#304062}.btn:hover,.icon:hover{background:#edf1fe;color:var(--blue)}.primary{background:var(--blue);color:white;border-color:transparent}.primary:hover{color:white;background:#243dc5}.icon{width:34px;height:34px;border-radius:8px;justify-content:center;color:#8391a9}.selected{color:var(--blue);background:#eff2ff}.star.on{color:#ea9a0a}.star.on svg{fill:#ffd677}.link{color:var(--blue);font-weight:550}.pill{display:inline-flex;font-weight:550;border-radius:6px;padding:3px 9px;font-size:12px;line-height:1.5;background:#f0f3f9;color:#586b8c;gap:5px}.green{color:#087b62;background:#e2f7f1}.blue{color:#3f54cc;background:#edf0ff}.amber{color:#a96007;background:#fff2d6}.badge{background:var(--blue);color:white;min-width:18px;border-radius:99px;font-size:11px;padding:0 6px;text-align:center}.iconlabel{color:var(--sub);font-size:12px;letter-spacing:.6px}
@@ -805,7 +805,7 @@ function validHandle(oj,h) {
   check(typeof h==='string' && (oj==='cf'?/^[\w.-]{1,32}$/:oj==='at'?/^[A-Za-z0-9_]{1,32}$/:oj==='lg'?/^[1-9]\d{0,14}$/:/^$/).test(h) && ['cf','at','lg'].includes(oj),'平台或用户标识无效')
   return h
 }
-const platName={cf:'Codeforces',at:'AtCoder',lg:'洛谷',ybt:'一本通',orbit:'Orbit'}
+const platName={cf:'Codeforces',at:'AtCoder',lg:'洛谷',ybt:'一本通',acw:'AcWing',orbit:'Orbit'}
 function resultLink(oj,contest,rid) {
   if (oj==='cf') return 'https://codeforces.com/contest/'+contest+'/submission/'+rid
   if (oj==='at') return 'https://atcoder.jp/contests/'+contest+'/submissions/'+rid
@@ -1249,7 +1249,8 @@ async function enqueue(token,scope,request){
 }
 function normalizeProblem(row){
   const {oj,id,title,level,tags}=row
-  check(['at','cf','lg','ybt','orbit'].includes(oj)&&typeof id==='string'&&/^[\w.-]{1,60}$/.test(id)&&typeof title==='string'&&typeof level==='string'&&Array.isArray(tags)&&tags.every(t=>typeof t==='string'))
+  check(['at','cf','lg','ybt','acw','orbit'].includes(oj)&&typeof id==='string'&&/^[\w.-]{1,60}$/.test(id)&&typeof title==='string'&&typeof level==='string'&&Array.isArray(tags)&&tags.every(t=>typeof t==='string'))
+  if(oj==='acw')check(/^ACW[1-9]\d{0,8}$/.test(id)&&row.url==='https://www.acwing.com/problem/content/'+id.slice(3)+'/'&&!row.solutionUrl,'AcWing 原题链接无效')
   const clean={id,oj,title,level,tags}
   if(row.aliases){
     check(Array.isArray(row.aliases)&&row.aliases.length<=512&&row.aliases.every(a=>typeof a==='string'&&/^[\w.-]{1,80}$/.test(a)))
@@ -1272,7 +1273,7 @@ function normalizeProblem(row){
     if(!row[key])continue
     const u=new URL(row[key])
     const beginner=oj==='ybt'&&/^YBTB[1-9]\d*$/.test(id)&&u.hostname==='bas.ssoier.cn'&&u.pathname==='/problem_show.php'&&/^\?pid=3\d{3}$/.test(u.search)&&!u.hash
-    check(u.protocol==='https:'&& (beginner||['atcoder.jp','codeforces.com','www.luogu.com.cn','www.luogu.com','ybt.ssoier.cn'].includes(u.hostname))&&!u.username&&!u.password&&!u.port)
+    check(u.protocol==='https:'&& (oj==='acw'||beginner||['atcoder.jp','codeforces.com','www.luogu.com.cn','www.luogu.com','ybt.ssoier.cn'].includes(u.hostname))&&!u.username&&!u.password&&!u.port)
     clean[key]=u.href
   }
   if(row.document){
@@ -1312,8 +1313,16 @@ function luoguDifficultyTone(level){
 }
 const fold=s=>String(s).normalize('NFKC').toLowerCase().trim()
 const compact=s=>fold(s).replace(/[\s_.#:/\\-]+/g,'')
+function acwingNumber(value){
+  const q=fold(value)
+  return /^(?:acwing|acw)\s*[-#:]?\s*([1-9]\d{0,8})$/.exec(q)?.[1]||
+    /^(?:https:\/\/)?(?:www\.)?acwing\.com\/problem\/content\/([1-9]\d{0,8})\/?$/.exec(q)?.[1]||null
+}
 function problemKey(value){
+  const acw=acwingNumber(value)
+  if(acw)return 'acw'+acw
   let q=fold(value),m
+  if(q==='acwing')q='acw'
   if((m=q.match(/^(?:https?:\/\/)?(?:www\.)?codeforces\.com\/(?:problemset\/problem\/(\d+)\/|contest\/(\d+)\/problem\/)([\w.-]+)/)))q='cf'+(m[1]||m[2])+m[3]
   else if((m=q.match(/^(?:https?:\/\/)?(?:www\.)?luogu\.com(?:\.cn)?\/problem\/(?:solution\/)?([\w.-]+)/)))q=m[1]
   else if((m=q.match(/^(?:https?:\/\/)?atcoder\.jp\/contests\/[\w.-]+\/tasks\/([\w.-]+)/)))q=m[1]
@@ -1325,7 +1334,7 @@ function problemKey(value){
     .replace(/^atcoder(?=[a-z])/,'at')
 }
 
-const bankPlatformOrder=new Map(['orbit','lg','cf','at','ybt'].map((oj,i)=>[oj,i]))
+const bankPlatformOrder=new Map(['orbit','lg','cf','at','ybt','acw'].map((oj,i)=>[oj,i]))
 const problemIdCollator=new Intl.Collator('en',{numeric:true,sensitivity:'base'})
 // Keep the main Luogu problem series together, with the beginner series next.
 const luoguSeriesRank=id=>/^P[0-9]/i.test(id)?0:/^B[0-9]/i.test(id)?1:2
@@ -1345,7 +1354,7 @@ function makeSearch(items){
   for(const x of items){
     const id=fold(x.id)
     byId.set(id,x)
-    const number=({lg:/^[bp](\d+)$/,orbit:/^o(\d+)$/,ybt:/^ybt(\d+)$/})[x.oj]?.exec(id)?.[1]
+    const number=({lg:/^[bp](\d+)$/,orbit:/^o(\d+)$/,ybt:/^ybt(\d+)$/,acw:/^acw(\d+)$/})[x.oj]?.exec(id)?.[1]
     const round=x.oj==='cf'?/^cf(\d+)[a-z]/.exec(id)?.[1]:null
     const key=number||round
     if(key){
@@ -1426,7 +1435,7 @@ async function inflateCatalog(manifest,load,previous){
   const chunks=[],queue=manifest.parts.entries()
   async function worker(){
     for(const [i,part] of queue){
-      check(/^catalog\/(?:cf|lg|at|ybt)-\d+\.json\.gz$/.test(part.file),'题库文件路径不正确')
+      check(/^catalog\/(?:cf|lg|at|ybt|acw)-\d+\.json\.gz$/.test(part.file),'题库文件路径不正确')
       const buffer=await load(part.file)
       check(await hash(buffer)===part.sha256,'题库正在更新或下载不完整，请稍后重试')
       const stream=new Blob([buffer]).stream().pipeThrough(new DecompressionStream('gzip'))
@@ -2208,7 +2217,7 @@ function catalog(){
 const bankLevel=x=>String(x.level??'').normalize('NFKC').replace(/[−–]/g,'-').trim()||'暂无评定'
 const bankDifficultyKey=(oj,level)=>oj+':'+level
 const bankDifficultyLabel=x=>x.oj==='at'&&/^[A-Z]$/.test(bankLevel(x))?'题位 '+bankLevel(x):bankLevel(x)
-const bankDifficultyOrder=['lg','cf','at','ybt','orbit']
+const bankDifficultyOrder=['lg','cf','at','ybt','acw','orbit']
 const bankDifficultyAlphabet=new Intl.Collator('zh-CN',{numeric:true})
 let bankDifficultyCache
 function bankDifficulties(){
@@ -2250,6 +2259,7 @@ function bindBankDifficulty(){
 const problemChip=(label,tone,kind)=>`<span class="problem-chip chip-${tone}" data-kind="${kind}">${h(label)}</span>`
 function problemDifficultyTone(x){
   const level=bankLevel(x)
+  if(x.oj==='acw')return ({'简单':'green','中等':'orange','困难':'red'})[level]||'slate'
   if(x.oj==='cf'&&/^\d+$/.test(level)){
     const n=Number(level)
     return n<1200?'green':n<1600?'teal':n<1900?'blue':n<2100?'purple':n<2400?'orange':'red'
@@ -2314,6 +2324,12 @@ function rows(){
     (taskFilter==='all'||taskFilter==='done'&&finished(x.id)||taskFilter==='draft'&&progressKeys.has('draft.'+x.id)||taskFilter==='todo'&&!finished(x.id))&&
     (page!=='saved'||progressKeys.has('fav.'+x.id))&&(!filter.oj||filter.oj===x.oj)&&(!filter.tag||x.tags.includes(filter.tag))&&(!filter.difficulty||filter.difficulty===bankDifficultyKey(x.oj,bankLevel(x))))
   $('#total').textContent=partialPublicBank()?'已载入范围：'+list.length+' 道匹配':list.length+' 道'
+  const acwNumber=acwingNumber(filter.q)||(filter.oj==='acw'&&/^[1-9]\d{0,8}$/.test(filter.q.trim())?filter.q.trim():null)
+  if(page==='bank'&&!list.length&&acwNumber&&(!filter.oj||filter.oj==='acw')){
+    localPage=1
+    $('#rows').innerHTML=blank('out','AcWing '+acwNumber+' 未收录','可以去 AcWing 核对题号并查看原题。本站不自动抓取题面。',ext('https://www.acwing.com/problem/content/'+acwNumber+'/','前往 AcWing 原题'))
+    return
+  }
   if(!list.length){localPage=1;$('#rows').innerHTML=blank('search',partialPublicBank()?'已载入的题目里暂无匹配':'没有找到题目',partialPublicBank()?'完整题库尚未加载，此题可能仍在完整题库中。':'试试更换关键词或调整筛选条件。',btn('clear','重置筛选'));return}
   const size=25,totalPages=Math.ceil(list.length/size)
   localPage=Math.max(1,Math.min(localPage,totalPages))
@@ -3680,7 +3696,7 @@ function restorePublicCatalog(){
       }else{
         const base=new URL('./public-bank/',location.href)
         const fetchStatic=path=>{
-          check(path==='index.json'||/^catalog\/(?:cf|lg|at|ybt)-\d+\.json\.gz$/.test(path),'非法公开分片')
+          check(path==='index.json'||/^catalog\/(?:cf|lg|at|ybt|acw)-\d+\.json\.gz$/.test(path),'非法公开分片')
           return get(new URL(path,base))
         }
         const index=await (await fetchStatic('index.json')).json()
@@ -3871,7 +3887,7 @@ async function problemContent(x,part){
     catch{tip='本机题包暂时无法读取。'}
   }
   if(!el.isConnected)return
-  if(!value&&orbitCleanMode&&me&&!x.personalOnly&&!seeds.includes(x)&&!x.packet&&x.oj!=='orbit'&&!sharedCatalog){
+  if(!value&&orbitCleanMode&&me&&!x.personalOnly&&!seeds.includes(x)&&!x.packet&&!['orbit','acw'].includes(x.oj)&&!sharedCatalog){
     el.textContent=isSol?'正在查找题解…':'正在读取题面…'
     const s=session,who=me.id
     try{

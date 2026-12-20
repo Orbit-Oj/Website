@@ -87,7 +87,7 @@ function restorePublicCatalog(){
       }else{
         const base=new URL('./public-bank/',location.href)
         const fetchStatic=path=>{
-          check(path==='index.json'||/^catalog\/(?:cf|lg|at|ybt)-\d+\.json\.gz$/.test(path),'非法公开分片')
+          check(path==='index.json'||/^catalog\/(?:cf|lg|at|ybt|acw)-\d+\.json\.gz$/.test(path),'非法公开分片')
           return get(new URL(path,base))
         }
         const index=await (await fetchStatic('index.json')).json()
@@ -278,7 +278,7 @@ async function problemContent(x,part){
     catch{tip='本机题包暂时无法读取。'}
   }
   if(!el.isConnected)return
-  if(!value&&orbitCleanMode&&me&&!x.personalOnly&&!seeds.includes(x)&&!x.packet&&x.oj!=='orbit'&&!sharedCatalog){
+  if(!value&&orbitCleanMode&&me&&!x.personalOnly&&!seeds.includes(x)&&!x.packet&&!['orbit','acw'].includes(x.oj)&&!sharedCatalog){
     el.textContent=isSol?'正在查找题解…':'正在读取题面…'
     const s=session,who=me.id
     try{

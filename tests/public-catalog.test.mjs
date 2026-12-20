@@ -19,8 +19,10 @@ test('public bank strictly exposes metadata only; hashes and counts match',async
     }
   }
   const bank=await inflateCatalog(manifest,async file=>readFile(new URL(file,root)))
-  assert.equal(bank.items.length,41961)
+  assert.equal(bank.items.length,41964)
   const search=makeSearch(bank.items)
+  assert.equal(search.find('AcWing').length,3)
+  assert.equal(search.get('https://www.acwing.com/problem/content/2/').id,'ACW2')
   assert.equal(manifest.counts.ybt,1840)
   assert.equal(search.find("一本通编程启蒙").length,480)
   assert.equal(search.get("https://bas.ssoier.cn/problem_show.php?pid=3001").id,"YBTB1")

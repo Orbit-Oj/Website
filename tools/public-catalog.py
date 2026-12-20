@@ -5,7 +5,7 @@ Never copy other statements, samples, solutions, file references or user data.
 """
 import argparse, collections, gzip, hashlib, json, pathlib, re, urllib.parse
 SAFE=('oj','id','title','level','tags','url','solutionUrl','aliases','estimate')
-HOSTS={'lg':{'www.luogu.com.cn','www.luogu.com'},'cf':{'codeforces.com'},'at':{'atcoder.jp'},'ybt':{'ybt.ssoier.cn'}}
+HOSTS={'lg':{'www.luogu.com.cn','www.luogu.com'},'cf':{'codeforces.com'},'at':{'atcoder.jp'},'ybt':{'ybt.ssoier.cn','bas.ssoier.cn'},'acw':{'www.acwing.com'}}
 PAPERS={
  'problems/ccf/day1.pdf':('https://noi.ccf.org.cn/zxzy/lnzl/jszl/2025-07-17/846541.shtml',range(13271,13274)),
  'problems/ccf/day2.pdf':('https://noi.ccf.org.cn/zxzy/lnzl/jszl/2025-07-17/846541.shtml',range(13274,13277)),
@@ -13,7 +13,7 @@ PAPERS={
  'problems/ccf/CSP-S2-2025.pdf':('https://noi.ccf.org.cn/zxzy/lnzl/jszl/2025-12-15/854079.shtml',range(14361,14365)),
  'problems/ccf/NOIP2025.pdf':('https://noi.ccf.org.cn/zxzy/lnzl/jszl/2025-12-15/854083.shtml',range(14635,14639)),
 }
-PART=re.compile(r'catalog/(cf|lg|at|ybt)-\d+\.json\.gz$')
+PART=re.compile(r'catalog/(cf|lg|at|ybt|acw)-\d+\.json\.gz$')
 def require(ok,msg):
     if not ok: raise ValueError(msg)
 def read_rows(root):
@@ -38,6 +38,8 @@ def clean(x,source,dest):
         if k not in r: continue
         u=urllib.parse.urlsplit(r[k]); require(u.scheme=='https' and u.hostname in HOSTS[oj] and not u.username and not u.password and not u.port,'invalid origin')
     require('url' in r,'missing official source link')
+    if oj=='acw':
+        require(re.fullmatch(r'ACW[1-9]\d{0,8}',r['id']) and r['url']=='https://www.acwing.com/problem/content/'+r['id'][3:]+'/' and 'solutionUrl' not in r,'invalid AcWing link')
     p=x.get('paper')
     if isinstance(p,dict) and p.get('file') in PAPERS and r['oj']=='lg':
         url,ids=PAPERS[p['file']]

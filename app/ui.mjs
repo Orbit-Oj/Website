@@ -129,7 +129,7 @@ function catalog(){
 const bankLevel=x=>String(x.level??'').normalize('NFKC').replace(/[−–]/g,'-').trim()||'暂无评定'
 const bankDifficultyKey=(oj,level)=>oj+':'+level
 const bankDifficultyLabel=x=>x.oj==='at'&&/^[A-Z]$/.test(bankLevel(x))?'题位 '+bankLevel(x):bankLevel(x)
-const bankDifficultyOrder=['lg','cf','at','ybt','orbit']
+const bankDifficultyOrder=['lg','cf','at','ybt','acw','orbit']
 const bankDifficultyAlphabet=new Intl.Collator('zh-CN',{numeric:true})
 let bankDifficultyCache
 function bankDifficulties(){
@@ -171,6 +171,7 @@ function bindBankDifficulty(){
 const problemChip=(label,tone,kind)=>`<span class="problem-chip chip-${tone}" data-kind="${kind}">${h(label)}</span>`
 function problemDifficultyTone(x){
   const level=bankLevel(x)
+  if(x.oj==='acw')return ({'简单':'green','中等':'orange','困难':'red'})[level]||'slate'
   if(x.oj==='cf'&&/^\d+$/.test(level)){
     const n=Number(level)
     return n<1200?'green':n<1600?'teal':n<1900?'blue':n<2100?'purple':n<2400?'orange':'red'
@@ -235,6 +236,12 @@ function rows(){
     (taskFilter==='all'||taskFilter==='done'&&finished(x.id)||taskFilter==='draft'&&progressKeys.has('draft.'+x.id)||taskFilter==='todo'&&!finished(x.id))&&
     (page!=='saved'||progressKeys.has('fav.'+x.id))&&(!filter.oj||filter.oj===x.oj)&&(!filter.tag||x.tags.includes(filter.tag))&&(!filter.difficulty||filter.difficulty===bankDifficultyKey(x.oj,bankLevel(x))))
   $('#total').textContent=partialPublicBank()?'已载入范围：'+list.length+' 道匹配':list.length+' 道'
+  const acwNumber=acwingNumber(filter.q)||(filter.oj==='acw'&&/^[1-9]\d{0,8}$/.test(filter.q.trim())?filter.q.trim():null)
+  if(page==='bank'&&!list.length&&acwNumber&&(!filter.oj||filter.oj==='acw')){
+    localPage=1
+    $('#rows').innerHTML=blank('out','AcWing '+acwNumber+' 未收录','可以去 AcWing 核对题号并查看原题。本站不自动抓取题面。',ext('https://www.acwing.com/problem/content/'+acwNumber+'/','前往 AcWing 原题'))
+    return
+  }
   if(!list.length){localPage=1;$('#rows').innerHTML=blank('search',partialPublicBank()?'已载入的题目里暂无匹配':'没有找到题目',partialPublicBank()?'完整题库尚未加载，此题可能仍在完整题库中。':'试试更换关键词或调整筛选条件。',btn('clear','重置筛选'));return}
   const size=25,totalPages=Math.ceil(list.length/size)
   localPage=Math.max(1,Math.min(localPage,totalPages))
