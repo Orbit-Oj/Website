@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#172449">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-zGq4wLTxolHHbmerExgH+xHLZb8NbEC73FYhfMLFqYM='; style-src 'unsafe-inline'; img-src data: https://avatars.githubusercontent.com/u/ https://cdn.luogu.com.cn https://img.atcoder.jp https://atcoder.jp https://codeforces.com https://espresso.codeforces.com https://assets.codeforces.com https://ybt.ssoier.cn; connect-src https://api.github.com https://cdn.luogu.com.cn 'self'; worker-src 'self'; manifest-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-mxY+A5HzGcnwVk9cfFHyrCnQA9gRWWDhpJwiY3cbvQk='; style-src 'unsafe-inline'; img-src data: https://avatars.githubusercontent.com/u/ https://cdn.luogu.com.cn https://img.atcoder.jp https://atcoder.jp https://codeforces.com https://espresso.codeforces.com https://assets.codeforces.com https://ybt.ssoier.cn; connect-src https://api.github.com https://cdn.luogu.com.cn 'self'; worker-src 'self'; manifest-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none'">
 <title>Orbit OJ · 算法训练</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Ccircle cx='20' cy='20' r='17' fill='%235062ff'/%3E%3Cellipse cx='20' cy='20' rx='19' ry='7' transform='rotate(-25 20 20)' stroke='white' stroke-width='2' fill='none'/%3E%3C/svg%3E">
 <style>*{box-sizing:border-box} :root{font:14px/1.6 Inter,"Segoe UI","PingFang SC","Microsoft Yahei",system-ui,sans-serif;color:#142340;background:#f6f8fc;--blue:#354fe1;--line:#e4e9f1;--sub:#687994;--mint:#11a888}body,h1,h2,h3,p{margin:0}body:has(dialog[open]){overflow:hidden}button,input,textarea,select{font:inherit;color:inherit}button,a,input,select{touch-action:manipulation}button,a{cursor:pointer;transition:background .15s,color .15s}button{border:none;background:none;padding:0}a{text-decoration:none;color:var(--blue)}[hidden]{display:none!important}svg{vertical-align:middle;flex-shrink:0}a:focus-visible,button:focus-visible{outline:3px solid #97a6ff;outline-offset:3px;border-radius:6px}button:disabled{opacity:.55;cursor:progress}h1{font-size:25px;line-height:1.35;letter-spacing:-.7px}h2{font-size:19px;line-height:1.45}h3{font-size:15px}p{line-height:1.85}small,.sub{color:var(--sub);font-size:13px}.tiny{font-size:12px}.mono,code,pre,textarea.code{font-family:ui-monospace,Consolas,monospace}pre{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.8;background:#f3f6fb;padding:14px;border-radius:10px;font-size:13px}summary{cursor:pointer}details{margin:12px 0}.flex,.bar,.actions,.btn,.nav,.brand,.icon,.pill{display:flex;align-items:center;gap:10px}.bar{justify-content:space-between}.actions{flex-wrap:wrap;gap:8px}.wrap{flex-wrap:wrap}.grow{flex:1;min-width:0}.stack{display:grid;gap:16px;align-content:start;min-width:0}.space{margin-top:16px}.panel{background:#fff;border:1px solid var(--line);border-radius:16px;padding:22px;min-width:0}.btn{display:inline-flex;justify-content:center;min-height:39px;background:white;border-radius:9px;border:1px solid #dfe4ed;padding:8px 14px;gap:7px;line-height:1.5;white-space:nowrap;font-weight:550;font-size:13px;color:#304062}.btn:hover,.icon:hover{background:#edf1fe;color:var(--blue)}.primary{background:var(--blue);color:white;border-color:transparent}.primary:hover{color:white;background:#243dc5}.icon{width:34px;height:34px;border-radius:8px;justify-content:center;color:#8391a9}.selected{color:var(--blue);background:#eff2ff}.star.on{color:#ea9a0a}.star.on svg{fill:#ffd677}.link{color:var(--blue);font-weight:550}.pill{display:inline-flex;font-weight:550;border-radius:6px;padding:3px 9px;font-size:12px;line-height:1.5;background:#f0f3f9;color:#586b8c;gap:5px}.green{color:#087b62;background:#e2f7f1}.blue{color:#3f54cc;background:#edf0ff}.amber{color:#a96007;background:#fff2d6}.badge{background:var(--blue);color:white;min-width:18px;border-radius:99px;font-size:11px;padding:0 6px;text-align:center}.iconlabel{color:var(--sub);font-size:12px;letter-spacing:.6px}
@@ -1318,7 +1318,6 @@ function problemKey(value){
   else if((m=q.match(/^(?:https?:\/\/)?atcoder\.jp\/contests\/[\w.-]+\/tasks\/([\w.-]+)/)))q=m[1]
   else if((m=q.match(/^(?:https?:\/\/)?ybt\.ssoier\.cn\/problem_show\.php\?pid=(\d+)$/)))q='ybt'+m[1]
   else if((m=q.match(/^(?:一本通|ybt)\s*[-#:]?\s*(\d+)$/)))q='ybt'+m[1]
-  else if(/^\d{4,10}$/.test(q))q='ybt'+q
   return compact(q).replace(/^(?:洛谷|luogu|lg)(?=[bp]\d)/,'')
     .replace(/^(?:codeforces|cf)p?(?=\d)/,'cf').replace(/^(\d+[a-z]\d*)$/,'cf$1')
     .replace(/^atcoder(?=[a-z])/,'at')
@@ -1340,9 +1339,18 @@ function compareBankProblems(a,b){
 
 // Keep identity separate from search spelling. A contest alias can match multiple distinct tasks.
 function makeSearch(items){
-  const exact=new Map(),byId=new Map(),rows=[]
+  const exact=new Map(),byId=new Map(),numbers=new Map(),rounds=new Map(),rows=[]
   for(const x of items){
-    byId.set(fold(x.id),x)
+    const id=fold(x.id)
+    byId.set(id,x)
+    const number=({lg:/^[bp](\d+)$/,orbit:/^o(\d+)$/,ybt:/^ybt(\d+)$/})[x.oj]?.exec(id)?.[1]
+    const round=x.oj==='cf'?/^cf(\d+)[a-z]/.exec(id)?.[1]:null
+    const key=number||round
+    if(key){
+      const map=number?numbers:rounds
+      if(!map.has(key))map.set(key,[])
+      map.get(key).push(x)
+    }
     const keys=new Set()
     for(const id of [x.id,...x.aliases||[]]){
       const key=compact(id)
@@ -1366,6 +1374,8 @@ function makeSearch(items){
     const hit=exact.get(k)
     return !hit?[]:Array.isArray(hit)?hit:[hit]
   }
+  const numeric=q=>/^\d{1,10}$/.test(q)
+  const numberMatches=q=>[...(numbers.get(q)||[]),...(rounds.get(q)||[])].sort((a,b)=>Number(a.oj==='cf')-Number(b.oj==='cf')||compareBankProblems(a,b))
   let ordered
   const search={
     browse(query){
@@ -1373,9 +1383,9 @@ function makeSearch(items){
       return ordered??=items.slice().sort(compareBankProblems)
     },
     get(id){
-      const native=nativeId(fold(id))
+      const q=fold(id),native=nativeId(q)
       if(native)return native
-      const hit=matching(problemKey(id))
+      const hit=numeric(q)?numberMatches(q):matching(problemKey(q))
       return hit.length===1?hit[0]:undefined
     },
     find(query){
@@ -1383,6 +1393,10 @@ function makeSearch(items){
       if(!q)return items
       const native=nativeId(q)
       if(native)return [native]
+      if(numeric(q)){
+        const hits=numberMatches(q)
+        if(hits.length)return hits
+      }
       const k=problemKey(q),matched=matching(k)
       if(matched.length>1){
         // Prefer the displayed contest letter for short forms like ARC059C. Keep other candidates.
@@ -2120,7 +2134,8 @@ function orbitActionAvailable(a){
   if(!orbitReadPreview)return true
   const name=String(a).split(':',1)[0]
   if(orbitDiscussionActions.has(name))return orbitDiscussionAllowed()&&(name!=='lockTopic'||elevated(me))
-  if(a==='sync:cf')return orbitV2CanSubmit()&&orbitActiveCaps?.cfPracticeImport===true
+  if(a==='sync:cf'||a==='cfResultSync')return orbitV2CanSubmit()&&orbitActiveCaps?.cfPracticeImport===true
+  if(a==='remote')return orbitV2CanSubmit()&&orbitCleanMode
   if(!orbitUnavailableActions.has(name))return true
   return orbitV2CanSubmit()&&orbitPreviewSubmissionActions.has(name)
 }
@@ -2429,7 +2444,7 @@ async function loadLiveRecords(){
     records=next
     me={...me,links:linksFor(me,records)}
     orbitRecordsPhase='ready'
-    if(orbitActiveCaps?.atResults)queueMicrotask(maybeSyncReturnedAtCoder)
+    if(orbitActiveCaps?.atResults||orbitActiveCaps?.cfPracticeImport)queueMicrotask(maybeSyncReturnedAtCoder)
   }catch(e){
     if(!active()||records!==previous)return
     if(e.status===401){logout();return}
@@ -2452,7 +2467,7 @@ async function startLiveWorkspace(profile,active){
     if(!active())return
     orbitActiveCaps=caps
     if(!modal.open)render()
-    if(caps.atResults)queueMicrotask(maybeSyncReturnedAtCoder)
+    if(caps.atResults||caps.cfPracticeImport)queueMicrotask(maybeSyncReturnedAtCoder)
   }catch(e){
     if(!active())return
     if(e.status===401){logout();return}
@@ -2706,7 +2721,7 @@ async function loadSession(v,cred,stillValid=()=>modal.open){
   if(!managedMailAvailable())resetManagedMail()
   void resumeOAuthMailbox()
   render()
-  if(orbitReadPreview&&v.capabilities?.atResults)queueMicrotask(maybeSyncReturnedAtCoder)
+  if(orbitReadPreview&&(v.capabilities?.atResults||v.capabilities?.cfPracticeImport))queueMicrotask(maybeSyncReturnedAtCoder)
   if(changed)rememberRoute(true)
   return true
 }
@@ -2978,9 +2993,10 @@ function taskPage(){
   <div class="ide-launch"><button type="button" class="btn primary" data-a="openIde" aria-controls="taskIdePanel" aria-expanded="${idePanelOpen}">${idePanelOpen?'跳到 IDE':'打开 IDE'}</button></div>
   <section id="taskIdePanel" aria-label="C++17 本地 IDE" class="panel stack editor-panel"${idePanelOpen?'':' hidden'}><div class="bar wrap"><h3>${ico('code')}　C++17</h3><span class="sub" id="autosave">本机草稿</span><div class="actions">${icon('toStory','返回题面','up','mobile')}<button type="button" class="icon" data-a="editorTheme" aria-label="编辑器浅色背景" aria-pressed="${editMode==='light'}" title="${editorThemeAction(editMode)}">${ico(editMode==='light'?'moon':'sun')}</button>${icon('downloadCode','下载 .cpp 文件','dl')}${btn('closeIde','收起 IDE','','quiet')}</div></div>
   <div class="editor" data-editor-theme="${editMode}"><div class="gutter mono" aria-hidden="true"></div><textarea class="code" data-task="${h(active)}" wrap="off" aria-label="C++17 代码" spellcheck="false" autocorrect="off" autocapitalize="off" id="code">${h(draft)}</textarea></div>
-  <div class="actions">${btn('copy','复制代码')}${originalJudgeHandoffLink(x)}${x.oj==='at'?atResultButton():''}${x.oj==='cf'||!orbitReadPreview&&['at','ybt'].includes(x.oj)?btn('remote','提交评测','next','primary'):''}${btn('archive','归档代码','dl','primary')}</div>
+  <div class="actions">${btn('copy','复制代码')}${originalJudgeHandoffLink(x)}${originalResultButtons(x)}${assistantAvailable(x)?btn('remote','本机助手提交','next'):''}${btn('archive','归档代码','dl','primary')}</div>
+  <div id="assistantStatus">${assistantStatusMarkup(x)}</div>
   ${ideMarkup(x.id,x.detail)}
-  <div class="note">归档后代码对登录且获邀的小组成员可见，普通成员无法修改。归档不会触发评测。${x.oj==='orbit'?'本题用于离线练习。':x.oj==='lg'?'点击去洛谷提交，原站评测。':x.oj==='at'&&orbitReadPreview?'代码仍在 AtCoder 原站提交。已绑定的账号可在返回后同步公开判定和分数。':x.oj==='ybt'&&orbitReadPreview?'代码只复制到剪贴板，请在一本通原站粘贴并提交。提交间隔和次数以原站提示为准。':'提交评测使用本机浏览器助手；原站评测，提交前核对本人账号。'}</div></section></div>`
+  <div class="note">归档与评测分开：只有主动归档时，代码才会向已获邀成员共享。${x.oj==='orbit'?'本题用于离线练习。':x.oj==='lg'?'洛谷请在原站提交；仅同步公开做题进度，不代表本次评测结果。':x.oj==='ybt'?'一本通请以原站评测结果为准，暂不支持自动同步单次判定。':'已绑定账号可同步原站公开评测记录。登录、验证码与提交确认均在原站完成。'}</div></section></div>`
   const area=$('#code')
   area.style.fontSize=prefs().font+'px';area.style.tabSize=prefs().indent
   const gutter=$('.gutter')
@@ -3003,7 +3019,8 @@ function taskPage(){
 }
 function logPage(){
   const entries=Object.values(records.records).sort((a,b)=>Date.parse(b.time)-Date.parse(a.time))
-  $('#view').innerHTML=`<div class="bar wrap"><h1>评测记录</h1><div class="actions">${atResultButton()}${me&&elevated(me)?btn('import','导入用户记录','plus','primary'):''}${me?btn('refresh','刷新','sync'):''}</div></div>
+  $('#view').innerHTML=`<div class="bar wrap"><h1>评测记录</h1><div class="actions">${atResultButton()}${cfResultButton()}${me&&elevated(me)?btn('import','导入用户记录','plus','primary'):''}${me?btn('refresh','刷新','sync'):''}</div></div>
+  <div id="assistantStatus">${assistantStatusMarkup(null)}</div>
   <p class="sub space">${me?'代码向所有已注册成员开放。外站成绩与本地归档分开标注。':'登录后可查看组内代码和已同步的原站记录。'}</p>
   ${statusLine||pending.size?'<div class="note space">'+requestStatusMarkup()+'</div>':''}
   ${entries.length?`<div class="filters space recfilter">
@@ -3270,7 +3287,11 @@ async function act(action,button){
     catch{$('#code').select();toast('代码已选中，请手动复制')}
   }
   if(a==='atSync')return syncAtResult()
+  if(a==='cfResultSync')return syncCfResult()
   if(a==='remote')return submitRemote()
+  if(a==='assistantFocus')return assistantControl('focus')
+  if(a==='assistantRefresh')return assistantControl('status')
+  if(a==='assistantResume')return assistantControl('resume')
   if(a==='myHistory')return ownHistory(k)
   if(a==='archive'){
     if(!me)return login()
@@ -3300,7 +3321,7 @@ async function act(action,button){
   if(a==='importLuoguPractice'){
     check(orbitV2Reader&&me?.links?.lg&&orbitActiveCaps?.luoguPracticeImport===true,'请先绑定并审核本人的洛谷账号')
     const id=uuid(),who=me.id,s=session
-    dialog('导入洛谷练习', '<p>只读取你绑定账号的一页公开练习汇总。导入本站支持的 P、B 题号，不读取源码或提交记录。</p>', async()=>{
+    dialog('导入洛谷练习', `<p>从本人绑定账号的公开练习页读取已通过和尝试过的题目。仅导入本站支持的 P、B 题号，不读取源码或单次提交判定。</p><div class="actions">${ext('https://www.luogu.com.cn/user/'+h(me.links.lg)+'/practice','查看原站已做题目')}</div>`, async()=>{
       try{
         const result=await orbitV2Reader.importLuoguPractice(id)
         if(s!==session||me?.id!==who)return
@@ -3676,6 +3697,7 @@ function restorePublicCatalog(){
         const note=$('#orbit-catalog-status')
         if(note)note.innerHTML=orbitCatalogProgress()
         $('#searchEvery')?.dispatchEvent(new Event('input'))
+        $('#pickFilter')?.dispatchEvent(new Event('input'))
       }
     }
     return !!publicCatalog
@@ -3902,24 +3924,92 @@ async function problemContent(x,part){
   show('')
 }
 
+// The assistant receives only a single practice job; password, cookie and CAPTCHA
+// handling remains entirely within the original judge's own browser page.
+function assistantAvailable(item){
+  return ['cf','at','ybt'].includes(item?.oj)&&(!orbitReadPreview||orbitCleanMode&&!!me&&orbitV2CanSubmit())
+}
+const assistantJobKey='latest-assistant-job'
+const assistantPhaseLabels=Object.freeze({
+  checking:'正在核对原站',confirm:'等待本人确认',login:'等待原站登录',verification:'等待原站验证',
+  manual:'需要原站手动操作',requested:'已请求提交，等待原站结果',returned:'原站已跳转，待核对评测记录',
+  cancelled:'已取消本次助手请求',closed:'原站窗口已关闭'
+})
+function assistantJobId(id){return typeof id==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(id)}
+function activeAssistantJob(){
+  if(!me)return null
+  const v=local(assistantJobKey)
+  return v&&assistantJobId(v.id)&&Object.hasOwn(assistantPhaseLabels,v.phase)&&
+    ['cf','at','ybt'].includes(v.oj)&&typeof v.task==='string'&&v.handle===me.links?.[v.oj]&&
+    Number.isSafeInteger(v.since)&&v.since<=Date.now()&&Date.now()-v.since<=600000?v:null
+}
+function assistantStatusMarkup(item){
+  const v=activeAssistantJob()
+  if(!v||item&&v.task!==item.id)return ''
+  const open=!['closed','cancelled'].includes(v.phase)
+  return `<div class="note assistant-status" role="status"><div class="bar wrap"><strong>${h(v.task)} · ${h(assistantPhaseLabels[v.phase])}</strong></div>
+  <small>${v.phase==='verification'?'请打开真实原站标签页完成验证。若代码已填入，请在原站点击提交。':v.phase==='login'?'请在原站登录绑定的本人账号，然后返回此页继续原任务。':v.phase==='requested'||v.phase==='returned'?'提交请求或页面跳转不代表评测成功；请同步公开结果。':'当前显示本机助手状态；评测判定以原站记录为准。'}</small>
+  <div class="actions">${open?btn('assistantFocus',v.phase==='verification'?'打开原站验证':v.phase==='login'?'打开原站登录':'查看原站标签页','out'):''}${v.resumeAvailable===true&&['login','verification'].includes(v.phase)?'<button type="button" class="btn primary" data-a="assistantResume" data-orbit-assistant-resume>已处理，继续原任务</button>':''}${open?btn('assistantRefresh','刷新助手状态','sync'):''}${v.oj==='cf'?cfResultButton():v.oj==='at'?atResultButton():''}</div></div>`
+}
+function renderAssistantStatus(){
+  const box=$('#assistantStatus')
+  if(box)box.innerHTML=assistantStatusMarkup(page==='task'?itemOf(active):null)
+}
+function applyAssistantStatus(id,phase,resumeAvailable=false){
+  const v=activeAssistantJob()
+  if(!v||id!==v.id||!Object.hasOwn(assistantPhaseLabels,phase))return false
+  save(assistantJobKey,{...v,phase,resumeAvailable:resumeAvailable===true});renderAssistantStatus()
+  if(v.phase!==phase&&['requested','returned','closed'].includes(phase)&&document.visibilityState==='visible')queueMicrotask(syncReturnedOriginalResult)
+  return true
+}
+function assistantRequest(type,body,timeout=6000){
+  const nonce=uuid()
+  return new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>{window.removeEventListener('message',on);reject(Error('未收到本机助手响应。请先查看原站窗口，勿重复提交。'))},timeout)
+    function on(e){if(e.source!==window||e.origin!==location.origin||e.data?.type!=='ORBIT_OJ_REPLY'||e.data.nonce!==nonce)return;clearTimeout(timer);window.removeEventListener('message',on);resolve(e.data.answer)}
+    window.addEventListener('message',on)
+    window.postMessage({type,nonce,...body},location.origin)
+  })
+}
+async function assistantControl(action,quiet=false){
+  const v=activeAssistantJob()
+  if(!v)return
+  const live=session,who=me.id
+  try{
+    const r=await assistantRequest('ORBIT_OJ_CONTROL',{id:v.id,action})
+    if(live!==session||me?.id!==who)return
+    if(!r?.ok){if(!quiet)toast(r?.message||'助手窗口已失效，请查看原站记录。');return}
+    applyAssistantStatus(r.id,r.phase,r.resumeAvailable)
+  }catch(error){if(!quiet&&live===session&&me?.id===who)toast(friendly(error))}
+}
+window.addEventListener('message',e=>{
+  if(e.source!==window||e.origin!==location.origin||e.data?.type!=='ORBIT_OJ_STATUS')return
+  applyAssistantStatus(e.data.id,e.data.phase,e.data.resumeAvailable)
+})
 async function submitRemote(){
   if(!me)return login()
-  const x=itemOf(active),handle=me.links[x.oj]
+  const x=itemOf(active)
+  check(assistantAvailable(x),'当前平台未开放本机助手')
+  const handle=me.links[x.oj]
   if(!handle){bindingBox(x.oj);return}
-  const code=validateSource($('#code').value)
-  dialog('提交到 '+platName[x.oj],`<p>${h(x.id)} · ${h(handle)} · C++17</p><p>仅提交本次练习。在你已登录的原站浏览器中确认。启动后归档本次代码供受邀成员查阅，结果以原站为准。</p><small>需要桌面 Chrome/Edge 安装 Orbit 本机助手。</small><div class="actions">${ext('https://github.com/Orbit-Oj/Website/tree/main/extension','获取提交助手')}</div><label class="flex"><input type="checkbox" name="practice" required> 这是已结束的比赛题或普通练习题。</label>`,async d=>{
+  const code=validateSource($('#code').value), sessionAtStart=session, who=me.id
+  const stillOwn=()=>session===sessionAtStart&&me?.id===who&&me?.links?.[x.oj]===handle
+  dialog('本机助手 · '+platName[x.oj],`<p>${h(x.id)} · ${h(handle)} · C++17</p><p>助手会使用不切换焦点的本机后台标签页。在此处确认将本次代码交给原站处理一次；需要登录或验证时才提示打开原站，完成后可继续原任务。不会自动归档代码。</p><small>${x.oj==='ybt'?'一本通只协助登录和核对、填写原站表单，最后请本人在原站提交。':''}需要桌面 Chrome/Edge 安装最新版 Orbit 本机助手。手机或未安装助手时，请使用手动提交。</small><div class="actions">${ext('https://github.com/Orbit-Oj/Website/tree/main/extension','获取提交助手')}</div><label class="flex"><input type="checkbox" name="practice" required> 这是已结束的比赛题或普通练习题。</label>`,async d=>{
     check(d.get('practice')==='on','请确认用于练习')
-    const nonce=uuid()
-    const result=await new Promise((resolve,reject)=>{
-      const timer=setTimeout(()=>{window.removeEventListener('message',on);reject(Error('未收到本机助手响应。请确认已安装，或在原站提交。'))},20000)
-      function on(e){if(e.source!==window||e.origin!==location.origin||e.data?.type!=='ORBIT_OJ_REPLY'||e.data.nonce!==nonce)return;clearTimeout(timer);window.removeEventListener('message',on);resolve(e.data.answer)}
-      window.addEventListener('message',on)
-      window.postMessage({type:'ORBIT_OJ_REQUEST',nonce,job:{oj:x.oj,id:x.id,url:x.url,handle,code}},location.origin)
-    })
+    check(stillOwn(),'登录账号或绑定已变化，请重新发起')
+    const since=Math.floor(Date.now()/1000)
+    const result=await assistantRequest('ORBIT_OJ_REQUEST',{job:{oj:x.oj,id:x.id,url:x.url,handle,code}},25000)
+    if(!stillOwn())return
     check(result?.ok,result?.message||'本机助手暂时不可用')
+    rememberOriginalAttempt(x,since,true)
+    if(assistantJobId(result.jobId)){
+      save(assistantJobKey,{id:result.jobId,phase:'checking',oj:x.oj,task:x.id,handle,since:Date.now()})
+      void assistantControl('status',true)
+    }
     toast(result.message)
-    await sendRequest('Submissions',request('record',{task:x.id,code,language:'C++17'}))
-  },'确认发送')
+    if(page==='task'&&active===x.id)render()
+  },x.oj==='ybt'?'确认准备原站表单':'确认后台提交一次')
+  modal.querySelector('form button[type=submit]')?.setAttribute('data-orbit-assistant-confirm','')
 }
 function ownHistory(oj){
   check(me&&['lg','ybt'].includes(oj)&&me.links[oj])
@@ -3952,42 +4042,99 @@ function ybtSubmitTarget(item){
   const pid=/^YBT([1-9]\d{0,8})$/i.exec(item.id)?.[1]
   return pid?'https://ybt.ssoier.cn/problem_show.php?pid='+pid:null
 }
-function originalJudgeHandoffLink(item){
-  const ybt=orbitReadPreview?ybtSubmitTarget(item):null
-  if(ybt)return `<a class="btn primary" data-ybt-open target="_blank" rel="noopener noreferrer" href="${h(ybt)}">${ico('out',15)} 复制并去一本通提交</a>`
-  const at=orbitReadPreview?atSubmitTarget(item):null
-  return at?`<a class="btn primary" data-at-open="true" target="_blank" rel="noopener noreferrer" href="${h(at.url)}">${ico('out',15)} 复制并去 AtCoder 提交</a>`:problemSubmitLink(item)
+function cfSubmitTarget(item){
+  if(item?.oj!=='cf')return null
+  const m=/^CF([1-9]\d{0,8})([A-Z][A-Z0-9]{0,5})$/.exec(item.id)
+  return m?'https://codeforces.com/problemset/problem/'+m[1]+'/'+m[2]:null
 }
-document.addEventListener('click',event=>{
-  const link=event.target.closest?.('a[data-ybt-open]')
-  if(!link||!orbitReadPreview||ybtSubmitTarget(itemOf(active))!==link.href)return
-  const code=$('#code')
-  if(!code)return
-  if(navigator.clipboard?.writeText){
-    void navigator.clipboard.writeText(code.value).then(()=>toast('代码已复制，请在一本通原站粘贴并提交'),()=>toast('未能自动复制，可返回点击「复制代码」'))
-  }else toast('当前浏览器不支持自动复制，可返回点击「复制代码」')
-})
-const atResultKey='pending-atcoder-result'
-let atResultRun=false
+function originalTarget(item){
+  return atSubmitTarget(item)?.url||cfSubmitTarget(item)||ybtSubmitTarget(item)||
+    (item?.oj==='lg'&&/^[BP]\d+$/.test(item.id)?'https://www.luogu.com.cn/problem/'+item.id:null)
+}
+function originalJudgeHandoffLink(item){
+  if(!orbitReadPreview)return problemSubmitLink(item)
+  const url=originalTarget(item)
+  return url?`<a class="btn primary" data-original-open target="_blank" rel="noopener noreferrer" href="${h(url)}">${ico('out',15)} 复制代码并前往原站提交</a>`:problemSubmitLink(item)
+}
+const atResultKey='pending-atcoder-result',cfResultKey='pending-codeforces-result'
+let atResultRun=false,cfResultRun=false
 const atResultReady=()=>!!(orbitV2Reader&&me?.links?.at&&orbitActiveCaps?.atResults===true)
+const cfResultReady=()=>!!(orbitV2CanSubmit()&&me?.links?.cf&&orbitActiveCaps?.cfPracticeImport===true)
+function recentAttempt(p,handle){
+  const now=Math.floor(Date.now()/1000)
+  return !!(p&&p.handle===handle&&Number.isSafeInteger(p.since)&&p.since>=now-86400&&p.since<=now)
+}
 function activeAtResult(){
-  const p=local(atResultKey),sec=Math.floor(Date.now()/1000)
-  return p&&p.handle===me?.links?.at&&typeof p.task==='string'&&typeof p.contest==='string'&&Number.isSafeInteger(p.since)&&p.since>=sec-86400&&p.since<=sec?p:null
+  const p=local(atResultKey)
+  return recentAttempt(p,me?.links?.at)&&typeof p.task==='string'&&typeof p.contest==='string'?p:null
+}
+function activeCfResult(){
+  const p=local(cfResultKey)
+  return recentAttempt(p,me?.links?.cf)&&/^CF[1-9]\d{0,8}[A-Z][A-Z0-9]{0,5}$/.test(p.task)?p:null
 }
 function atResultButton(){
-  return atResultReady()&&activeAtResult()?btn('atSync','同步刚才的 AtCoder 提交','sync'):''
+  const p=activeAtResult()
+  return atResultReady()&&p&&(page!=='task'||atSubmitTarget(itemOf(active))?.task===p.task)?btn('atSync','同步刚才的 AtCoder 提交','sync'):''
+}
+function cfResultButton(){
+  const p=activeCfResult()
+  return cfResultReady()&&p&&(page!=='task'||active===p.task)?btn('cfResultSync','同步刚才的 Codeforces 提交','sync'):''
+}
+function originalResultButtons(item){
+  if(item?.oj==='at')return atResultButton()
+  if(item?.oj==='cf')return cfResultButton()
+  if(item?.oj==='lg'&&orbitV2Reader&&/^[1-9]\d{0,14}$/.test(me?.links?.lg||'')&&orbitActiveCaps?.luoguPracticeImport===true)
+    return btn('importLuoguPractice','同步洛谷做题进度','sync')+ext('https://www.luogu.com.cn/user/'+me.links.lg+'/practice','查看已做题目')
+  return ''
+}
+function rememberOriginalAttempt(item,since=Math.floor(Date.now()/1000),assistant=false){
+  if(!orbitReadPreview)return
+  const at=atSubmitTarget(item)
+  if(at&&atResultReady())save(atResultKey,{task:at.task,contest:at.contest,handle:me.links.at,since,auto:false,...(assistant?{assistant:true}:{})})
+  if(cfSubmitTarget(item)&&cfResultReady())save(cfResultKey,{task:item.id,handle:me.links.cf,since,auto:false,...(assistant?{assistant:true}:{})})
 }
 document.addEventListener('click',event=>{
-  const link=event.target.closest?.('a[data-at-open]')
+  const link=event.target.closest?.('a[data-original-open]')
   if(!link||!orbitReadPreview)return
-  const at=atSubmitTarget(itemOf(active)), code=$('#code')
-  if(!at||at.url!==link.href||!code)return
-  if(atResultReady())save(atResultKey,{task:at.task,contest:at.contest,handle:me.links.at,since:Math.floor(Date.now()/1000),auto:false})
+  const item=itemOf(active),code=$('#code')
+  if(!item||originalTarget(item)!==link.href||!code)return
+  rememberOriginalAttempt(item)
   if(navigator.clipboard?.writeText){
-    void navigator.clipboard.writeText(code.value).then(()=>toast('代码已复制，请在 AtCoder 原站粘贴并提交'),()=>toast('未能自动复制，可返回点击「复制代码」'))
+    void navigator.clipboard.writeText(code.value).then(()=>toast('代码已复制，请在原站粘贴并提交'),()=>toast('未能自动复制，可返回点击「复制代码」'))
   }else toast('当前浏览器不支持自动复制，可返回点击「复制代码」')
-  if(atResultReady())setTimeout(()=>{if(atResultReady()&&page==='task')render()},0)
+  if(atResultReady()||cfResultReady())setTimeout(()=>{if(page==='task'&&active===item.id)render()},0)
 })
+// Compare only actual public-origin records from the bound handle and launch window.
+function matchingCfRecords(state,pending){
+  return Object.values(state?.records||{}).filter(r=>r.oj==='cf'&&r.origin==='query'&&
+    r.task===pending.task&&String(r.handle).toLowerCase()===pending.handle.toLowerCase()&&
+    Number.isFinite(Date.parse(r.time))&&Date.parse(r.time)>=pending.since*1000)
+    .sort((a,b)=>Date.parse(b.time)-Date.parse(a.time))
+}
+async function syncCfResult(auto=false){
+  const p=activeCfResult()
+  if(!p||!cfResultReady()||cfResultRun)return
+  if(auto&&(p.auto||Date.now()/1000-p.since<20))return
+  const live=session,who=me.id,current=()=>session===live&&me?.id===who&&me?.links?.cf===p.handle
+  if(auto)save(cfResultKey,{...p,auto:true})
+  cfResultRun=true
+  try{
+    await orbitV2Reader.submit(request('sync',{oj:'cf',cursor:0}))
+    if(!current())return
+    const updated=await orbitV2Reader.records()
+    if(!current())return
+    records=updated
+    const hits=matchingCfRecords(updated,p)
+    if(hits.length){
+      const pending=hits.some(r=>['WAIT','UNKNOWN','TESTING'].includes(r.result))
+      if(!pending&&activeCfResult()?.since===p.since)save(cfResultKey,null)
+      render()
+      toast('找到 '+hits.length+' 条本题原站记录：'+hits.slice(0,4).map(r=>r.result).join('、')+'。详情见评测记录。'+(pending?' 尚有结果未出齐，可稍后同步。':''))
+    }else toast('暂未在最近 20 条公开记录中找到本题提交，请稍后同步。')
+  }catch(error){
+    if(current()&&!auto)toast(error.status===429?'请求过于频繁，请稍后再试。':error.status===502?'Codeforces 暂时不可用，请稍后再试。':friendly(error))
+  }finally{cfResultRun=false}
+}
 async function syncAtResult(auto=false){
   const pending=activeAtResult()
   if(!pending||!atResultReady()||atResultRun)return
@@ -4010,8 +4157,29 @@ async function syncAtResult(auto=false){
     if(current()&&!auto)toast(error.status===502?'暂未读到 AtCoder 的公开结果，请稍后同步。':friendly(error))
   }finally{atResultRun=false}
 }
+function canAutoSyncAssistant(p,oj){
+  if(p.assistant!==true)return true
+  const job=activeAssistantJob()
+  if(!job||job.oj!==oj||job.handle!==p.handle)return true
+  const task=oj==='at'?atSubmitTarget(itemOf(job.task))?.task:job.task
+  if(task!==p.task)return true
+  // Do not consume the one automatic lookup on a login/verification window
+  // that has not yet reached the normal submission or return stage.
+  return ['requested','returned','closed'].includes(job.phase)
+}
+function syncReturnedOriginalResult(){
+  if(document.visibilityState!=='visible')return
+  const a=activeAtResult(),c=activeCfResult()
+  const at=a&&!a.auto&&canAutoSyncAssistant(a,'at')?a:null
+  const cf=c&&!c.auto&&canAutoSyncAssistant(c,'cf')?c:null
+  if(at&&(!cf||at.since>=cf.since))void syncAtResult(true)
+  else if(cf)void syncCfResult(true)
+}
 function maybeSyncReturnedAtCoder(){
-  if(document.visibilityState==='visible')void syncAtResult(true)
+  if(document.visibilityState!=='visible')return
+  const job=activeAssistantJob()
+  if(job&&!['closed','cancelled'].includes(job.phase))void assistantControl('status',true)
+  syncReturnedOriginalResult()
 }
 window.addEventListener('focus',maybeSyncReturnedAtCoder)
 document.addEventListener('visibilitychange',maybeSyncReturnedAtCoder)
@@ -4775,7 +4943,7 @@ function bindingBox(oj){
   if(handle||b?.status==='pending'){
     const uid=handle||b.handle
     dialog(bindingName(oj)+' · '+uid,`${handle?pill('已绑定','green'):bindingProofNote(b)}
-      <div class="actions">${ext(accessUrl(oj,uid),'查看原站资料')}${['cf','at','ybt'].includes(oj)?ext(({cf:'https://codeforces.com/enter',at:'https://atcoder.jp/login',ybt:'https://ybt.ssoier.cn/'})[oj],'登录原站'):''}${handle&&['cf','at'].includes(oj)?btn('sync:'+oj,orbitReadPreview?'导入 Codeforces 练习记录':'同步记录','sync'):''}${oj==='ybt'?ext(ybtRecords(uid),'原站提交记录'):''}${handle&&['lg','ybt'].includes(oj)?btn('myHistory:'+oj,'导入本人记录','dl'):''}${handle&&oj==='lg'?ext('https://www.luogu.com.cn/user/'+uid+'/practice','已做题目')+(orbitActiveCaps?.luoguPracticeImport===true?btn('importLuoguPractice','导入洛谷已做题目','dl'):''):''}</div>
+      <div class="actions">${ext(accessUrl(oj,uid),'查看原站资料')}${['cf','at','ybt'].includes(oj)?ext(({cf:'https://codeforces.com/enter',at:'https://atcoder.jp/login',ybt:'https://ybt.ssoier.cn/login0.php'})[oj],'登录原站'):''}${handle&&['cf','at'].includes(oj)?btn('sync:'+oj,orbitReadPreview?'导入 Codeforces 练习记录':'同步记录','sync'):''}${oj==='ybt'?ext(ybtRecords(uid),'原站提交记录'):''}${handle&&['lg','ybt'].includes(oj)?btn('myHistory:'+oj,'导入本人记录','dl'):''}${handle&&oj==='lg'?ext('https://www.luogu.com.cn/user/'+uid+'/practice','已做题目')+(orbitActiveCaps?.luoguPracticeImport===true?btn('importLuoguPractice','导入洛谷已做题目','dl'):''):''}</div>
       <small>${oj==='lg'?'洛谷可从已打开的本人记录页面导出后导入。':oj==='ybt'?'一本通不自动同步成绩。':''}${oj==='ybt'?'取消后保留已经归档的历史。':'取消后将停止同步，保留已经归档的历史。'}</small>`,
       async()=>sendRequest('Submissions',request('unlink',{oj,ticket:b?.id||'legacy'})),handle?'解除绑定':'撤回申请')
     return

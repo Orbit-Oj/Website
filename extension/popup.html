@@ -1,2 +1,65 @@
-<!doctype html><meta charset="utf-8"><title>Orbit OJ</title><style>body{width:280px;font:14px sans-serif;padding:12px;line-height:1.55}a{display:block;margin:10px 0}</style><h2>Orbit OJ 提交助手</h2><p>先在原站登录本人账号。保持登录即可收到 Orbit 的单题提交请求。助手不会保存原站密码。</p><a target="_blank" href="https://codeforces.com/enter">登录 Codeforces</a><a target="_blank" href="https://atcoder.jp/login">登录 AtCoder</a><a target="_blank" href="https://ybt.ssoier.cn/">登录一本通</a><a target="_blank" href="https://orbit-oj.github.io/Website/">打开 Orbit OJ</a>
-<hr><p>洛谷已打开的本人记录页 / 做题列表（最多前 15 页）</p><input id="uid" placeholder="本人 UID"><button id="export">导出当前页</button><p id="status"></p><script src="popup.js"></script>
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Orbit OJ 本机提交助手</title>
+<style>
+:root{color-scheme:light dark;--bg:#fff;--fg:#172033;--muted:#607085;--line:#dce3ec;--panel:#f5f7fa;--accent:#2458c4;--danger:#ab3434}
+@media(prefers-color-scheme:dark){:root{--bg:#161b24;--fg:#edf1f7;--muted:#a2adbd;--line:#3b4658;--panel:#202836;--accent:#91b8ff;--danger:#ff9292}}
+*{box-sizing:border-box}body{width:360px;background:var(--bg);color:var(--fg);font:13px/1.55 system-ui,sans-serif;padding:16px;margin:0}h1{font-size:18px;margin:0 0 14px}h2{font-size:15px;margin:0 0 8px}p{margin:6px 0}.muted{color:var(--muted);font-size:12px}section{border-top:1px solid var(--line);padding:12px 0}label{display:block;margin:9px 0 3px;font-weight:500}input,select,button{font:inherit;border:1px solid var(--line);border-radius:7px;color:var(--fg);background:var(--bg);padding:8px}input,select{width:100%;min-width:0}button{cursor:pointer}button:disabled{opacity:.5;cursor:default}.primary{background:#285fc2;color:#fff;border-color:#285fc2;font-weight:600;width:100%;margin-top:12px}.row{display:flex;align-items:center;gap:7px;flex-wrap:wrap}.between{justify-content:space-between}.small{font-size:12px;padding:5px 8px}.danger{color:var(--danger)}a{color:var(--accent)}.links{display:flex;flex-wrap:wrap;gap:8px 14px}#entries{display:grid;gap:8px;margin:8px 0 12px}.entry{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:9px}.account{overflow-wrap:anywhere;margin:4px 0 7px}.notice{font-size:12px;color:var(--muted);margin-top:8px;overflow-wrap:anywhere}.state{font-size:12px;color:var(--muted)}[hidden]{display:none!important}#vault-status{min-height:1.5em;margin:8px 0 0;color:var(--accent)}
+</style>
+</head>
+<body>
+<h1>Orbit OJ 本机提交助手</h1>
+<section>
+  <div class="row between"><h2>本机密码保险库</h2><span class="state" id="vault-state">正在检查…</span></div>
+  <p class="muted">凭据仅保存在此浏览器扩展的加密存储中，不上传、不跨设备同步。仅在你主动操作时填充真实原站登录页。</p>
+  <form id="setup" hidden autocomplete="off">
+    <label for="new-pass">独立解锁口令</label>
+    <input id="new-pass" type="password" autocomplete="new-password" minlength="12" maxlength="256" required placeholder="至少 12 个字符">
+    <label for="new-confirm">再次输入解锁口令</label>
+    <input id="new-confirm" type="password" autocomplete="new-password" minlength="12" maxlength="256" required>
+    <p class="notice">请勿使用 GitHub 或 OJ 的密码作为解锁口令。忘记口令无法恢复已保存凭据。</p>
+    <button class="primary" type="submit">创建本机保险库</button>
+  </form>
+  <form id="unlock" hidden autocomplete="off">
+    <label for="unlock-pass">独立解锁口令</label>
+    <input id="unlock-pass" type="password" autocomplete="off" minlength="12" maxlength="256" required>
+    <button class="primary" type="submit">解锁</button>
+  </form>
+  <div id="unlocked" hidden>
+    <div class="row between"><p class="muted">闲置约 5 分钟或扩展重启后锁定。</p><button id="lock" class="small" type="button">立即锁定</button></div>
+    <div id="entries"></div>
+    <form id="editor" autocomplete="off">
+      <label for="provider">原站</label>
+      <select id="provider"><option value="cf">Codeforces</option><option value="at">AtCoder</option><option value="ybt">信息学奥赛一本通</option></select>
+      <label for="username">本人原站账号</label>
+      <input id="username" type="text" autocomplete="off" maxlength="128" required>
+      <label for="password">本人原站密码</label>
+      <input id="password" type="password" autocomplete="off" maxlength="1024" required>
+      <button class="primary" type="submit">加密保存凭据</button>
+    </form>
+  </div>
+  <p id="vault-status" role="status" aria-live="polite"></p>
+  <button id="reset" class="small danger" type="button" hidden>永久删除本机保险库</button>
+</section>
+<section>
+  <h2>原站登录</h2>
+  <p class="muted">打开原站登录页，再点击扩展图标填充。最后在原站登录并本人完成验证；不会自动发送登录表单。</p>
+  <div class="links">
+    <a target="_blank" rel="noopener noreferrer" href="https://codeforces.com/enter">Codeforces</a>
+    <a target="_blank" rel="noopener noreferrer" href="https://atcoder.jp/login">AtCoder</a>
+    <a target="_blank" rel="noopener noreferrer" href="https://ybt.ssoier.cn/login0.php">一本通</a>
+    <a target="_blank" rel="noopener noreferrer" href="https://orbit-oj-auth-lab.pages.dev/app">Orbit OJ</a>
+  </div>
+</section>
+<section>
+  <h2>洛谷进度导出</h2>
+  <p class="muted">在本人已打开的记录页或做题列表中导出，再回 Orbit 导入。</p>
+  <label for="uid">洛谷 UID</label>
+  <div class="row"><input id="uid" placeholder="本人 UID" style="flex:1"><button id="export" type="button">导出当前页</button></div>
+  <p id="status" role="status"></p>
+</section>
+<script src="popup.js"></script>
+</body>
+</html>

@@ -1,11 +1,12 @@
 {
   "manifest_version": 3,
   "name": "Orbit OJ 本机提交助手",
-  "version": "0.5.0",
-  "description": "用本人已登录的原站浏览器会话提交单道练习题。不会读取或上传密码与 Cookie。",
+  "version": "0.7.0",
+  "description": "本机加密凭据保险库和本人授权的原站练习提交助手；不上传密码或 Cookie。",
   "permissions": [
     "storage",
-    "tabs"
+    "tabs",
+    "scripting"
   ],
   "background": {
     "service_worker": "background.js",
@@ -24,7 +25,10 @@
   "content_scripts": [
     {
       "matches": [
-        "https://orbit-oj.github.io/*"
+        "https://orbit-oj.github.io/Website/*",
+        "https://orbit-oj.github.io/",
+        "https://orbit-oj.github.io/index.html",
+        "https://orbit-oj-auth-lab.pages.dev/app*"
       ],
       "js": [
         "bridge.js"
