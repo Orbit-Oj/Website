@@ -27,6 +27,7 @@ function adminPage(){
     <div class="admin-stack">
     ${ticketsAvailable()?'<section class="panel admin-section"><div class="bar wrap"><h2>工单处理</h2>'+btn('nav:tickets','查看成员工单','edit')+'</div></section>':''}
     ${canReviewMembers()?adminMemberMarkup(s):''}
+    ${canManageInvites()?inviteAdminMarkup():''}
     ${canManageMemberPermissions()?memberPermissionsMarkup():''}
     <section class="panel admin-section" aria-labelledby="admin-bindings">
       <div class="bar wrap"><h2 id="admin-bindings">OJ 绑定审核</h2>${orbitV2CanSubmit()?btn('refresh','刷新绑定','sync'):''}</div>
@@ -36,6 +37,7 @@ function adminPage(){
     </section>
     ${me.role==='owner'&&!canManageMemberPermissions()?'<section class="panel admin-section"><h2>管理人员</h2><ul class="admin-list">'+roster.members.filter(m=>m.role==='admin'||m.role==='owner').map(m=>`<li class="admin-row"><strong>@${h(m.login)}</strong>${pill(roleName[m.role])}</li>`).join('')+'</ul></section>':''}
     </div>`
+  if(canManageInvites())queueMicrotask(()=>{if(page==='admin'&&canManageInvites()&&inviteStateFor().phase==='idle')void loadInviteAdmin()})
   if(canManageMemberPermissions())queueMicrotask(()=>{if(page==='admin'&&canManageMemberPermissions()&&memberPermissionsStateFor().phase==='idle')void readMemberPermissions()})
   if(canReviewMembers()&&s.phase==='idle')queueMicrotask(()=>{if(page==='admin'&&canReviewMembers()&&s===adminViewState()&&s.phase==='idle')void adminRead()})
 }
@@ -60,6 +62,7 @@ async function adminRead(id=null,action=null){
   }finally{if(visible())adminPage()}
 }
 async function adminAction(a,k){
+  if(a.startsWith('admin-invite-'))return inviteAdminAction(a,k)
   if(page!=='admin'||!canReviewMembers())return
   const s=adminViewState()
   if(a==='admin-load')return adminRead()
@@ -71,3 +74,77 @@ async function adminAction(a,k){
     dialog('确认成员审核',`<p>${h(adminDecisionLabels[action])} <strong>@${h(row.login)}</strong>？${action==='revoke'?'撤销后该成员将不能继续登录。':''}</p>`,()=>adminRead(id,action),adminDecisionLabels[action])
   }
 }
+
+const canManageInvites=()=>canOpenAdmin()&&orbitActiveCaps?.inviteAdmin===true
+const inviteStatusLabels={active:'可用',expired:'已到期',exhausted:'名额已满',disabled:'已停用',issuer_inactive:'创建者权限已失效'}
+let inviteAdminState=null
+function inviteStateFor(){
+  if(!inviteAdminState||inviteAdminState.session!==session||inviteAdminState.who!==me?.id||inviteAdminState.role!==me?.role)
+    inviteAdminState={session,who:me?.id,role:me?.role,phase:'idle',items:[],message:'',receipt:null}
+  return inviteAdminState
+}
+function inviteAdminMarkup(){
+  const s=inviteStateFor()
+  return '<section class="panel admin-section" aria-labelledby="admin-invites"><div class="bar wrap"><h2 id="admin-invites">邀请码管理</h2><div class="actions">'+btn('admin-invite-load','刷新','sync')+btn('admin-invite-create','创建邀请码','plus','primary')+'</div></div>'+
+    '<p class="sub">有效邀请码可让已验证 GitHub 身份的新用户直接成为普通成员。'+(me.role==='owner'?'站长可管理所有邀请码。':'管理员可管理自己创建的邀请码。')+' 请只分享给你信任的人员。停用不撤销已加入的成员。</p>'+
+    '<p class="sub" role="status">'+h(s.message||({idle:'准备读取…',loading:'正在读取邀请码…',writing:'正在保存…',ready:s.items.length?'':'暂无邀请码。',error:'读取失败，请重试。'})[s.phase])+'</p>'+
+    '<ul class="admin-list">'+s.items.map(i=>'<li class="admin-row"><div class="grow wrapany"><div class="actions"><strong class="mono">••••'+h(i.hint)+'</strong>'+pill(inviteStatusLabels[i.status],i.status==='active'?'green':'')+'</div><small>使用 '+h(i.used)+' / '+h(i.maxUses)+' · 剩余 '+h(i.remaining)+' 人 · 到期 '+h(time(i.expiresAt*1000))+'</small><small>创建者：'+h(i.createdByLogin?'@'+i.createdByLogin:i.createdBy)+' · '+h(time(i.createdAt*1000))+'</small></div>'+
+      (i.status!=='disabled'&&s.phase==='ready'?btn('admin-invite-disable:'+i.id,'停用','lock'):'')+'</li>').join('')+'</ul><small>安全起见，仅在创建时显示完整邀请码；之后只显示末尾 4 个字符。邀请码不会保存在浏览器本地。</small></section>'
+}
+async function loadInviteAdmin(){
+  if(!canManageInvites())return
+  const s=inviteStateFor(),active=()=>canManageInvites()&&s===inviteStateFor()
+  if(s.phase==='loading'||s.phase==='writing')return
+  s.phase='loading';s.message=''
+  if(page==='admin')adminPage()
+  try{
+    const items=await orbitV2Reader.inviteCodes()
+    if(!active())return
+    s.items=items;s.phase='ready'
+  }catch(e){if(active()){s.phase='error';s.message=friendly(e);if([401,403].includes(e.status))s.items=[]}}
+  finally{if(active()&&page==='admin')adminPage()}
+}
+function generatedInviteCode(){return Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,'0')).join('')}
+function inviteLocalDate(ms){const date=new Date(ms);return new Date(ms-date.getTimezoneOffset()*60000).toISOString().slice(0,16)}
+function createInviteDialog(){
+  const s=inviteStateFor()
+  dialog('创建邀请码','<label>邀请码<input name="code" minlength="8" maxlength="64" value="'+h(generatedInviteCode())+'" autocomplete="off" required></label><small>8–64 个可打印英文字符（不可含空格），区分大小写。默认随机生成，建议保留随机码。</small>'+
+    '<label>邀请人数<input name="maxUses" type="number" min="1" max="500" step="1" value="2" required></label>'+
+    '<label>到期时间（本机时区）<input name="expiresAt" type="datetime-local" value="'+h(inviteLocalDate(Date.now()+7*86400000))+'" min="'+h(inviteLocalDate(Date.now()))+'" max="'+h(inviteLocalDate(Date.now()+365*86400000))+'" required></label><small>同一 GitHub 账号只消耗一个名额，已入站成员不会重复占用名额。邀请码不会授予管理员或 GitHub 仓库权限。</small>',
+    async d=>{
+      check(canManageInvites()&&s===inviteStateFor(),'登录身份已变化，请重新打开管理后台')
+      const code=String(d.get('code')||''),maxUses=Number(d.get('maxUses')),expiresAt=Math.floor(new Date(String(d.get('expiresAt'))).getTime()/1000)
+      check(/^[!-~]{8,64}$/.test(code),'请输入 8–64 个可打印英文字符，不能含空格')
+      check(Number.isInteger(maxUses)&&maxUses>=1&&maxUses<=500,'邀请人数必须为 1–500 的整数')
+      check(Number.isSafeInteger(expiresAt)&&expiresAt>Date.now()/1000&&expiresAt<=Date.now()/1000+366*86400,'请选择未来一年内的到期时间')
+      const reply=await orbitV2Reader.writeInviteCode(s.who,{op:'create',code,maxUses,expiresAt}).catch(e=>{if(e.status===409)throw Error('邀请码重复，或未停用的邀请码达到数量上限，请刷新核对');throw e})
+      if(!canManageInvites()||s!==inviteStateFor())return
+      s.receipt=code
+      dialog('邀请码已创建','<p>请将邀请码交给受邀用户。关闭后将无法再次查看完整内容。</p><label>邀请码<input id="createdInviteCode" readonly value="'+h(code)+'"></label><p class="sub">邀请人数 '+h(maxUses)+' · 到期 '+h(time(expiresAt*1000))+'</p>'+btn('admin-invite-copy','复制邀请码')+'<p class="sub">用户在登录页选择「使用邀请码加入」。</p>',null)
+      void loadInviteAdmin()
+      return false
+    },'创建邀请码')
+}
+async function inviteAdminAction(a,k){
+  if(page!=='admin'||!canManageInvites())return
+  const s=inviteStateFor()
+  if(a==='admin-invite-load')return loadInviteAdmin()
+  if(a==='admin-invite-create')return createInviteDialog()
+  if(a==='admin-invite-copy'){
+    if(!s.receipt)return
+    try{await navigator.clipboard.writeText(s.receipt);toast('邀请码已复制')}
+    catch{$('#createdInviteCode')?.select();toast('请手动复制已选中的邀请码')}
+    return
+  }
+  if(a==='admin-invite-disable'){
+    const item=s.items.find(i=>i.id===k)
+    if(!item||item.status==='disabled')return
+    dialog('停用邀请码','<p>停用末尾为 <strong>'+h(item.hint)+'</strong> 的邀请码？停用后不能再注册，已通过的成员不受影响。</p>',
+      async()=>{
+        check(canManageInvites()&&s===inviteStateFor(),'登录身份已变化')
+        await orbitV2Reader.writeInviteCode(s.who,{op:'disable',id:item.id})
+        if(canManageInvites()&&s===inviteStateFor()){toast('邀请码已停用');void loadInviteAdmin()}
+      },'停用邀请码')
+  }
+}
+modal.addEventListener('close',()=>{if(inviteAdminState)inviteAdminState.receipt=null})

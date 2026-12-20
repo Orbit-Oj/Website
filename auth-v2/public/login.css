@@ -39,3 +39,10 @@ footer a { color:#294bad }
 #enrollment #review-list {padding-left:0;list-style:none}
 #review-list li {display:flex;flex-wrap:wrap;align-items:center;gap:.45rem;margin:.75rem 0}
 #review-list li span {flex:1 0 11rem;word-break:break-word}
+
+#invite-join{margin-top:22px;padding-top:18px;border-top:1px solid #d8dfec}
+#invite-join h2{font-size:20px;margin:0 0 8px}
+.invite-form{display:grid;gap:9px;margin-top:12px}
+.invite-form label{font-size:13px;font-weight:600}
+.invite-form input{width:100%;box-sizing:border-box;padding:12px 14px;font:inherit;border:1px solid #b8c5dd;border-radius:10px;background:#fff;color:#1b2a45}
+.invite-form button{justify-self:start}

@@ -1,3 +1,4 @@
+import {INVITE_ROUTE,invitesReady,inviteDigest,readInviteStart,redeemInvite,serveInviteCodes} from './staging/invite-codes.mjs';
 import {MEMBER_PROFILE_ROUTE,serveMemberProfile} from './staging/member-profiles.mjs';
 import {publicAvatarPath,publicGithubAvatar} from './staging/network-assets.mjs';
 import {WORK_TICKETS_ROUTE,PUBLIC_WORK_TICKETS_ROUTE,TICKET_PUBLICATION_ROUTE,workTicketsEnabled,serveWorkTickets,servePublicWorkTickets} from './staging/work-tickets.mjs';
@@ -46,13 +47,25 @@ async function providerJson(url, options) {
   if(!res.ok) throw new Error('provider');
   return await res.json();
 }
-async function start(req,env) {
+async function start(req,env,inviteReady) {
   if(req.headers.get('Sec-Fetch-Site')==='cross-site') return json(403,{error:'origin'});
+  if(!['GET','POST'].includes(req.method))return reply(405,null,{Allow:'GET, POST'});
+  let invited=null;
+  if(req.method==='POST'){
+    if(req.headers.get('Origin')!==env.APP_ORIGIN)return json(403,{error:'origin'});
+    if(!inviteReady)return badLogin('invite_unavailable');
+    const code=await readInviteStart(req);
+    if(!code)return badLogin('invite_format');
+    invited=await inviteDigest(env.GITHUB_CLIENT_SECRET,code);
+  }
   const state=random(), verifier=random(), now=seconds();
+  const stateHash=await digest(state);
   await env.DB.batch([
     env.DB.prepare('DELETE FROM orbit_v2_oauth WHERE expires <= ?').bind(now),
     env.DB.prepare('DELETE FROM orbit_v2_sessions WHERE expires <= ?').bind(now),
-    env.DB.prepare('INSERT INTO orbit_v2_oauth(state_hash,verifier,expires) VALUES (?,?,?)').bind(await digest(state),verifier,now+flowAge)
+    env.DB.prepare('INSERT INTO orbit_v2_oauth(state_hash,verifier,expires) VALUES (?,?,?)').bind(stateHash,verifier,now+flowAge),
+    ...(inviteReady?[env.DB.prepare('DELETE FROM orbit_v2_invite_flows WHERE expires<=?').bind(now)]:[]),
+    ...(invited?[env.DB.prepare('INSERT INTO orbit_v2_invite_flows(state_hash,code_digest,expires) VALUES (?,?,?)').bind(stateHash,invited,now+flowAge)]:[])
   ]);
   const dest=new URL('https://github.com/login/oauth/authorize');
   dest.search=new URLSearchParams({client_id:env.GITHUB_CLIENT_ID,redirect_uri:env.APP_ORIGIN+'/auth/callback',state,code_challenge:await digest(verifier),code_challenge_method:'S256',scope:''});
@@ -83,11 +96,13 @@ async function resolvedMember(env,id,role){
 const runtimeStorage=(env,session,readRoster)=>createPreviewWriteStorage(env,{session,
   ...(enrollmentEnabled(env)?{readRoster:readRoster??(()=>runtimeRoster(env))}:{}),
   ...(memberPermissionsEnabled(env)?{memberPolicy:true,mailGrants:()=>runtimeMailGrants(env)}:{})});
-async function callback(req,env,u) {
+async function callback(req,env,u,inviteReady) {
   const params=u.searchParams, state=readCookie(req,flowCookie);
   if(!state || params.getAll('state').length!==1 || params.get('state')!==state) return badLogin('expired');
-  const pending=await env.DB.prepare('DELETE FROM orbit_v2_oauth WHERE state_hash=? AND expires>? RETURNING verifier').bind(await digest(state),seconds()).first();
+  const stateHash=await digest(state),callbackAt=seconds();
+  const pending=await env.DB.prepare('DELETE FROM orbit_v2_oauth WHERE state_hash=? AND expires>? RETURNING verifier').bind(stateHash,callbackAt).first();
   if(!pending) return badLogin('expired');
+  const intendedInvite=inviteReady?await env.DB.prepare('DELETE FROM orbit_v2_invite_flows WHERE state_hash=? AND expires>? RETURNING code_digest').bind(stateHash,callbackAt).first():null;
   const code=params.get('code');
   if(params.has('error') || params.getAll('code').length!==1 || !code || !/^[\x21-\x7e]{1,256}$/.test(code)) return badLogin('provider');
   let user;
@@ -98,9 +113,14 @@ async function callback(req,env,u) {
   } catch {return badLogin('provider');}
   if(!Number.isSafeInteger(user?.id) || user.id<1 || typeof user.login!=='string' || !/^[a-zA-Z0-9_-]{1,100}$/.test(user.login)) return badLogin('provider');
   if(gatewayEnabled(env)) {
-    const candidate=await env.DB.prepare('SELECT role FROM orbit_v2_members WHERE github_id=? AND active=1').bind(user.id).first();
+    let candidate=await env.DB.prepare('SELECT role FROM orbit_v2_members WHERE github_id=? AND active=1').bind(user.id).first();
     if(enrollmentEnabled(env)) {
       if(!candidate||candidate.role==='member'){
+        if(intendedInvite){
+          const outcome=await redeemInvite({db:env.DB,codeDigest:intendedInvite.code_digest,user,readRoster:()=>runtimeRoster(env),memberPolicy:memberPermissionsEnabled(env)});
+          if(!['approved','already_approved'].includes(outcome))return redirect('/?login_error='+(outcome==='rate_limited'?'invite_rate':'invite_invalid'),[cookie(flowCookie,'',0),cleanedSession()]);
+          candidate=await env.DB.prepare('SELECT role FROM orbit_v2_members WHERE github_id=? AND active=1').bind(user.id).first();
+        }
         const observed=await observeEnrollment(env.DB,user);
         if(observed!=='approved')return redirect('/?login_error='+ (observed==='pending'?'awaiting_review':'enrollment_closed'),[cookie(flowCookie,'',0),cleanedSession()]);
       }
@@ -224,6 +244,10 @@ async function route(req,env,u) {
   const archiveId=cleanData?/^\/api\/oj\/archives\/([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/.exec(p)?.[1]:null;
   const isMail=mailRoute(p), isEnrollment=p===ENROLLMENT_ROUTE, isMemberPermissions=p===MEMBER_PERMISSIONS_ROUTE;
   const policyEnabled=memberPermissionsEnabled(env), isManagedMail=p===MANAGED_MAIL_ROUTE;
+  const isInvite=p===INVITE_ROUTE;
+  const inviteReady=(isInvite||['/auth/start','/auth/callback','/api/me','/api/oj/profile'].includes(p))?gatewayEnabled(env)&&await invitesReady(env):false;
+  if(isInvite&&!inviteReady)return json(404,{error:'not_found'});
+  const guestFlags=p==='/api/me'&&enrollmentEnabled(env)?{enrollmentOpen:true,...(inviteReady?{invitesOpen:true}:{})}:{};
   const ticketsReady=workTicketsEnabled(env),isTickets=p===WORK_TICKETS_ROUTE||p===TICKET_PUBLICATION_ROUTE;
   if(p===PUBLIC_WORK_TICKETS_ROUTE)return servePublicWorkTickets(req,{enabled:ticketsReady,db:env.DB,origin:env.APP_ORIGIN});
   if(isTickets&&!ticketsReady)return json(404,{error:'not_found'});
@@ -248,25 +272,25 @@ async function route(req,env,u) {
   if(isLuoguPractice&&!luoguPracticeReady)return json(404,{error:'not_found'});
   if(archiveId&&!submissionsReady)return json(404,{error:'not_found'});
   if(gatewayRoute(p)&&!gatewayEnabled(env)) return json(404,{error:'not_found'});
-  const method=(preview||isMail||isManagedMail||isEnrollment||isMemberPermissions||isTickets||isMemberProfile)?req.method:(p===SUBMISSIONS_ROUTE||isLuoguPractice||isAtResults||isYbtResults||isBindingProof)?'POST':gatewayRoute(p)?'GET':({'/auth/start':'GET','/auth/callback':'GET','/api/me':'GET','/auth/logout':'POST'})[p];
+  const method=(preview||isMail||isManagedMail||isEnrollment||isMemberPermissions||isTickets||isMemberProfile||isInvite||p==='/auth/start')?req.method:(p===SUBMISSIONS_ROUTE||isLuoguPractice||isAtResults||isYbtResults||isBindingProof)?'POST':gatewayRoute(p)?'GET':({'/auth/start':'GET','/auth/callback':'GET','/api/me':'GET','/auth/logout':'POST'})[p];
   if(!method) return json(404,{error:'not_found'});
   if(req.method!==method) return reply(405,null,{Allow:method});
   if((p==='/auth/start'||p==='/auth/callback')&&(!env.GITHUB_CLIENT_ID||!env.GITHUB_CLIENT_SECRET)) return badLogin('service');
-  if(p==='/auth/start') return start(req,env);
-  if(p==='/auth/callback') return callback(req,env,u);
+  if(p==='/auth/start') return start(req,env,inviteReady);
+  if(p==='/auth/callback') return callback(req,env,u,inviteReady);
   const sid=readCookie(req,sessionCookie);
   if(p==='/auth/logout') {
     if(req.headers.get('Origin')!==env.APP_ORIGIN) return json(403,{error:'origin'});
     if(sid) await env.DB.prepare('DELETE FROM orbit_v2_sessions WHERE session_hash=?').bind(await digest(sid)).run();
     return reply(204,null,{},[cleanedSession(),cookie(flowCookie,'',0)]);
   }
-  if(!sid) return preview?redirect('/'):json(401,{error:'signed_out',...(p==='/api/me'&&enrollmentEnabled(env)?{enrollmentOpen:true}:{})});
+  if(!sid) return preview?redirect('/'):json(401,{error:'signed_out',...guestFlags});
   const member=await env.DB.prepare(`SELECT s.login,s.github_id,s.session_hash,m.role FROM orbit_v2_sessions s JOIN orbit_v2_members m ON m.github_id=s.github_id
     WHERE s.session_hash=? AND s.expires>? AND m.active=1`).bind(await digest(sid),seconds()).first();
-  if(!member || !roles.has(member.role)) return preview?redirect('/',[cleanedSession()]):json(401,{error:'signed_out'},[cleanedSession()]);
+  if(!member || !roles.has(member.role)) return preview?redirect('/',[cleanedSession()]):json(401,{error:'signed_out',...guestFlags},[cleanedSession()]);
   const sitePolicy=policyEnabled?await readMemberPolicy(env.DB,String(member.github_id)):null;
   if(sitePolicy&&member.role==='member'){
-    if(!sitePolicy.permissions.basicAccess)return preview?redirect('/',[cleanedSession()]):json(401,{error:'signed_out'},[cleanedSession()]);
+    if(!sitePolicy.permissions.basicAccess)return preview?redirect('/',[cleanedSession()]):json(401,{error:'signed_out',...guestFlags},[cleanedSession()]);
     if(sitePolicy.specialAdmin)member.role='admin';
   }
   const permissions=sitePolicy?.permissions;
@@ -280,6 +304,7 @@ async function route(req,env,u) {
     h.set('Content-Security-Policy',"frame-ancestors 'none'; base-uri 'none'");
     return new Response(r.body,{status:r.status,headers:h});
   }
+  if(isInvite)return serveInviteCodes(req,{db:env.DB,origin:env.APP_ORIGIN,session:member,readRoster:()=>runtimeRoster(env),memberPolicy:policyEnabled,secret:env.GITHUB_CLIENT_SECRET});
   if(isMemberProfile)return serveMemberProfile(req,{db:env.DB,origin:env.APP_ORIGIN,session:member,readRoster:()=>runtimeRoster(env),memberPolicy:policyEnabled});
   if(isBindingProof)return serveBindingProof(req,env,member,runtimeStorage(env,member));
   if(isYbtResults)return serveYbtResults(req,env,member,runtimeStorage(env,member));
@@ -334,6 +359,7 @@ async function route(req,env,u) {
       ...(mailReady&&permissions?.managedMail!==false&&profileGrants.includes(actor.id)?{mailPreview:true}:{}),
       ...(ticketsReady?{tickets:true}:{}),
       ...(memberProfilesReady?{memberProfiles:true}:{}),
+      ...(inviteReady&&['owner','admin'].includes(actor.role)?{inviteAdmin:true}:{}),
       ...(managedConfig&&permissions?.managedMail!==false?{managedMail:true}:{})
     }):null;
     return serveGateway(req,env,u,member,{
@@ -351,6 +377,7 @@ async function route(req,env,u) {
         ...(submissionsReady&&permissions.discussionPost?{discussionWrite:true}:{})}:{}),...(previewEnabled?{readPreview:true}:{}),...(submissionsReady?{submissionsWrite:true}:{}),...(cleanData?{cleanData:true}:{}),...(atResultsReady?{atResults:true}:{}),...(ybtResultsReady?{ybtResults:true}:{}),...(bindingProofReady?{bindingProof:true}:{}),...(luoguPracticeReady?{luoguPracticeImport:true}:{}),...(submissionsReady&&cfImportEnabled(env)?{cfPracticeImport:true}:{}) ,...(enrollmentEnabled(env)&&effective.role==='owner'?{enrollmentAdmin:true}:{}),...(mailReady&&permissions?.managedMail!==false&&await mailAvailable(optionsForMail(env,member,true,meGrants))?{mailPreview:true}:{}),
       ...(ticketsReady?{tickets:true}:{}),
       ...(memberProfilesReady?{memberProfiles:true}:{}),
+      ...(inviteReady&&['owner','admin'].includes(effective.role)?{inviteAdmin:true}:{}),
       ...(managedConfig&&permissions?.managedMail!==false?{managedMail:true}:{})});
   }
   return json(200,{login:member.login,role:member.role});

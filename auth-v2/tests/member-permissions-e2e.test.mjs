@@ -24,6 +24,9 @@ const candidates={
   lookalike:{id:44,login:'new-member'},
   legacy:{id:99,login:'legacy-regular'},
   revoked:{id:42,login:'renamed-member'},
+  invited:{id:51,login:'invite-first'},
+  invited2:{id:52,login:'invite-second'},
+  invited3:{id:53,login:'invite-third'},
 };
 const sha=v=>createHash('sha256').update(v).digest('base64url');
 
@@ -106,19 +109,20 @@ test('owner-authored member permissions enforce live API gates and audit over ac
   await db.prepare("UPDATE orbit_v2_preview_data SET state=? WHERE scope='Submissions'")
     .bind('{"records":{"old":{"oj":"orbit","visibility":"group","task":"LAB-MUST-NOT-MIGRATE"}},"done":{},"sync":{}}').run();
   const raw=(p,opts={})=>mf.dispatchFetch(origin+p,{redirect:'manual',...opts});
-  async function begin(code){
-    const r=await raw('/auth/start');
+  async function begin(code,invite=null){
+    const r=await raw('/auth/start',invite!==null?{method:'POST',headers:{Origin:origin,'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({invite}).toString()}:{});
     assert.equal(r.status,303);
     const auth=new URL(r.headers.get('Location'));
     assert.equal(auth.origin,'https://github.com');
+    if(invite!==null)assert.equal(auth.href.includes(invite),false);
     assert.equal(auth.searchParams.get('scope'),'');
     assert.equal(auth.searchParams.get('code_challenge_method'),'S256');
     challenge.set(code,auth.searchParams.get('code_challenge'));
     const state=auth.searchParams.get('state');
     return {path:'/auth/callback?state='+state+'&code='+code,flow:cookie(r,'__Host-orbit_v2_flow')};
   }
-  async function login(code){
-    const {path,flow}=await begin(code);
+  async function login(code,invite=null){
+    const {path,flow}=await begin(code,invite);
     const r=await raw(path,{headers:{Cookie:flow}});
     assert.equal(r.status,303);
     return {where:r.headers.get('Location'),sid:cookie(r,'__Host-orbit_v2_session')};
@@ -268,4 +272,29 @@ test('owner-authored member permissions enforce live API gates and audit over ac
   const audit=(await db.prepare('SELECT revision,actor_id,before_policy,after_policy FROM orbit_v2_member_permission_audit ORDER BY revision').all()).results;
   assert.deepEqual(audit.map(x=>[x.revision,x.actor_id]),[[1,41],[2,41],[3,41],[4,41]]);
   assert.ok(audit.every((row,i)=>i===0||row.before_policy===audit[i-1].after_policy));
+  // Additive migration: old OAuth login kept working before invite schema.
+  const inviteSql=(await readFile(new URL('../migrations/0012_invite_codes.sql',import.meta.url),'utf8')).replace(/^--.*$/gm,'');
+  for(const stmt of inviteSql.match(/\s*(?:CREATE\s+TRIGGER[\s\S]+?\nEND\s*;|[^;]+;)/gi)??[])await db.prepare(stmt.trim()).run();
+  const invites='/api/oj/invite-codes',code='fixture-invite-201';
+  assert.equal((await api('/api/me')).body.invitesOpen,true);
+  assert.equal((await api('/api/oj/profile',owner.sid)).body.capabilities.inviteAdmin,true);
+  const created=await api(invites,owner.sid,{actor:'41',op:'create',code,maxUses:1,expiresAt:atNow+3600});
+  assert.equal(created.status,201);
+  assert.equal((await api(invites)).status,401);
+  const first=await login('invited',code);
+  assert.equal(first.where,'/');
+  assert.ok(first.sid);
+  assert.equal((await api('/api/me',first.sid)).body.role,'member');
+  assert.equal((await api(invites,first.sid)).status,403);
+  assert.equal((await login('invited',code)).where,'/');
+  assert.equal((await login('invited2',code)).where,'/?login_error=invite_invalid');
+  assert.equal((await login('revoked',code)).where,'/?login_error=invite_invalid');
+  const list=await api(invites,owner.sid);
+  assert.equal(list.body.items[0].used,1);
+  assert.equal(list.body.items[0].status,'exhausted');
+  assert.equal(JSON.stringify(list.body).includes(code),false);
+  assert.equal((await db.prepare("SELECT count(*) AS n FROM orbit_v2_enrollment WHERE github_id=52").first()).n,0);
+  assert.equal((await api(invites,owner.sid,{actor:'41',op:'disable',id:created.body.id})).status,200);
+  assert.equal((await login('invited3',code)).where,'/?login_error=invite_invalid');
+
 });

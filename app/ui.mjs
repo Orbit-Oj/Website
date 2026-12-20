@@ -519,7 +519,7 @@ async function restoreOrbitV2(){
 function orbitV2Login(){
   if(!orbitV2Reader){dialog('新版登录试用','<p>需要在配置了新版登录的 HTTPS 站点打开此预览。</p>');return}
   if(orbitCleanMode){
-    dialog('登录 Orbit OJ',`<p>需要联网确认 GitHub 身份。首次登录须等待站长批准，不用创建 Token。</p><div class="actions"><a class="btn primary" href="${h(orbitV2Reader.authStart)}">继续使用 GitHub</a></div>`)
+    dialog('登录 Orbit OJ',`<p>需要联网确认 GitHub 身份。新用户可以申请加入，或使用有效的邀请码直接注册，不用创建 Token。</p><div class="actions"><a class="btn primary" href="/">打开登录 / 注册</a></div>`)
     return
   }
   dialog('新版 Orbit OJ 登录预览',`<p>使用 GitHub 身份验证，不需要组织邀请或个人令牌。当前只读，可查看已授权题库、评测记录和讨论。</p><div class="actions"><a class="btn primary" href="${h(orbitV2Reader.authStart)}">继续使用 GitHub</a></div>`)
