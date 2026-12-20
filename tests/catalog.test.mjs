@@ -98,3 +98,19 @@ test('bank browsing has natural ID order without changing search relevance or ca
   assert.equal(index.find(''),mixed)
   assert.equal(mixed[0].id,'P4779')
 })
+
+test('bare problem numbers match every platform that actually has that number',()=>{
+  const index=makeSearch([
+    ['ybt','YBT1001'],['lg','P1001'],['lg','B1001'],['orbit','O1001'],
+    ['cf','CF1001B'],['cf','CF1001A'],['lg','P10010'],['at','abc100_1'],
+    ['ybt','YBT1337'],
+  ].map(([oj,id])=>({oj,id,title:id,tags:[]})))
+  assert.deepEqual(index.find('１００１').map(x=>x.id),['O1001','P1001','B1001','YBT1001','CF1001A','CF1001B'])
+  assert.equal(index.get('1001'),undefined)
+  assert.equal(index.get('1337')?.id,'YBT1337')
+  for(const q of ['YBT1001','一本通1001','https://ybt.ssoier.cn/problem_show.php?pid=1001']){
+    assert.deepEqual(index.find(q).map(x=>x.id),['YBT1001'])
+  }
+  assert.deepEqual(index.find('P1001').map(x=>x.id),['P1001'])
+  assert.deepEqual(index.find('CF1001A').map(x=>x.id),['CF1001A'])
+})
