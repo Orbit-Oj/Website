@@ -10,6 +10,7 @@
     Object.assign(box.style,{position:'fixed',bottom:'12px',left:'12px',right:'12px',padding:'16px',zIndex:'2147483647',background:'#163453',color:'white',font:'16px sans-serif',borderRadius:'10px',whiteSpace:'pre-wrap'})
     document.body.append(box)
   }
+  if(job.confirmed!==true){await report('cancelled');message('未收到站内本人确认，请重新发起。');return}
   function ownHandle(){
     if(job.oj==='cf'){
       const header=q('#header .lang-chooser')||q('#header')
@@ -46,14 +47,8 @@
     source=q('textarea[name="sourceCode"]');language=q('select[name="data.LanguageId"], select[name="languageId"]');problem=q('select[name="data.TaskScreenName"]')
     choose=v=>v===job.problem
   }else {
-    // Official YBT submission form is login-gated; only enter a verified same-problem form.
-    if(!q('textarea[name="source"],textarea[name="code"]')){
-      const open=q('a[onclick="submit()"]')
-      if(open&&window.confirm('打开一本通 '+job.id+' 的原站提交表单？')){
-        open.click()
-        await new Promise(resolve=>setTimeout(resolve,1000))
-      }
-    }
+    // YBT has not granted this project an automation authorization. Leave
+    // opening and sending its submit form to the real user.
     source=q('textarea[name="source"],textarea[name="code"]')
     language=q('select[name="language"]');problem=q('input[name="pid"],input[name="problem_id"]')
     choose=v=>v===job.problem
@@ -76,8 +71,6 @@
   language.dispatchEvent(new Event('change',{bubbles:true}))
   // Verification is never copied, read, or submitted by the assistant. If
   // present, prepare only the source and leave the site's own form to the user.
-  await report('confirm')
-  if(!window.confirm('Orbit OJ 本机助手\n'+job.id+' · '+job.handle+'\n'+opt.textContent+'\n确认将本次代码交给原站提交？若需验证码或不能核对提交按钮，请在原站手动完成。')){await report('cancelled');return}
   const ok=await chrome.runtime.sendMessage({type:'consume'})
   if(!ok?.ok)return
   if(ownHandle().toLowerCase()!==job.handle.toLowerCase()||!choose(problem.value)||language.value!==opt.value||!form.isConnected){
@@ -96,6 +89,7 @@
     await report('verification')
     message('代码已填入，请本人在原站完成验证码，再点击原站提交。助手不会读取或转发验证码。');return
   }
+  if(job.oj==='ybt'){await report('manual');message('代码已填入，请本人在一本通原站确认与提交。');return}
   // Only a single visible, same-origin submit control is eligible. Respect all
   // original submit handlers, form validation and any subsequently shown checks.
   const controls=[...form.elements].filter(e=>e.form===form&&e.type==='submit'&&!e.disabled&&e.getClientRects().length)

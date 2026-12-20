@@ -33,4 +33,19 @@ export function canControlJob(state,sender,now=Date.now()){
   return !!(state&&validJobId(state.id)&&state.expires>=now&&fromOrbit(sender?.url)&&
     sender.frameId===0&&Number.isInteger(sender.tab?.id)&&sender.tab.id===state.sourceTab)
 }
-export function publicJobStatus(state){return {id:state.id,phase:state.phase}}
+export function publicJobStatus(state){return {id:state.id,phase:state.phase,resumeAvailable:state.resumeAvailable===true}}
+
+export function loginPage(target,url){
+  if(!target)return false
+  try{
+    const u=new URL(url)
+    return !u.username&&!u.password&&u.origin===target.origin&&
+      (target.oj==='ybt'?u.pathname==='/login0.php':target.oj==='cf'?u.pathname==='/enter':target.oj==='at'?u.pathname==='/login':false)
+  }catch{return false}
+}
+export function canResumeJob(state,entry,now=Date.now()){
+  return !!(state&&entry&&['login','verification'].includes(state.phase)&&
+    state.expires>=now&&entry.expires>=now&&entry.state==='ready'&&entry.confirmed===true&&
+    (state.resumeCount||0)<2&&(!state.resumedAt||now-state.resumedAt>=10000)&&
+    allowedPage(state.target,entry.destination))
+}

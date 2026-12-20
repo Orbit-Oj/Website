@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Orbit OJ 本机提交助手",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "description": "用本人已登录的原站浏览器会话提交单道练习题。不会读取或上传密码与 Cookie。",
   "permissions": [
     "storage",

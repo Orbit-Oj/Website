@@ -22,17 +22,17 @@ function assistantStatusMarkup(item){
   if(!v||item&&v.task!==item.id)return ''
   const open=!['closed','cancelled'].includes(v.phase)
   return `<div class="note assistant-status" role="status"><div class="bar wrap"><strong>${h(v.task)} · ${h(assistantPhaseLabels[v.phase])}</strong></div>
-  <small>${v.phase==='verification'?'验证码请在原站弹出的真实窗口完成，Orbit 只接收验证状态。':v.phase==='login'?'请在原站登录绑定的本人账号。':v.phase==='requested'||v.phase==='returned'?'提交请求或页面跳转不代表评测成功；请同步公开结果。':'当前显示本机助手状态；评测判定以原站记录为准。'}</small>
-  <div class="actions">${open?btn('assistantFocus',v.phase==='verification'?'打开原站验证窗口':'查看原站窗口','out'):''}${open?btn('assistantRefresh','刷新助手状态','sync'):''}${v.oj==='cf'?cfResultButton():v.oj==='at'?atResultButton():''}</div></div>`
+  <small>${v.phase==='verification'?'请打开真实原站标签页完成验证。若代码已填入，请在原站点击提交。':v.phase==='login'?'请在原站登录绑定的本人账号，然后返回此页继续原任务。':v.phase==='requested'||v.phase==='returned'?'提交请求或页面跳转不代表评测成功；请同步公开结果。':'当前显示本机助手状态；评测判定以原站记录为准。'}</small>
+  <div class="actions">${open?btn('assistantFocus',v.phase==='verification'?'打开原站验证':v.phase==='login'?'打开原站登录':'查看原站标签页','out'):''}${v.resumeAvailable===true&&['login','verification'].includes(v.phase)?'<button type="button" class="btn primary" data-a="assistantResume" data-orbit-assistant-resume>已处理，继续原任务</button>':''}${open?btn('assistantRefresh','刷新助手状态','sync'):''}${v.oj==='cf'?cfResultButton():v.oj==='at'?atResultButton():''}</div></div>`
 }
 function renderAssistantStatus(){
   const box=$('#assistantStatus')
   if(box)box.innerHTML=assistantStatusMarkup(page==='task'?itemOf(active):null)
 }
-function applyAssistantStatus(id,phase){
+function applyAssistantStatus(id,phase,resumeAvailable=false){
   const v=activeAssistantJob()
   if(!v||id!==v.id||!Object.hasOwn(assistantPhaseLabels,phase))return false
-  save(assistantJobKey,{...v,phase});renderAssistantStatus()
+  save(assistantJobKey,{...v,phase,resumeAvailable:resumeAvailable===true});renderAssistantStatus()
   if(v.phase!==phase&&['requested','returned','closed'].includes(phase)&&document.visibilityState==='visible')queueMicrotask(syncReturnedOriginalResult)
   return true
 }
@@ -53,12 +53,12 @@ async function assistantControl(action,quiet=false){
     const r=await assistantRequest('ORBIT_OJ_CONTROL',{id:v.id,action})
     if(live!==session||me?.id!==who)return
     if(!r?.ok){if(!quiet)toast(r?.message||'助手窗口已失效，请查看原站记录。');return}
-    applyAssistantStatus(r.id,r.phase)
+    applyAssistantStatus(r.id,r.phase,r.resumeAvailable)
   }catch(error){if(!quiet&&live===session&&me?.id===who)toast(friendly(error))}
 }
 window.addEventListener('message',e=>{
   if(e.source!==window||e.origin!==location.origin||e.data?.type!=='ORBIT_OJ_STATUS')return
-  applyAssistantStatus(e.data.id,e.data.phase)
+  applyAssistantStatus(e.data.id,e.data.phase,e.data.resumeAvailable)
 })
 async function submitRemote(){
   if(!me)return login()
@@ -68,7 +68,7 @@ async function submitRemote(){
   if(!handle){bindingBox(x.oj);return}
   const code=validateSource($('#code').value), sessionAtStart=session, who=me.id
   const stillOwn=()=>session===sessionAtStart&&me?.id===who&&me?.links?.[x.oj]===handle
-  dialog('本机助手 · '+platName[x.oj],`<p>${h(x.id)} · ${h(handle)} · C++17</p><p>助手会打开独立小窗口并在本提交页保留进度。核对原站本人账号、题号后，在你确认时尝试提交一次。需要登录或验证码时点击提交页中的「打开原站验证窗口」。不自动归档代码。</p><small>需要桌面 Chrome/Edge 安装最新版 Orbit 本机助手。手机或未安装助手时，请使用手动提交。</small><div class="actions">${ext('https://github.com/Orbit-Oj/Website/tree/main/extension','获取提交助手')}</div><label class="flex"><input type="checkbox" name="practice" required> 这是已结束的比赛题或普通练习题。</label>`,async d=>{
+  dialog('本机助手 · '+platName[x.oj],`<p>${h(x.id)} · ${h(handle)} · C++17</p><p>助手会使用不切换焦点的本机后台标签页。在此处确认将本次代码交给原站处理一次；需要登录或验证时才提示打开原站，完成后可继续原任务。不会自动归档代码。</p><small>${x.oj==='ybt'?'一本通只协助登录和核对、填写原站表单，最后请本人在原站提交。':''}需要桌面 Chrome/Edge 安装最新版 Orbit 本机助手。手机或未安装助手时，请使用手动提交。</small><div class="actions">${ext('https://github.com/Orbit-Oj/Website/tree/main/extension','获取提交助手')}</div><label class="flex"><input type="checkbox" name="practice" required> 这是已结束的比赛题或普通练习题。</label>`,async d=>{
     check(d.get('practice')==='on','请确认用于练习')
     check(stillOwn(),'登录账号或绑定已变化，请重新发起')
     const since=Math.floor(Date.now()/1000)
@@ -82,7 +82,8 @@ async function submitRemote(){
     }
     toast(result.message)
     if(page==='task'&&active===x.id)render()
-  },'打开原站助手')
+  },x.oj==='ybt'?'确认准备原站表单':'确认后台提交一次')
+  modal.querySelector('form button[type=submit]')?.setAttribute('data-orbit-assistant-confirm','')
 }
 function ownHistory(oj){
   check(me&&['lg','ybt'].includes(oj)&&me.links[oj])

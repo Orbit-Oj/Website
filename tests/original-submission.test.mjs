@@ -2,7 +2,8 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import vm from 'node:vm'
-import {fromOrbit,taskJob,allowedPage,canControlJob,publicJobStatus} from '../extension/protocol.mjs'
+import {fromOrbit,taskJob,allowedPage,canControlJob,publicJobStatus,loginPage,canResumeJob} from '../extension/protocol.mjs'
+import * as protocol from '../extension/protocol.mjs'
 
 const source=readFileSync(new URL('../app/remote.mjs',import.meta.url),'utf8')
 const cf={oj:'cf',id:'CF123A',url:'https://codeforces.com/problemset/problem/123/A'}
@@ -71,8 +72,8 @@ test('extension accepts only explicit workbench origins and no credentials or ar
 })
 
 const runner=readFileSync(new URL('../extension/runner.js',import.meta.url),'utf8')
-async function runAssistant({captcha=false,wrongAccount=false,ambiguous=false}={}){
-  const job=taskJob({...cf,handle:'Example',code:'int main(){}'})
+async function runAssistant({captcha=false,wrongAccount=false,ambiguous=false,confirmed=true}={}){
+  const job={...taskJob({...cf,handle:'Example',code:'int main(){}'}),confirmed}
   const events=[],notices=[]
   const form={method:'post',isConnected:true,noValidate:false,getAttribute:n=>n==='action'?job.destination:null,checkValidity:()=>true,requestSubmit:()=>events.push('submitted')}
   const source={form,name:'source',value:'',dispatchEvent:()=>{}}
@@ -92,15 +93,15 @@ async function runAssistant({captcha=false,wrongAccount=false,ambiguous=false}={
 }
 test('assistant requests a normal original-site submit once only after local confirmation',async()=>{
   const r=await runAssistant()
-  assert.deepEqual(r.events,['job','progress:confirm','consume','progress:requested','submitted'])
+  assert.deepEqual(r.events,['job','consume','progress:requested','submitted'])
   assert.equal(r.source.value,'int main(){}')
 })
 test('captcha and ambiguous forms leave the original submit button to the user; wrong account gets no code',async()=>{
   const c=await runAssistant({captcha:true})
-  assert.deepEqual(c.events,['job','progress:confirm','consume','progress:verification'])
+  assert.deepEqual(c.events,['job','consume','progress:verification'])
   assert.match(c.notices.at(-1),/原站完成验证码/)
   const a=await runAssistant({ambiguous:true})
-  assert.deepEqual(a.events,['job','progress:confirm','consume','progress:manual'])
+  assert.deepEqual(a.events,['job','consume','progress:manual'])
   const b=await runAssistant({wrongAccount:true})
   assert.deepEqual(b.events,['job','progress:login'])
   assert.equal(b.source.value,'')
@@ -116,7 +117,7 @@ test('assistant progress can be controlled only by the originating trusted top-l
   assert.equal(canControlJob(state,{...sender,frameId:1},now),false)
   assert.equal(canControlJob(state,{...sender,url:'https://evil.test/app'},now),false)
   assert.equal(canControlJob(state,sender,now+600001),false)
-  assert.deepEqual(publicJobStatus(state),{id,phase:'verification'})
+  assert.deepEqual(publicJobStatus(state),{id,phase:'verification',resumeAvailable:false})
 })
 test('the workbench displays verification status only and ignores another job or a fake verdict',()=>{
   const c=client()
@@ -125,10 +126,13 @@ test('the workbench displays verification status only and ignores another job or
   c.store.set('latest-assistant-job',v)
   assert.equal(c.ctx.applyAssistantStatus('caaf843a-0b92-4b9d-8a7c-11bf0000df89','verification'),false)
   assert.equal(c.ctx.applyAssistantStatus(v.id,'AC'),false)
-  assert.equal(c.ctx.applyAssistantStatus(v.id,'verification'),true)
+  assert.equal(c.ctx.applyAssistantStatus(v.id,'verification',true),true)
   const markup=c.ctx.assistantStatusMarkup(cf)
   assert.match(markup,/等待原站验证/)
-  assert.match(markup,/打开原站验证窗口/)
+  assert.match(markup,/打开原站验证/)
+  assert.match(markup,/继续原任务/)
+  c.ctx.applyAssistantStatus(v.id,'verification',false)
+  assert.doesNotMatch(c.ctx.assistantStatusMarkup(cf),/继续原任务/)
   assert.doesNotMatch(markup,/<input|<iframe/)
   assert.equal(c.ctx.assistantStatusMarkup(at),'')
   assert.match(c.ctx.originalResultButtons(lg),/https:\/\/www.luogu.com.cn\/user\/42\/practice/)
@@ -145,4 +149,102 @@ test('automatic result lookup waits for the local verification stage to finish',
   assert.equal(c.ctx.canAutoSyncAssistant({...pending,task:'CF123B'},'cf'),true)
   c.store.set('latest-assistant-job',{...job,phase:'requested'})
   assert.equal(c.ctx.canAutoSyncAssistant(pending,'cf'),true)
+})
+
+test('without a local trusted confirmation, runner never consumes source or submits',async()=>{
+  const r=await runAssistant({confirmed:false})
+  assert.deepEqual(r.events,['job','progress:cancelled'])
+  assert.equal(r.source.value,'')
+})
+test('resume is limited to canonical original login/verification tasks, unconsumed and time-bounded',()=>{
+  const job=taskJob({...ybt,handle:'Uid123',code:'int main(){}'})
+  const now=1700000000000,entry={...job,confirmed:true,state:'ready',expires:now+600000}
+  const target={oj:job.oj,origin:job.origin,problem:job.problem}
+  const state={target,phase:'login',expires:now+600000}
+  assert.equal(loginPage(target,'https://ybt.ssoier.cn/login0.php'),true)
+  assert.equal(loginPage(target,'https://evil.test/login0.php'),false)
+  assert.equal(loginPage(target,'https://ybt.ssoier.cn/login0.php/other'),false)
+  assert.equal(canResumeJob(state,entry,now),true)
+  assert.equal(canResumeJob({...state,phase:'requested'},entry,now),false)
+  assert.equal(canResumeJob({...state,phase:'manual'},entry,now),false)
+  assert.equal(canResumeJob(state,null,now),false)
+  assert.equal(canResumeJob(state,{...entry,destination:'https://ybt.ssoier.cn/problem_show.php?pid=123'},now),false)
+  assert.equal(canResumeJob({...state,resumeCount:2},entry,now),false)
+  assert.equal(canResumeJob({...state,resumedAt:now-2000},entry,now),false)
+})
+test('isolated bridge permits a queue or resume only after a fresh real confirmation click',async()=>{
+  const listeners={},sent=[],answers=[]
+  const win={addEventListener:(type,fn)=>{listeners[type]=fn},postMessage:msg=>answers.push(msg)}
+  const location={origin:'https://orbit-oj-auth-lab.pages.dev',pathname:'/app'}
+  const chrome={runtime:{onMessage:{addListener(){}},sendMessage:async msg=>{sent.push(msg);return {ok:true}}}}
+  vm.runInContext(readFileSync(new URL('../extension/bridge.js',import.meta.url),'utf8'),vm.createContext({window:win,location,chrome,Date}))
+  const request=(type,extra={})=>listeners.message({source:win,origin:location.origin,data:{type,nonce:'a',job:{},...extra}})
+  const click=(trusted,queue)=>listeners.click({isTrusted:trusted,target:{closest:()=>({disabled:false,hasAttribute:()=>queue})}})
+  await request('ORBIT_OJ_REQUEST')
+  assert.equal(sent.length,0)
+  click(false,true);await request('ORBIT_OJ_REQUEST')
+  assert.equal(sent.length,0)
+  click(true,true);await request('ORBIT_OJ_REQUEST')
+  assert.equal(sent[0].confirmation,'workbench')
+  await request('ORBIT_OJ_REQUEST')
+  assert.equal(sent.length,1)
+  await request('ORBIT_OJ_CONTROL',{id:'job',action:'status'})
+  assert.equal(sent.length,2)
+  await request('ORBIT_OJ_CONTROL',{id:'job',action:'resume'})
+  assert.equal(sent.length,2)
+  click(true,false);await request('ORBIT_OJ_CONTROL',{id:'job',action:'resume'})
+  assert.equal(sent[2].confirmation,'workbench')
+  assert.equal(answers.at(-1).answer.ok,true)
+})
+
+test('background worker keeps the Orbit tab active and restores a pending login task only once allowed',async()=>{
+  const storage=new Map(),actions=[],notifications=[]
+  let listener
+  const chrome={
+    runtime:{onMessage:{addListener:fn=>{listener=fn}}},
+    storage:{session:{get:async key=>({[key]:storage.get(key)}),set:async obj=>{for(const [k,v] of Object.entries(obj))storage.set(k,v)},remove:async keys=>{for(const k of Array.isArray(keys)?keys:[keys])storage.delete(k)}}},
+    tabs:{create:async options=>{actions.push(['create',options]);return {id:77,windowId:7}},update:async (id,options)=>{actions.push(['update',id,options]);return {id,windowId:7}},get:async id=>({id,windowId:7}),sendMessage:async (id,m)=>notifications.push([id,m]),onUpdated:{addListener(){}},onRemoved:{addListener(){}}},
+    windows:{update:async (id,o)=>actions.push(['window',id,o])}
+  }
+  const id='caaf843a-0b92-4b9d-8a7c-11bf0000df88'
+  const source={url:'https://orbit-oj-auth-lab.pages.dev/app',tab:{id:42,windowId:7},frameId:0}
+  const runnerSender={url:ybt.url,tab:{id:77},frameId:0}
+  const context=vm.createContext({...protocol,chrome,Date,URL,crypto:{randomUUID:()=>id},console})
+  vm.runInContext(readFileSync(new URL('../extension/background.js',import.meta.url),'utf8').replace(/^import .*\n/,''),context)
+  const send=(m,s=source)=>new Promise(resolve=>listener(m,s,resolve))
+  const input={...ybt,handle:'Uid123',code:'int main(){}'}
+  const denied=await send({type:'queue',job:input})
+  assert.equal(denied.ok,false)
+  assert.equal(actions.length,0)
+  const queued=await send({type:'queue',job:input,confirmation:'workbench'})
+  assert.equal(queued.ok,true)
+  assert.equal(queued.jobId,id)
+  assert.equal(actions[0][0],'create')
+  assert.equal(actions[0][1].active,false)
+  assert.equal(actions.some(x=>x[0]==='window'),false)
+  assert.equal((await send({type:'progress',phase:'login'},runnerSender)).ok,true)
+  assert.equal(notifications.at(-1)[1].status.resumeAvailable,true)
+  assert.equal(Object.hasOwn(notifications.at(-1)[1].status,'code'),false)
+  assert.equal((await send({type:'control',id,action:'resume'})).ok,false)
+  assert.equal((await send({type:'control',id,action:'resume',confirmation:'workbench'},{...source,tab:{id:43,windowId:7}})).ok,false)
+  assert.equal((await send({type:'control',id,action:'resume',confirmation:'workbench'})).ok,true)
+  assert.equal(actions.at(-1)[2].url,ybt.url)
+  assert.equal((await send({type:'consume'},runnerSender)).ok,true)
+  assert.equal((await send({type:'progress',phase:'verification'},runnerSender)).ok,true)
+  assert.equal(notifications.at(-1)[1].status.resumeAvailable,false)
+  assert.equal((await send({type:'control',id,action:'resume',confirmation:'workbench'})).ok,false)
+})
+test('YBT remains a manual original-site submission even if the verified form is ready',async()=>{
+  const job={...taskJob({...ybt,handle:'Uid123',code:'int main(){}'}),confirmed:true}
+  const events=[]
+  const form={method:'post',isConnected:true,getAttribute:n=>n==='action'?job.destination:null,checkValidity:()=>true,requestSubmit:()=>events.push('submitted')}
+  const source={form,name:'source',value:'',dispatchEvent(){}}
+  const problem={form,name:'pid',tagName:'INPUT',value:'1001'}
+  const language={form,name:'language',value:'17',options:[{value:'17',textContent:'C++17'}],dispatchEvent(){}}
+  const header={querySelectorAll:()=>[{href:'https://ybt.ssoier.cn/userinfo.php?name=Uid123'}]}
+  const document={querySelector:s=>s==='header'?header:s==='textarea[name="source"],textarea[name="code"]'?source:s==='select[name="language"]'?language:s==='input[name="pid"],input[name="problem_id"]'?problem:null,createElement:()=>({style:{}}),body:{append(){}}}
+  const chrome={runtime:{sendMessage:async m=>{events.push(m.type==='progress'?m.phase:m.type);return m.type==='job'?{ok:true,job}:{ok:true}}}}
+  await vm.runInContext(runner,vm.createContext({document,chrome,URL,Event:class{},FormData:class{get(k){return k===source.name?source.value:problem.value}},location:{href:job.destination},console}))
+  assert.deepEqual(events,['job','consume','manual'])
+  assert.equal(source.value,'int main(){}')
 })

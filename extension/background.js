@@ -1,4 +1,4 @@
-import {taskJob,fromOrbit,allowedPage,runnerPhases,validJobId,canControlJob,publicJobStatus} from './protocol.mjs'
+import {taskJob,fromOrbit,allowedPage,runnerPhases,validJobId,canControlJob,publicJobStatus,loginPage,canResumeJob} from './protocol.mjs'
 let queueBusy=false
 const rateKey='last-practice-job'
 const consuming=new Set()
@@ -20,23 +20,23 @@ async function stateForTab(tab){
 async function publish(state,phase){
   // Restrict events to a small, non-sensitive enum and the original requesting tab.
   const next={...state,phase}
+  next.resumeAvailable=canResumeJob(next,await get(key(state.tab)))
   await chrome.storage.session.set({[statusKey(state.id)]:next})
   try{await chrome.tabs.sendMessage(state.sourceTab,{type:'orbitJobStatus',status:publicJobStatus(next)},{frameId:0})}catch{}
   return next
 }
-async function openOriginal(){
-  // A small independent browser window keeps the Orbit workbench open behind it.
-  // This remains the real judge origin and its ordinary browser security context.
-  const popup=await chrome.windows.create({url:'about:blank',type:'popup',width:980,height:760,focused:true})
-  const [tab]=popup?.tabs?.length?popup.tabs:await chrome.tabs.query({windowId:popup.id})
-  if(!Number.isInteger(tab?.id))throw Error('未能创建原站窗口')
+async function openOriginal(source){
+  // Do not switch focus on an ordinary submission. The real original site is
+  // loaded in the user's own browser profile, never a server-side browser.
+  const tab=await chrome.tabs.create({url:'about:blank',active:false,windowId:source.windowId})
+  if(!Number.isInteger(tab?.id))throw Error('未能创建原站后台标签页')
   return tab
 }
 chrome.runtime.onMessage.addListener((message,sender,reply)=>{
   ;(async()=>{
     if(!message||typeof message!=='object')return {ok:false}
     if(message.type==='queue'){
-      if(!fromOrbit(sender.url)||!sender.tab||sender.frameId!==0)throw Error('来源不受信任')
+      if(!fromOrbit(sender.url)||!sender.tab||sender.frameId!==0||message.confirmation!=='workbench')throw Error('请在 Orbit 提交页本人确认')
       if(queueBusy)throw Error('已有请求正在检查，请勿重复提交')
       queueBusy=true
       try{
@@ -50,25 +50,34 @@ chrome.runtime.onMessage.addListener((message,sender,reply)=>{
           if(!res.ok||data.status!=='OK'||data.result?.contest?.phase!=='FINISHED')throw Error('无法确认 CF 比赛已结束，请在原站操作')
         }
         await chrome.storage.session.set({[rateKey]:Date.now()})
-        const tab=await openOriginal()
+        const tab=await openOriginal(sender.tab)
         const id=crypto.randomUUID(),expires=Date.now()+ttl
         const state={id,sourceTab:sender.tab.id,tab:tab.id,expires,phase:'checking',target:{oj:job.oj,origin:job.origin,contest:job.contest,problem:job.problem}}
-        await chrome.storage.session.set({[key(tab.id)]:{...job,expires,state:'ready'},[pointer(tab.id)]:id,[statusKey(id)]:state})
+        await chrome.storage.session.set({[key(tab.id)]:{...job,expires,state:'ready',confirmed:true},[pointer(tab.id)]:id,[statusKey(id)]:state})
         await chrome.tabs.update(tab.id,{url:job.destination})
-        return {ok:true,jobId:id,phase:'checking',message:'已打开独立原站窗口，Orbit 提交页会保留进度。'}
+        return {ok:true,jobId:id,phase:'checking',message:'已在本机后台准备原站任务。需要登录或验证时会在 Orbit 提示。'}
       }finally{queueBusy=false}
     }
     if(message.type==='control'){
-      if(!validJobId(message.id)||!['focus','status'].includes(message.action))return {ok:false}
+      if(!validJobId(message.id)||!['focus','status','resume'].includes(message.action))return {ok:false}
       const state=await get(statusKey(message.id))
       if(!canControlJob(state,sender))return {ok:false,message:'本机请求已失效，请检查原站记录。'}
       if(message.action==='focus'){
-        if(state.phase==='closed')return {ok:false,message:'原站窗口已关闭，请先核对是否曾提交。'}
+        if(state.phase==='closed')return {ok:false,message:'原站标签页已关闭，请先核对是否曾提交。'}
         const tab=await chrome.tabs.get(state.tab)
         await chrome.tabs.update(tab.id,{active:true})
         await chrome.windows.update(tab.windowId,{focused:true})
       }
-      return {ok:true,...publicJobStatus(state)}
+      if(message.action==='resume'){
+        if(message.confirmation!=='workbench')return {ok:false,message:'请本人点击继续任务。'}
+        const entry=await get(key(state.tab))
+        // After the code has been consumed, never navigate back and resend it.
+        if(!canResumeJob(state,entry))return {ok:false,message:'任务已发送、已过期或暂不能继续。请先核对原站记录。'}
+        const next=await publish({...state,resumeCount:(state.resumeCount||0)+1,resumedAt:Date.now()},'checking')
+        await chrome.tabs.update(state.tab,{url:entry.destination})
+        return {ok:true,...publicJobStatus(next)}
+      }
+      return {ok:true,...publicJobStatus({...state,resumeAvailable:canResumeJob(state,await get(key(state.tab)))})}
     }
     if(!sender.tab||sender.frameId!==0)throw Error('页面无效')
     const k=key(sender.tab.id)
@@ -105,11 +114,13 @@ chrome.tabs.onUpdated.addListener((tab,change)=>{
     if(!state||['closed','cancelled'].includes(state.phase))return
     let u;try{u=new URL(change.url)}catch{return}
     if(allowedPage(state.target,u.href))return
-    if(u.origin===state.target.origin&&/^(?:\/login|\/enter)(?:\/|$)/.test(u.pathname)){
+    if(loginPage(state.target,u.href)){
       await publish(state,'login');return
     }
     // Navigation does not prove that a submission occurred. The public
     // provider records (if available) are the only source of a verdict.
+    const ready=await get(key(tab))
+    if(ready?.state==='ready'&&['login','verification'].includes(state.phase))return
     if(['requested','manual','verification'].includes(state.phase))await publish(state,'returned')
     else await publish(state,'manual')
   })().catch(()=>{})

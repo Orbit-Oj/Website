@@ -1214,6 +1214,7 @@ async function act(action,button){
   if(a==='remote')return submitRemote()
   if(a==='assistantFocus')return assistantControl('focus')
   if(a==='assistantRefresh')return assistantControl('status')
+  if(a==='assistantResume')return assistantControl('resume')
   if(a==='myHistory')return ownHistory(k)
   if(a==='archive'){
     if(!me)return login()
