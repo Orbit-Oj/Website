@@ -21,8 +21,8 @@ export async function invitesReady(env){
   if(!enrollmentEnabled(env)||env.ORBIT_INVITES==='disabled'||!env.GITHUB_CLIENT_SECRET)return false;
   try{
     const r=await env.DB.prepare(`SELECT count(*) AS n FROM sqlite_master WHERE
-      (type='table' AND name IN ('orbit_v2_invite_codes','orbit_v2_invite_uses','orbit_v2_invite_flows','orbit_v2_invite_attempts'))
-      OR (type='trigger' AND name='orbit_v2_invite_enroll')`).first();
+      (type='table' AND name IN ('orbit_v2_invite_codes','orbit_v2_invite_redemptions','orbit_v2_invite_flows','orbit_v2_invite_attempts'))
+      OR (type='trigger' AND name='orbit_v2_invite_grant')`).first();
     return r?.n===5;
   }catch{return false}
 }
@@ -54,14 +54,14 @@ function activeManager(alias,memberPolicy){
 }
 const managerSession=memberPolicy=>`SELECT m.role FROM orbit_v2_members m JOIN orbit_v2_sessions s ON s.github_id=m.github_id
   WHERE s.session_hash=? AND m.github_id=? AND s.expires>unixepoch() AND ${activeManager('m',memberPolicy)}`;
-const codeRow=`SELECT c.id,c.hint,c.max_uses,c.expires_at,c.created_by,c.created_at,c.disabled_at,
-  (SELECT count(*) FROM orbit_v2_invite_uses u WHERE u.code_id=c.id) AS used
+const codeRow=`SELECT c.id,c.hint,c.max_uses,c.expires_at,c.created_by,c.created_at,c.revoked_at,
+  c.used
   FROM orbit_v2_invite_codes c`;
 function toRow(row,people,now){
   const remaining=Math.max(0,row.max_uses-row.used);
   return {id:row.id,hint:row.hint,maxUses:row.max_uses,used:row.used,remaining,expiresAt:row.expires_at,
     createdBy:String(row.created_by),createdByLogin:people.get(String(row.created_by))?.login||null,createdAt:row.created_at,
-    disabledAt:row.disabled_at,status:row.disabled_at!=null?'disabled':row.expires_at<=now?'expired':remaining===0?'exhausted':
+    disabledAt:row.revoked_at,status:row.revoked_at!=null?'disabled':row.expires_at<=now?'expired':remaining===0?'exhausted':
     !privileged(people.get(String(row.created_by))?.role)?'issuer_inactive':'active'};
 }
 export async function serveInviteCodes(req,{db,origin,session,readRoster,memberPolicy=false,secret}){
@@ -100,18 +100,18 @@ export async function serveInviteCodes(req,{db,origin,session,readRoster,memberP
     return result(200,{items:rows.results.map(row=>toRow(row,people,now))});
   }
   if(input.op==='disable'){
-    const row=await sql(`UPDATE orbit_v2_invite_codes SET disabled_at=?,disabled_by=?
-      WHERE id=? AND disabled_at IS NULL AND EXISTS(${gate}) AND
+    const row=await sql(`UPDATE orbit_v2_invite_codes SET revoked_at=?,revoked_by=?
+      WHERE id=? AND revoked_at IS NULL AND EXISTS(${gate}) AND
       (created_by=? OR (?=1 AND EXISTS(SELECT 1 FROM orbit_v2_members WHERE github_id=? AND role='owner' AND active=1)))
       RETURNING id`,now,Number(actor),input.id,...args,Number(actor),all?1:0,Number(actor)).first();
     return row?result(200,{id:row.id,disabled:true}):fail(409,'state_changed');
   }
   const digest=await inviteDigest(secret,input.code),id=crypto.randomUUID();
   // Code uniqueness, live role, and quota are all evaluated inside the write.
-  const row=await sql(`INSERT INTO orbit_v2_invite_codes(id,code_digest,hint,max_uses,expires_at,created_by,created_at)
+  const row=await sql(`INSERT INTO orbit_v2_invite_codes(id,digest,hint,max_uses,expires_at,created_by,created_at)
     SELECT ?,?,?,?,?,?,? WHERE EXISTS(${gate}) AND
-      (SELECT count(*) FROM orbit_v2_invite_codes WHERE created_by=? AND disabled_at IS NULL AND expires_at>?)<50
-      ON CONFLICT(code_digest) DO NOTHING RETURNING id`,
+      (SELECT count(*) FROM orbit_v2_invite_codes WHERE created_by=? AND revoked_at IS NULL AND expires_at>?)<50
+      ON CONFLICT(digest) DO NOTHING RETURNING id`,
     id,digest,input.code.slice(-4),input.maxUses,input.expiresAt,Number(actor),now,...args,Number(actor),now).first();
   return row?result(201,{id:row.id}):fail(409,'duplicate_or_limit');
 }
@@ -125,24 +125,24 @@ export async function redeemInvite({db,codeDigest,user,readRoster,memberPolicy=f
   const approved=await sql(`SELECT e.state,m.active FROM orbit_v2_enrollment e JOIN orbit_v2_members m ON m.github_id=e.github_id
     WHERE e.github_id=? AND e.state='approved' AND m.active=1`,id).first();
   if(approved)return 'already_approved';
-  const win=Math.floor(now/900);
+  const bucket=Math.floor(now/900);
   const quota=await sql(`INSERT INTO orbit_v2_invite_attempts VALUES(?,?,1)
-    ON CONFLICT(github_id) DO UPDATE SET win=excluded.win,count=CASE WHEN win=excluded.win THEN count+1 ELSE 1 END
-    WHERE win<>excluded.win OR count<5 RETURNING github_id`,id,win).first();
+    ON CONFLICT(github_id) DO UPDATE SET bucket=excluded.bucket,count=CASE WHEN bucket=excluded.bucket THEN count+1 ELSE 1 END
+    WHERE bucket<>excluded.bucket OR count<5 RETURNING github_id`,id,bucket).first();
   if(!quota)return 'rate_limited';
-  const code=await sql("SELECT created_by FROM orbit_v2_invite_codes WHERE code_digest=?",codeDigest).first();
+  const code=await sql("SELECT created_by FROM orbit_v2_invite_codes WHERE digest=?",codeDigest).first();
   if(!code)return 'invalid';
   const roster=await readRoster(),creator=roster.members.find(m=>m.id===String(code.created_by));
   if(!privileged(creator?.role))return 'invalid';
-  const row=await sql(`INSERT INTO orbit_v2_invite_uses(code_id,github_id,login,redeemed_at)
-    SELECT c.id,?,?,? FROM orbit_v2_invite_codes c JOIN orbit_v2_members m ON m.github_id=c.created_by
-    WHERE c.code_digest=? AND c.created_by=? AND c.created_by<>? AND c.disabled_at IS NULL AND c.expires_at>?
+  const row=await sql(`INSERT INTO orbit_v2_invite_redemptions(invite_id,github_id,login,issuer,at)
+    SELECT c.id,?,?,c.created_by,? FROM orbit_v2_invite_codes c JOIN orbit_v2_members m ON m.github_id=c.created_by
+    WHERE c.digest=? AND c.created_by=? AND c.created_by<>? AND c.revoked_at IS NULL AND c.expires_at>?
       AND ${activeManager('m',memberPolicy)}
-      AND (SELECT count(*) FROM orbit_v2_invite_uses WHERE code_id=c.id)<c.max_uses
+      AND c.used<c.max_uses
       AND NOT EXISTS(SELECT 1 FROM orbit_v2_enrollment WHERE github_id=? AND state<>'pending')
       AND NOT EXISTS(SELECT 1 FROM orbit_v2_members WHERE github_id=? AND (role<>'member' OR active=0))
       AND (SELECT count(*) FROM orbit_v2_enrollment WHERE state='approved')<500
-      ON CONFLICT(github_id) DO NOTHING RETURNING code_id`,
+      ON CONFLICT(github_id) DO NOTHING RETURNING invite_id`,
     id,user.login,now,codeDigest,code.created_by,id,now,id,id).first();
   if(row)return 'approved';
   const concurrent=await sql(`SELECT e.state FROM orbit_v2_enrollment e JOIN orbit_v2_members m ON m.github_id=e.github_id WHERE e.github_id=? AND e.state='approved' AND m.active=1`,id).first();

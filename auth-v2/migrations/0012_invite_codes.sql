@@ -1,25 +1,27 @@
--- Additive invite tables. Codes are never stored in plaintext or in URLs.
+-- Compatible with the existing production invite schema; no existing records rewritten.
 CREATE TABLE IF NOT EXISTS orbit_v2_invite_codes (
-  id TEXT PRIMARY KEY CHECK(length(id)=36),
-  code_digest TEXT NOT NULL UNIQUE CHECK(length(code_digest)=43),
-  hint TEXT NOT NULL CHECK(length(hint)=4),
+  id TEXT PRIMARY KEY NOT NULL,
+  digest TEXT NOT NULL UNIQUE,
+  hint TEXT NOT NULL,
   max_uses INTEGER NOT NULL CHECK(max_uses BETWEEN 1 AND 500),
+  used INTEGER NOT NULL DEFAULT 0 CHECK(used BETWEEN 0 AND max_uses),
   expires_at INTEGER NOT NULL,
+  created_at INTEGER NOT NULL CHECK(created_at < expires_at),
   created_by INTEGER NOT NULL,
-  created_at INTEGER NOT NULL,
-  disabled_by INTEGER,
-  disabled_at INTEGER,
-  CHECK(expires_at>created_at),
-  CHECK((disabled_by IS NULL)=(disabled_at IS NULL))
+  revoked_at INTEGER,
+  revoked_by INTEGER,
+  CHECK((revoked_at IS NULL)=(revoked_by IS NULL))
 );
 CREATE INDEX IF NOT EXISTS orbit_v2_invite_codes_creator ON orbit_v2_invite_codes(created_by,created_at);
-CREATE TABLE IF NOT EXISTS orbit_v2_invite_uses (
-  code_id TEXT NOT NULL REFERENCES orbit_v2_invite_codes(id),
+CREATE TABLE IF NOT EXISTS orbit_v2_invite_redemptions (
   github_id INTEGER PRIMARY KEY,
+  invite_id TEXT NOT NULL REFERENCES orbit_v2_invite_codes(id),
   login TEXT NOT NULL,
-  redeemed_at INTEGER NOT NULL
+  issuer INTEGER NOT NULL,
+  at INTEGER NOT NULL,
+  CHECK(github_id <> issuer)
 );
-CREATE INDEX IF NOT EXISTS orbit_v2_invite_uses_code ON orbit_v2_invite_uses(code_id);
+CREATE INDEX IF NOT EXISTS orbit_v2_invite_redemptions_code ON orbit_v2_invite_redemptions(invite_id);
 CREATE TABLE IF NOT EXISTS orbit_v2_invite_flows (
   state_hash TEXT PRIMARY KEY CHECK(length(state_hash)=43),
   code_digest TEXT NOT NULL CHECK(length(code_digest)=43),
@@ -27,19 +29,17 @@ CREATE TABLE IF NOT EXISTS orbit_v2_invite_flows (
 );
 CREATE TABLE IF NOT EXISTS orbit_v2_invite_attempts (
   github_id INTEGER PRIMARY KEY,
-  win INTEGER NOT NULL,
-  count INTEGER NOT NULL
+  bucket INTEGER NOT NULL,
+  count INTEGER NOT NULL CHECK(count BETWEEN 1 AND 8)
 );
--- All redemption, audit, enrollment, and membership changes happen in the same
--- SQLite write. Neither concurrent requests nor OAuth callback replays can
--- oversubscribe a code or grant an elevated role.
-CREATE TRIGGER IF NOT EXISTS orbit_v2_invite_enroll
-AFTER INSERT ON orbit_v2_invite_uses
+-- Match the trigger already installed in production. Entire statement rolls
+-- back on stale or exhausted code or a non-pending enrollment.
+CREATE TRIGGER IF NOT EXISTS orbit_v2_invite_grant
+AFTER INSERT ON orbit_v2_invite_redemptions
 BEGIN
-  INSERT INTO orbit_v2_enrollment(github_id,login,state,requested_at)
-  VALUES(NEW.github_id,NEW.login,'pending',NEW.redeemed_at)
-  ON CONFLICT(github_id) DO UPDATE SET login=excluded.login WHERE state='pending';
-  UPDATE orbit_v2_enrollment SET state='approved',decided_at=NEW.redeemed_at,
-    decided_by=(SELECT created_by FROM orbit_v2_invite_codes WHERE id=NEW.code_id)
-  WHERE github_id=NEW.github_id AND state='pending';
+  UPDATE orbit_v2_invite_codes SET used=used+1 WHERE id=NEW.invite_id AND created_by=NEW.issuer AND revoked_at IS NULL AND expires_at>NEW.at AND used<max_uses;
+  SELECT CASE WHEN changes()<>1 THEN RAISE(ABORT,'invite_unavailable') END;
+  INSERT INTO orbit_v2_enrollment(github_id,login,state,requested_at) VALUES(NEW.github_id,NEW.login,'pending',NEW.at) ON CONFLICT(github_id) DO NOTHING;
+  UPDATE orbit_v2_enrollment SET login=NEW.login,state='approved',decided_by=NEW.issuer,decided_at=NEW.at WHERE github_id=NEW.github_id AND state='pending';
+  SELECT CASE WHEN changes()<>1 THEN RAISE(ABORT,'invite_unavailable') END;
 END;

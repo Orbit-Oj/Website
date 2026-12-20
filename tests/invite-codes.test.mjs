@@ -65,7 +65,7 @@ test('invite codes: roles, concurrent use limits, expiry, revoke, idempotency an
   assert.equal((await create(44,'no-longer-admin')).status,403);
   for(let i=0;i<5;i++)assert.equal(await redeem('invalid-code',66),'invalid');
   assert.equal(await redeem('special-invite',66),'rate_limited');
-  assert.equal(raw.prepare('SELECT count(*) n FROM orbit_v2_invite_codes WHERE code_digest=?').get('owner-invite').n,0);
+  assert.equal(raw.prepare('SELECT count(*) n FROM orbit_v2_invite_codes WHERE digest=?').get('owner-invite').n,0);
   const start=body=>new Request(origin+'/auth/start',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body});
   assert.equal(await readInviteStart(start('invite=owner-invite')),'owner-invite');
   assert.equal(await readInviteStart(start('invite=owner-invite&invite=another-code')),null);
