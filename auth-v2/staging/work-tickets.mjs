@@ -1,6 +1,8 @@
 import {memberPermissionsEnabled} from './member-permissions.mjs';
 
 export const WORK_TICKETS_ROUTE='/api/oj/tickets';
+export const PUBLIC_WORK_TICKETS_ROUTE='/api/oj/public-tickets';
+export const TICKET_PUBLICATION_ROUTE='/api/oj/ticket-publication';
 export const workTicketsEnabled=env=>env?.ORBIT_WORK_TICKETS==='enabled'&&memberPermissionsEnabled(env)&&env.ORBIT_PREVIEW_ASSET==='enabled';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const isId=x=>typeof x==='string'&&uuid.test(x);
@@ -34,17 +36,55 @@ async function parse(req){
   }catch{return null}finally{reader.releaseLock()}
 }
 
+// This route never reads the private ticket, identity, or timeline tables.
+export async function servePublicWorkTickets(req,{enabled,db,origin}={}){
+  if(!enabled||!db)return fail(404,'not_found');
+  if(req.method!=='GET')return fail(405,'method',{Allow:'GET'});
+  const u=new URL(req.url),from=req.headers.get('Origin'),site=req.headers.get('Sec-Fetch-Site');
+  if(u.protocol!=='https:'||u.origin!==origin||(from!==null&&from!==origin)||
+    (site!==null&&!['same-origin','none'].includes(site)))return fail(403,'origin');
+  const offset=u.searchParams.get('offset');
+  if([...u.searchParams.keys()].some(k=>k!=='offset')||u.searchParams.getAll('offset').length>1||
+    (offset!==null&&(!/^\d{1,6}$/.test(offset)||Number(offset)>100000)))return fail(400,'bad_request');
+  const start=Number(offset??0);
+  try{
+    const {results}=await db.prepare('SELECT public_id AS id,title,summary,status FROM orbit_v2_ticket_publications WHERE public_id IS NOT NULL ORDER BY changed_at DESC,public_id DESC LIMIT 51 OFFSET ?').bind(start).all();
+    return send(200,{items:results.slice(0,50).map(({id,title,summary,status})=>({id,title,summary,status})),nextOffset:results.length>50?start+50:null});
+  }catch{return fail(503,'unavailable')}
+}
+async function parsePublication(req){
+  if(!/^application\/json(?:\s*;\s*charset\s*=\s*utf-8)?$/i.test(req.headers.get('Content-Type')??'')||!req.body)return null;
+  const reader=req.body.getReader(),buf=new Uint8Array(18000);let n=0;
+  try{
+    while(true){
+      const {done,value}=await reader.read();if(done)break;
+      if(n+value.length>buf.length){void reader.cancel().catch(()=>{});return null}
+      buf.set(value,n);n+=value.length;
+    }
+    const v=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(buf.subarray(0,n)));
+    if(!isId(v?.ticket)||!Number.isSafeInteger(v.revision)||v.revision<0||v.revision>=1000000)return null;
+    if(v.op==='withdraw'&&exact(v,['ticket','revision','op'])&&v.revision>0)return v;
+    if(v.op==='publish'&&exact(v,['ticket','revision','op','title','summary','status'])&&
+       validText(v.title,360)&&Array.from(v.title).length<=120&&validText(v.summary,3072)&&statuses.includes(v.status))
+      return {...v,title:v.title.trim(),summary:v.summary.trim()};
+    return null;
+  }catch{return null}finally{reader.releaseLock()}
+}
+const publicationRow=r=>r?{revision:r.revision,publicId:r.public_id,title:r.title,summary:r.summary,status:r.status}:
+  {revision:0,publicId:null,title:null,summary:null,status:null};
+
 // A fresh canonical roster and the live D1 session/policy must both authorize.
 // All data queries (including the actual insert) use the latter as an SQL gate.
 export async function serveWorkTickets(req,{enabled,db,origin,session,readRoster}={}){
   const u=new URL(req.url),method=req.method;
-  if(!enabled||!db||typeof readRoster!=='function'||u.pathname!==WORK_TICKETS_ROUTE)return fail(404,'not_found');
+  const publication=u.pathname===TICKET_PUBLICATION_ROUTE;
+  if(!enabled||!db||typeof readRoster!=='function'||(!publication&&u.pathname!==WORK_TICKETS_ROUTE))return fail(404,'not_found');
   if(!['GET','POST'].includes(method))return fail(405,'method',{Allow:'GET, POST'});
   const header=req.headers.get('Origin'),site=req.headers.get('Sec-Fetch-Site');
   if(u.protocol!=='https:'||u.origin!==origin||((header!==null||method==='POST')&&header!==origin)||
       (site!==null&&site!=='same-origin'&&!(method==='GET'&&site==='none')))return fail(403,'origin');
   const ticket=u.searchParams.get('ticket'),offset=u.searchParams.get('offset');
-  if((method==='POST'&&u.search)||[...u.searchParams.keys()].some(k=>!['ticket','offset'].includes(k))||
+  if((method==='POST'&&u.search)||(publication&&method==='GET'&&(!ticket||offset!==null))||[...u.searchParams.keys()].some(k=>!['ticket','offset'].includes(k))||
     u.searchParams.getAll('ticket').length>1||u.searchParams.getAll('offset').length>1||
     (ticket!==null&&(!isId(ticket)||offset!==null))||(offset!==null&&(!/^\d{1,6}$/.test(offset)||Number(offset)>100000)))return fail(400,'bad_request');
   const id=Number(session?.github_id),hash=session?.session_hash;
@@ -67,6 +107,36 @@ export async function serveWorkTickets(req,{enabled,db,origin,session,readRoster
     const scope='EXISTS(SELECT 1 FROM actor a WHERE a.admin=1 OR a.github_id=t.author)';
     const live=await who();
     if(!live)return fail(401,'signed_out');
+    if(publication){
+      if(!live.admin)return fail(403,'ticket_not_granted');
+      const v=method==='POST'?await parsePublication(req):null;
+      if(method==='POST'&&!v)return fail(400,'bad_request');
+      const privateId=ticket??v.ticket;
+      const getPublication=()=>q(`SELECT t.id,p.public_id,p.title,p.summary,p.status,COALESCE(p.revision,0) AS revision
+        FROM orbit_v2_tickets t LEFT JOIN orbit_v2_ticket_publications p ON p.private_id=t.id
+        WHERE t.id=? AND EXISTS(SELECT 1 FROM actor WHERE admin=1)`,privateId).first();
+      const prior=await getPublication();
+      if(!prior)return fail(404,'not_found');
+      if(method==='GET')return send(200,{publication:publicationRow(prior)});
+      if(prior.revision!==v.revision)return fail(409,'state_changed');
+      if(v.op==='withdraw'&&!prior.public_id)return fail(409,'state_changed');
+      const row=v.op==='withdraw'?await q(`UPDATE orbit_v2_ticket_publications
+        SET public_id=NULL,title=NULL,summary=NULL,status=NULL,revision=revision+1,changed_at=unixepoch()
+        WHERE private_id=? AND revision=? AND public_id IS NOT NULL AND EXISTS(SELECT 1 FROM actor WHERE admin=1)
+        RETURNING revision,public_id,title,summary,status`,privateId,v.revision).first():
+        v.revision===0?await q(`INSERT INTO orbit_v2_ticket_publications(private_id,public_id,title,summary,status,revision,changed_at)
+        SELECT t.id,?,?,?,?,1,unixepoch() FROM orbit_v2_tickets t WHERE t.id=? AND EXISTS(SELECT 1 FROM actor WHERE admin=1)
+        ON CONFLICT(private_id) DO NOTHING RETURNING revision,public_id,title,summary,status`,
+        crypto.randomUUID(),v.title,v.summary,v.status,privateId).first():
+        await q(`UPDATE orbit_v2_ticket_publications SET public_id=COALESCE(public_id,?),title=?,summary=?,status=?,revision=revision+1,changed_at=unixepoch()
+        WHERE private_id=? AND revision=? AND EXISTS(SELECT 1 FROM actor WHERE admin=1)
+        RETURNING revision,public_id,title,summary,status`,crypto.randomUUID(),v.title,v.summary,v.status,privateId,v.revision).first();
+      if(row)return send(200,{publication:publicationRow(row)});
+      const current=await who();
+      if(!current)return fail(401,'signed_out');
+      if(!current.admin)return fail(403,'ticket_not_granted');
+      return fail(409,'state_changed');
+    }
     if(method==='GET'){
       if(ticket){
         const [t,events,authResult]=await db.batch([

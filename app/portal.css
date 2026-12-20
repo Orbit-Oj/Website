@@ -62,6 +62,8 @@ label,form,.actions,.actions>*,.bar>div:not(.ring),.flex>div,.stack>*,#view,.wra
 .panel .bar,.item,.post,.panel .actions{overflow-wrap:anywhere}.btn{max-width:100%}
 .actions>a.btn{white-space:normal;overflow-wrap:anywhere}.note{line-height:1.7}.status{color:#8e9db5}
 #toast{pointer-events:none}
+#modal>#toast{position:sticky;inset:0 auto auto;transform:none;margin:12px 0 0;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}
+#toast .request-feedback{pointer-events:auto}
 @media(min-width:1450px){#side .nav{padding-left:34px}.sidebrand{padding-left:31px}.zone{min-height:112px}.daily .art{right:0}}
 @media(max-width:1140px){
   :root{--edge:23px;--gap:15px}.dash{grid-template-columns:minmax(0,1fr) 276px}

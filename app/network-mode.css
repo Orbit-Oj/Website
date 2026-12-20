@@ -1,0 +1,7 @@
+dialog.network-offer{width:min(500px,calc(100vw - 32px));max-width:100%;padding:22px;border:1px solid #cbd5e1;border-radius:15px;background:#fff;color:#142240;box-shadow:0 14px 55px #16234855;box-sizing:border-box}
+dialog.network-offer h2{margin:0 0 10px;font-size:1.25rem;color:inherit}
+dialog.network-offer p{color:#354865;line-height:1.65}
+dialog.network-offer::backdrop{background:#101c3b75}
+.network-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px;margin-top:18px}
+.network-actions button{border:1px solid #879bc5;border-radius:8px;padding:10px 14px;min-height:42px;color:#213456;background:#fff;font:inherit;cursor:pointer}
+.network-actions button[data-network="lite"]{color:#fff;background:#304ed0;border-color:#304ed0}

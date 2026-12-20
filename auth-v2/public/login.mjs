@@ -86,6 +86,7 @@ signout.addEventListener('click', async () => {
   }
 });
 void loadSession(true);
+if(!error)void import('/network-mode.mjs').then(m=>m.offerOrbitNetworkMode({canPrompt:()=>!signin.hidden})).catch(()=>{});
 
 function setEnrollmentVisibility(visible) {
   if(!enrollment)return;

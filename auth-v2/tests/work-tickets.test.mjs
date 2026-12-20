@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync,readdirSync} from 'node:fs';
-import {serveWorkTickets,workTicketsEnabled,WORK_TICKETS_ROUTE} from '../staging/work-tickets.mjs';
+import {serveWorkTickets,servePublicWorkTickets,workTicketsEnabled,WORK_TICKETS_ROUTE,PUBLIC_WORK_TICKETS_ROUTE,TICKET_PUBLICATION_ROUTE} from '../staging/work-tickets.mjs';
 import {readFreshSiteRoster} from '../staging/enrollment.mjs';
 import {overlayMemberRoster,readPolicyMap} from '../staging/member-permissions.mjs';
 
@@ -30,9 +30,9 @@ function fixture(){
   const policy=(id,{admin=0,post=1,basic=1}={})=>run(`INSERT INTO orbit_v2_member_permissions VALUES (?,1,?,?,1,1,1,?,1,?)
     ON CONFLICT(github_id) DO UPDATE SET revision=revision+1,special_admin=excluded.special_admin,basic_access=excluded.basic_access,post_tickets=excluded.post_tickets`,id,admin,basic,post,now());
   async function call(id,payload=null,query='',opts={}){
-    const req=new Request(origin+WORK_TICKETS_ROUTE+query,{method:payload?'POST':'GET',
+    const req=new Request(origin+(opts.route??WORK_TICKETS_ROUTE)+query,{method:payload?'POST':'GET',
       headers:{...(payload?{'Content-Type':'application/json',Origin:origin}:{}),...opts.headers},...(payload?{body:JSON.stringify(payload)}:{})});
-    const r=await serveWorkTickets(req,{enabled:true,db,origin,session:id?{github_id:id,session_hash:hash(id)}:null,readRoster,...opts.options});
+    const r=await (opts.route===PUBLIC_WORK_TICKETS_ROUTE?servePublicWorkTickets:serveWorkTickets)(req,{enabled:true,db,origin,session:id?{github_id:id,session_hash:hash(id)}:null,readRoster,...opts.options});
     return {status:r.status,body:await r.json(),cache:r.headers.get('Cache-Control')};
   }
   return {raw,run,db,call,policy,readRoster,removeCanonical:()=>canonical=[]};
@@ -112,4 +112,50 @@ test('origin, payload validation, pagination and rate limiting',async()=>{
   assert.equal((await call(2,create())).status,429);
   assert.equal((await call(2)).body.items.length,10);
   assert.equal((await call(2,null,'?offset=50')).body.items.length,0);
+});
+
+test('public board is opt-in, isolated from private IDs and timeline, and revocable',async()=>{
+  const {call,raw}=fixture(),ticket=create(),another=create(),privateQuery='?ticket='+ticket.id;
+  const board={route:PUBLIC_WORK_TICKETS_ROUTE},staff={route:TICKET_PUBLICATION_ROUTE};
+  await call(2,ticket);await call(4,another);await call(1,reply(ticket.id,1,'PRIVATE_NOTE'));
+  assert.deepEqual((await call(null,null,'',board)).body,{items:[],nextOffset:null});
+  assert.equal((await call(null,null,privateQuery,staff)).status,401);
+  assert.equal((await call(2,null,privateQuery,staff)).status,403);
+  const publish={ticket:ticket.id,op:'publish',revision:0,title:'部分页面加载异常',summary:'站务正在排查加载异常。',status:'processing'};
+  assert.equal((await call(2,publish,'',staff)).status,403);
+  assert.equal((await call(1,{...publish,author:'member'},'',staff)).status,400);
+  assert.equal((await call(1,publish,'',staff)).status,200);
+  assert.equal((await call(1,publish,'',staff)).status,409);
+  const r=await call(null,null,'',board);
+  assert.equal(r.status,200);assert.equal(r.cache,'private, no-store');
+  assert.equal(r.body.items.length,1);
+  const [publicRow]=r.body.items;
+  assert.deepEqual(Object.keys(publicRow).sort(),['id','status','summary','title']);
+  assert.notEqual(publicRow.id,ticket.id);
+  assert.equal(publicRow.title,publish.title);
+  assert.ok(!JSON.stringify(r.body).includes(ticket.id)&&!JSON.stringify(r.body).includes('PRIVATE_NOTE')&&!JSON.stringify(r.body).includes('user2'));
+  assert.equal((await call(null,publish,'',board)).status,405);
+  assert.equal((await call(null,null,privateQuery,board)).status,400);
+  assert.equal((await call(3,null,privateQuery)).status,404);
+  assert.equal((await call(2,null,privateQuery)).body.events[1].text,'PRIVATE_NOTE');
+  assert.equal((await call(1,{ticket:ticket.id,op:'withdraw',revision:1},'',staff)).status,200);
+  assert.deepEqual((await call(null,null,'',board)).body.items,[]);
+  const tombstone=raw.prepare('SELECT public_id,title,summary,status FROM orbit_v2_ticket_publications WHERE private_id=?').get(ticket.id);
+  assert.ok(Object.values(tombstone).every(x=>x===null));
+  assert.equal((await call(1,{...publish,revision:2},'',staff)).status,200);
+  assert.notEqual((await call(null,null,'',board)).body.items[0].id,publicRow.id);
+  assert.equal(raw.prepare('SELECT count(*) n FROM orbit_v2_ticket_events').get().n,3);
+});
+
+test('publication writes obey current live permissions and a stale revision cannot restore withdrawn text',async()=>{
+  const {call,policy,readRoster}=fixture(),ticket=create(),staff={route:TICKET_PUBLICATION_ROUTE};
+  await call(2,ticket);policy(3,{admin:1});
+  const v={ticket:ticket.id,op:'publish',revision:0,title:'Title',summary:'Summary',status:'open'};
+  const expired={...staff,options:{readRoster:async()=>{const r=await readRoster();policy(3);return r}}};
+  assert.equal((await call(3,v,'',expired)).status,403);
+  assert.equal((await call(1,v,'',staff)).status,200);
+  assert.equal((await call(1,{...v,revision:1,summary:'Updated'},'',staff)).status,200);
+  assert.equal((await call(1,{ticket:ticket.id,op:'withdraw',revision:2},'',staff)).status,200);
+  assert.equal((await call(1,{...v,revision:2,summary:'Must not return'},'',staff)).status,409);
+  assert.equal((await call(null,null,'',{route:PUBLIC_WORK_TICKETS_ROUTE})).body.items.length,0);
 });

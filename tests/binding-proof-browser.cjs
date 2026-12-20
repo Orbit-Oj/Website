@@ -47,7 +47,31 @@ const {chromium}=require('playwright-core')
    await p.getByRole('button',{name:'解除绑定'}).waitFor()
    assert.equal(checks,2)
    assert.equal(await p.getByRole('button',{name:'撤回申请'}).count(),0)
+   // Binding success redraws the modal before the toast arrives. It must
+   // enter the native dialog's top layer, not remain under its blurred backdrop.
+   const inside=p.locator('#modal[open] > #toast')
+   await inside.getByText('校验通过，已自动绑定。',{exact:true}).waitFor()
+   assert.equal(await p.locator('#toast').count(),1)
+   const paint=await inside.evaluate(e=>{
+    const t=e.getBoundingClientRect(),d=e.parentElement.getBoundingClientRect(),s=getComputedStyle(e)
+    return {inBounds:t.left>=d.left&&t.right<=d.right&&t.top>=d.top&&t.bottom<=d.bottom,
+      position:s.position,background:s.backgroundColor,color:s.color,
+      backdrop:getComputedStyle(e.parentElement,'::backdrop').backdropFilter}
+   })
+   assert.equal(paint.inBounds,true)
+   assert.equal(paint.position,'sticky')
+   assert.equal(paint.background,'rgb(21, 35, 69)')
+   assert.equal(paint.color,'rgb(255, 255, 255)')
+   assert.match(paint.backdrop,/blur/)
+   await p.keyboard.press('Escape')
+   const outside=p.locator('body > #toast')
+   await outside.getByText('校验通过，已自动绑定。',{exact:true}).waitFor()
+   assert.equal(await outside.evaluate(el=>getComputedStyle(el).position),'fixed')
+   await p.locator('[data-a="bind:cf"]').filter({hasText:'管理'}).click()
+   await inside.getByText('校验通过，已自动绑定。',{exact:true}).waitFor()
+   assert.equal(await p.locator('#toast').count(),1)
    await context.close()
+   console.log(width+'px: live status stays crisp in dialog, moves back on close, and survives reopen')
   }
  }finally{await browser.close()}
 })().catch(err=>{console.error(err);process.exitCode=1})

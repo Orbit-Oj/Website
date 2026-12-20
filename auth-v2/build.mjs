@@ -9,7 +9,7 @@ import {statementRuntime,statementRuntimeName} from '../tools/statement-runtime.
 const flags=process.argv.slice(2);
 if(flags.length&&!(flags.length===1&&flags[0]==='--with-read-preview')) throw Error('Usage: node auth-v2/build.mjs [--with-read-preview]');
 const includePreview=flags.includes('--with-read-preview');
-const expected = new Set(['index.html', 'login.css', 'login.mjs', '_worker.js', 'helper-edge-privacy.html']);
+const expected = new Set(['index.html', 'login.css', 'login.mjs', 'network-mode.mjs', '_worker.js', 'helper-edge-privacy.html']);
 if(includePreview){expected.add(helperPackageName);expected.add('preview.html');expected.add('public-index.bin');expected.add('app-cache-sw.js');expected.add(statementRuntimeName);}
 const dist = new URL('./dist/', import.meta.url);
 await mkdir(dist, {recursive:true});
@@ -32,6 +32,12 @@ for (const name of expected) {
     const digest=createHash('sha256').update(await readFile(new URL('preview.html',dist))).digest('hex');
     const template=await readFile(new URL('./public/app-cache-sw.js',import.meta.url),'utf8');
     await writeFile(new URL(name,dist),template.replace('ORBIT_STATIC_SHELL_SHA256',digest));
+  } else if(name==='network-mode.mjs'){
+    await copyFile(new URL('../app/network-mode.mjs',import.meta.url),new URL(name,dist));
+  } else if(name==='login.css'){
+    const css=await readFile(new URL('./public/login.css',import.meta.url),'utf8');
+    const network=await readFile(new URL('../app/network-mode.css',import.meta.url),'utf8');
+    await writeFile(new URL(name,dist),css+'\n'+network);
   } else if(name===helperPackageName)await buildHelperPackage(new URL(name,dist));
   else if(name===statementRuntimeName)await writeFile(new URL(name,dist),statementRuntime);
   else if(name!=='public-index.bin')await copyFile(new URL('./public/'+name,import.meta.url),new URL(name,dist));

@@ -1,4 +1,5 @@
-import {WORK_TICKETS_ROUTE,workTicketsEnabled,serveWorkTickets} from './staging/work-tickets.mjs';
+import {publicAvatarPath,publicGithubAvatar} from './staging/network-assets.mjs';
+import {WORK_TICKETS_ROUTE,PUBLIC_WORK_TICKETS_ROUTE,TICKET_PUBLICATION_ROUTE,workTicketsEnabled,serveWorkTickets,servePublicWorkTickets} from './staging/work-tickets.mjs';
 import {BINDING_PROOF_ROUTE,bindingProofEnabled,serveBindingProof} from './staging/binding-proof.mjs';
 import {AT_RESULTS_ROUTE,atResultsEnabled,serveAtResults} from './staging/at-results.mjs';
 import {cfImportEnabled} from './staging/cf-practice.mjs';
@@ -14,7 +15,7 @@ import {LUOGU_PRACTICE_ROUTE,luoguPracticeEnabled,serveLuoguPractice} from './st
 const flowCookie = '__Host-orbit_v2_flow', sessionCookie = '__Host-orbit_v2_session';
 const flowAge = 300, sessionAge = 7 * 86400;
 const headers = {'Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY'};
-const assets = new Set(['/', '/login.css', '/login.mjs']);
+const assets = new Set(['/', '/login.css', '/login.mjs', '/network-mode.mjs']);
 const roles = new Set(['member','admin','owner']);
 const seconds = () => Math.floor(Date.now()/1000);
 const random = () => Array.from(crypto.getRandomValues(new Uint8Array(32)), x => x.toString(16).padStart(2,'0')).join('');
@@ -147,6 +148,12 @@ async function route(req,env,u) {
   const p=u.pathname;
   const cleanData=env.ORBIT_PREVIEW_STORAGE==='d1-durable';
   const previewEnabled=gatewayEnabled(env)&&env.ORBIT_PREVIEW_ASSET==='enabled';
+  if(p==='/api/network-hint'){
+    if(!cleanData||!previewEnabled||u.search)return reply(404);
+    if(req.method!=='GET')return reply(405,null,{Allow:'GET'});
+    return json(200,{offer:req.cf?.country==='CN'&&!readCookie(req,sessionCookie)});
+  }
+  if(publicAvatarPath.test(p))return cleanData&&previewEnabled?publicGithubAvatar(req,u,headers):reply(404);
   if(p==='/app'||p==='/app-cache-sw.js'||p==='/app-shell.html'){
     if(!cleanData||!previewEnabled||(p!=='/app'&&u.search))return reply(404,null);
     if(!['GET','HEAD'].includes(req.method))return p==='/app'?reply(405,null,{Allow:'GET, HEAD'}):reply(404,null);
@@ -215,7 +222,8 @@ async function route(req,env,u) {
   const archiveId=cleanData?/^\/api\/oj\/archives\/([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/.exec(p)?.[1]:null;
   const isMail=mailRoute(p), isEnrollment=p===ENROLLMENT_ROUTE, isMemberPermissions=p===MEMBER_PERMISSIONS_ROUTE;
   const policyEnabled=memberPermissionsEnabled(env), isManagedMail=p===MANAGED_MAIL_ROUTE;
-  const ticketsReady=workTicketsEnabled(env),isTickets=p===WORK_TICKETS_ROUTE;
+  const ticketsReady=workTicketsEnabled(env),isTickets=p===WORK_TICKETS_ROUTE||p===TICKET_PUBLICATION_ROUTE;
+  if(p===PUBLIC_WORK_TICKETS_ROUTE)return servePublicWorkTickets(req,{enabled:ticketsReady,db:env.DB,origin:env.APP_ORIGIN});
   if(isTickets&&!ticketsReady)return json(404,{error:'not_found'});
   const managedConfig=cleanData&&previewEnabled&&enrollmentEnabled(env)&&env.DB?managedMailConfig(env):null;
   if(isManagedMail&&!managedConfig)return json(404,{error:'not_found'});

@@ -74,7 +74,7 @@ function drawer(open){
 function githubAvatarImage(id,lazy=false){
   const account=String(id??'')
   if(!/^[1-9][0-9]{0,15}$/.test(account))return ''
-  return `<img class="github-avatar" src="https://avatars.githubusercontent.com/u/${account}?s=80" alt="" referrerpolicy="no-referrer" decoding="async"${lazy?' loading="lazy"':''}>`
+  return `<img class="github-avatar" src="${orbitCleanMode&&orbitNetworkLite()?'/public-github-avatar/'+account:'https://avatars.githubusercontent.com/u/'+account+'?s=80'}" alt="" referrerpolicy="no-referrer" decoding="async"${lazy?' loading="lazy"':''}>`
 }
 function ownAvatar(){
   const initial=Array.from(nameMe())[0]?.toUpperCase()||'访'
@@ -92,7 +92,7 @@ function routeShell(){
   root.innerHTML=`<div id="shade" data-a="drawer-close"></div>
   <aside id="side" aria-label="侧边导航">
     <div class="bar sidebrand"><button type="button" data-a="nav:home" aria-label="Orbit OJ 主页">${logo}</button>${icon('drawer-close','关闭菜单','close','mobile')}</div>
-    <nav>${['home','bank','lists','contest','logs'].map(nav).join('')}<hr>${[...(showMailNav()?['forum','mail']:['forum']),...(ticketsAvailable()?['tickets']:[])].map(nav).join('')}<hr>${['saved','user'].map(nav).join('')}${canOpenAdmin()?'<hr>'+nav('admin'):''}</nav>
+    <nav>${['home','bank','lists','contest','logs'].map(nav).join('')}<hr>${[...(showMailNav()?['forum','mail']:['forum']),...(orbitCleanMode?['tickets']:[])].map(nav).join('')}<hr>${['saved','user'].map(nav).join('')}${canOpenAdmin()?'<hr>'+nav('admin'):''}</nav>
     <div class="userbox"><button class="user flex" data-a="nav:user"><span class="avatar">${ownAvatar()}</span><span class="grow"><b class="cut">${h(nameMe())}</b><small>${me?roleName[me.role]:'访客模式'}</small></span>${ico('right',17)}</button></div>
   </aside>
   <div class="shell"><header class="mainbar"><div class="bar top">
@@ -114,6 +114,7 @@ document.addEventListener('keydown',e=>{
 })
 matchMedia('(max-width:820px)').addEventListener('change',()=>drawer(false))
 function findProblem(){
+  if(orbitCleanMode&&orbitNetworkLite())void restorePublicCatalog()
   drawer(false)
   dialog('查找题目','<label class="search"><input autocomplete="off" autofocus id="searchEvery" placeholder="CF4A、P10086、ABC350F 或原题链接"></label><p id="public-search-scope" class="sub" hidden></p><div id="matches" class="choice-list"></div>')
   const input=$('#searchEvery')
@@ -508,13 +509,14 @@ function profilePage(){
       <small>昵称只影响本机显示。组内讨论和提交记录使用 GitHub 身份。</small>
       <label>界面主题<select name="theme">${options([['light','浅色'],['dark','深色'],['system','跟随系统']],cfg.theme)}</select></label>
       <label class="flex"><input type="checkbox" name="showTags" ${cfg.showTags?'checked':''}>练习时显示算法标签</label>
+      ${orbitCleanMode?'<label class="flex"><input type="checkbox" name="networkLite" '+(orbitNetworkLite()?'checked':'')+'>弱网加速（只在需要时加载完整题库，使用本站头像缓存）</label>':''}
       <label>代码字号<select name="font">${options([12,14,16,18,20].map(v=>[v,v+' px']),cfg.font)}</select></label>
       <label>代码缩进<select name="indent">${options([[2,'2 个空格'],[4,'4 个空格'],[8,'8 个空格']],cfg.indent)}</select></label>
       <div class="actions"><button type="submit" class="btn primary">保存设置</button>${btn('resetPrefs','恢复默认')}</div></form>`
     $('#settings').onsubmit=event=>{
       event.preventDefault()
       const d=new FormData(event.currentTarget)
-      if(save('prefs',{nickname:d.get('nickname').trim(),theme:d.get('theme'),showTags:d.has('showTags'),font:Number(d.get('font')),indent:Number(d.get('indent'))})){setPrefs();render();toast('个人设置已保存')}
+      if(save('prefs',{nickname:d.get('nickname').trim(),theme:d.get('theme'),showTags:d.has('showTags'),font:Number(d.get('font')),indent:Number(d.get('indent'))})){if(orbitCleanMode)setOrbitNetworkLite(d.has('networkLite'));setPrefs();render();if(orbitCleanMode&&!orbitNetworkLite())void restorePublicCatalog();toast('个人设置已保存')}
     }
   }
 }
@@ -625,7 +627,11 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(pre
 setPrefs()
 assemble()
 restorePacks()
-if(!orbitReadPreview||orbitCleanMode)void restorePublicCatalog()
+if(!orbitReadPreview)void restorePublicCatalog()
+else if(orbitCleanMode)void offerOrbitNetworkMode({canPrompt:()=>!me&&!modal.open}).then(()=>{
+  if(!orbitNetworkLite()||page==='bank'||page==='saved')void restorePublicCatalog()
+  else if(!modal.open)render()
+})
 render()
 rememberRoute(true)
 if(!orbitReadPreview&&location.protocol==='https:'&&location.hostname==='orbit-oj.github.io'&&'serviceWorker' in navigator){

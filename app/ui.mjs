@@ -2,7 +2,7 @@
 const orbitHostedLogin='https://orbit-oj-auth-lab.pages.dev/'
 const orbitHostedFrontDoor=!orbitReadPreview&&location.origin==='https://orbit-oj.github.io'&&/^\/Website(?:\/|$)/.test(location.pathname)
 const orbitCleanMode=orbitReadPreview&&location.pathname==='/app'
-const VERSION='0.5.0', $=s=>document.querySelector(s), root=$('#root'),modal=$('#modal')
+const VERSION='0.5.0', $=s=>document.querySelector(s), root=$('#root'),modal=$('#modal'),toastNode=$('#toast')
 const h=s=>String(s??'').replace(/[<>"'&]/g,c=>({'<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','&':'&amp;'}[c]))
 const paths={
  sun:'M12 18a6 6 0 100-12 6 6 0 000 12ZM12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42',
@@ -31,7 +31,8 @@ const art=`<svg class="art" viewBox="0 0 470 250" aria-hidden="true">
 <path d="M159 121a128 33 0 0 0 256 0" transform="rotate(-21 287 121)" fill="none" stroke="url(#ring)" stroke-width="7"/>
 <path fill="white" d="M193 52l2 8 8 2-8 2-2 8-2-8-8-2 8-2zM369 156l2 7 7 2-7 2-2 7-2-7-7-2 7-2z"/></svg>`
 let token='',me=null,mailAccess=false,roster={members:[]},records=empty('Submissions'),mail=empty('Mail'),bank=[...seeds],secret=null,allReleases=[],update=null
-let page=orbitCleanMode&&new URLSearchParams(location.search).get('view')==='bank'?'bank':'home',filter={q:'',oj:'',tag:'',difficulty:'',hide:false},active='',part='',thread='',localPage=1,noticeTimer
+const startView=new URLSearchParams(location.search).get('view')
+let page=orbitCleanMode&&['bank','tickets'].includes(startView)?startView:'home',filter={q:'',oj:'',tag:'',difficulty:'',hide:false},active='',part='',thread='',localPage=1,noticeTimer
 const pages={home:['home','主页'],bank:['book','题库'],lists:['list','训练题单'],contest:['bars','比赛'],logs:['chart','评测记录'],forum:['chat','讨论区'],mail:['mail','站内信'],tickets:['edit','工单'],saved:['star','我的收藏'],user:['user','个人中心'],admin:['shield','管理后台']}
 const roleName={owner:'站长',admin:'管理员',member:'成员'}
 const storeKey=k=>(orbitCleanMode?'orbit.oauth.live.1.':'orbit.1.')+(me?.id||'guest')+'.'+k
@@ -43,7 +44,16 @@ function showMessage(target,message,feedback=false){
   if(feedback)target.insertAdjacentHTML('beforeend',feedbackButton())
 }
 function showError(target,error){showMessage(target,friendly(error),error?.requestFailure===true)}
-function toast(s,feedback=false){const t=$('#toast');showMessage(t,s,feedback);t.hidden=false;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>t.hidden=true,feedback?12000:4500)}
+function dockToast(){
+  // Native showModal puts the dialog and backdrop in the top layer.
+  // Document z-index cannot put a sibling notice above that backdrop.
+  const destination=modal.open?modal:document.body
+  if(toastNode.parentElement!==destination)destination.insertBefore(toastNode,modal.open?modal.querySelector('form'):null)
+}
+function toast(s,feedback=false){
+  dockToast();showMessage(toastNode,s,feedback);toastNode.hidden=false
+  clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>toastNode.hidden=true,feedback?12000:4500)
+}
 const orbitUnavailableActions=new Set(['register','archive','remote','postTask','post','postReply','lockTopic','publishRace',
   'bind','homebind','reviews','approve','reject','roleRequest','edit','import','myHistory','sync','batch','probe'])
 const orbitPreviewSubmissionActions=new Set(['archive','bind','homebind','reviews','approve','reject'])
@@ -71,8 +81,10 @@ const blank=(i,t,d,buttons='')=>`<div class="blank">${ico(i,34)}<h3>${h(t)}</h3>
 const time=s=>new Date(s).toLocaleString('zh-CN',{hour12:false})
 const download=(file,data)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.download=file;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
 function dialog(title,html,submit,go='确认'){
+  if(modal.contains(toastNode))document.body.append(toastNode)
   modal.innerHTML=`<div class="bar"><h2>${h(title)}</h2>${icon('close','关闭','close')}</div><form>${html}<div class="warn" role="alert"></div>${submit?'<button class="btn primary" type="submit">'+h(go)+'</button>':''}</form>`
   if(!modal.open)modal.showModal()
+  dockToast()
   modal.querySelector('form').onsubmit=async ev=>{
     ev.preventDefault();if(!submit)return
     const f=ev.currentTarget,button=f.querySelector('[type=submit]')
@@ -85,7 +97,7 @@ function dialog(title,html,submit,go='确认'){
 function friendly(e){return e?.message==='Failed to fetch'?'网络不可用，请检查 GitHub 连接。':e.message||'操作失败'}
 function countUnread(){return me?Object.values(mail.threads).filter(t=>t.ids.includes(me.id)).reduce((n,t)=>n+inboxEntry(t,me.id),0):0}
 function render(){
-  if(page==='admin'&&!canOpenAdmin()||page==='tickets'&&!ticketsAvailable())page='home'
+  if(page==='admin'&&!canOpenAdmin()||page==='tickets'&&!orbitCleanMode)page='home'
   routeShell()
   document.title=(pages[page]?.[1]||(itemOf(active)?itemOf(active).id+' '+itemOf(active).title:'做题'))+' · Orbit OJ'
   if(page==='home')homePage()
@@ -104,6 +116,7 @@ function go(next){
   if(page==='task'&&next!=='task'){ideLayoutTask=null;idePanelOpen=false;ideStop()}
   rememberPosition(next)
   page=next;thread='';localPage=1
+  if(orbitCleanMode&&orbitNetworkLite()&&(page==='bank'||page==='saved'))void restorePublicCatalog()
   render();rememberRoute();window.scrollTo(0,0)
 }
 function options(items,selected){return items.map(([id,text])=>`<option value="${h(id)}" ${id===selected?'selected':''}>${h(text)}</option>`).join('')}
@@ -410,11 +423,12 @@ async function startLiveWorkspace(profile,active){
 function orbitCatalogProgress(){
   if(partialPublicBank()&&hasPublicStarter()){
     const note=publicCatalogStatus==='failed'?'完整公开题库暂未加载，已载入题目仍可搜索和练习。 '+btn('reloadPublic','重试加载完整题库','sync'):
+      orbitNetworkLite()&&publicCatalogStatus==='idle'?'已开启弱网加速，进题库时才加载完整索引。 '+btn('reloadPublic','立即加载','sync')+btn('networkNormal','关闭加速'):
       '完整公开题库正在后台加载。'
     return '<p class="note space" role="status">快速题库已就绪（部分题目）。 '+note+'</p>'
   }
   if(orbitCleanMode&&publicCatalogStatus==='loading'&&!sharedCatalog)return '<p class="note space" role="status">正在加载公开题目索引，其他功能可以先用。</p>'
-  if(!orbitV2Reader||!me||!orbitCatalogPhase)return ''
+  if(!orbitV2Reader||!me||!orbitCatalogPhase)return orbitCleanMode&&orbitNetworkLite()?'<p class="note space">弱网加速已开启。 '+btn('networkNormal','关闭加速')+'</p>':''
   return '<p class="note space" role="status">'+(orbitCatalogPhase==='loading'?'正在加载完整题库，其他功能可以先用。':'完整题库暂未加载。 '+btn('reloadOrbitBank','重试加载','sync'))+'</p>'
 }
 function renderLiveMailboxState(){
@@ -474,7 +488,9 @@ async function restoreOrbitV2(){
     if(!active())return
     if(orbitCleanMode){
       void startLiveWorkspace(profile,active)
-      void restorePublicCatalog().then(ok=>{if(!ok&&active()&&!hasPublicStarter())void loadOrbitCatalog()})
+      if(!hasPublicStarter()||page==='bank'||page==='saved'){
+        void restorePublicCatalog().then(ok=>{if(!ok&&active()&&!hasPublicStarter())void loadOrbitCatalog()})
+      }
       return
     }
     const enteredRecords=records,workspace=orbitV2Reader.loadWorkspace(sharedCatalog,profile)
@@ -659,7 +675,7 @@ function logout(){
   resetManagedMail();resetMemberPermissionsUi();resetTicketsUi()
   cancelOAuthMailboxRestore();oauthMailboxLocked=null
   session++;autoLoginRun++;orbitMailReadRun++;secret=null;deviceRememberKey=null;token='';me=null;mailAccess=false;mail=empty('Mail');records=empty('Submissions');roster={members:[]}
-  orbitV2Reader?.resetLazyCatalog();liveRefresh=null;liveMailRequest=null;liveRecordsRequest=null;orbitMailboxPhase='idle';orbitRecordsPhase='idle';orbitActiveCaps=null;orbitCatalogPhase='';pending.clear();modal.close();modal.innerHTML='';sharedCatalog=null;localHeaders=[];assemble();restorePacks();active='';part='';thread='';statusLine='';statusFailed=false
+  orbitV2Reader?.resetLazyCatalog();liveRefresh=null;liveMailRequest=null;liveRecordsRequest=null;orbitMailboxPhase='idle';orbitRecordsPhase='idle';orbitActiveCaps=null;orbitCatalogPhase='';pending.clear();modal.close();dockToast();modal.innerHTML='';sharedCatalog=null;localHeaders=[];assemble();restorePacks();active='';part='';thread='';statusLine='';statusFailed=false
   currentList=currentTopic=contestId='';tabForum='全部';profileTab='overview';taskReturn='bank'
   setPrefs();matchClear();page='home';localPage=1;rememberRoute(true);render();window.scrollTo(0,0)
 }
@@ -672,7 +688,7 @@ function liveRefreshIcon(){
 async function refreshLive(){
   if(!me||liveRefresh)return
   if(page==='mail'&&managedMailSelected())return refreshSelectedManagedMail()
-  if(page==='tickets'&&ticketsAvailable())return refreshTickets()
+  if(page==='tickets'&&orbitCleanMode)return ticketBoardMode==='public'?refreshPublicTickets():refreshTickets()
   const serial=session,who=me.id,ticket={},current=()=>session===serial&&me?.id===who&&liveRefresh===ticket
   liveRefresh=ticket
   const syncIcon=$('.top [data-a="refresh"]')
@@ -1158,11 +1174,11 @@ async function act(action,button){
   const [a,...tail]=action.split(':'),k=tail.join(':')
   if(!orbitActionAvailable(a)){toast('新版登录预览目前只读。');return}
   if(a==='close')modal.close()
-  if(a==='requestFeedback'){modal.close();$('#toast').hidden=true;currentTopic='';tabForum='站务反馈';go('forum');return}
+  if(a==='requestFeedback'){modal.close();dockToast();toastNode.hidden=true;currentTopic='';tabForum='站务反馈';go('forum');return}
   if(a==='nav'){
     if(k==='mail'&&managedMailAvailable())managedMail.pane='new'
     if(k==='admin'&&!canOpenAdmin())return
-    if(k==='tickets'){if(!ticketsAvailable())return;resetTicketsUi()}
+    if(k==='tickets'){if(!orbitCleanMode)return;resetTicketsUi()}
     if(k==='bank'||k==='saved')matchClear()
     if(k==='lists')currentList=''
     if(k==='contest')contestId=''
@@ -1192,6 +1208,7 @@ async function act(action,button){
     autoLoginRun++;const forgotten=await forgetDeviceCredential();logout();if(!forgotten)toast('未能删除本机凭证，请清除该站点的浏览器数据')
   }
   if(a==='refresh')await refresh()
+  if(a==='networkNormal'&&orbitCleanMode){setOrbitNetworkLite(false);render();return restorePublicCatalog()}
   if(a==='reloadPublic'){return restorePublicCatalog()}
   if(a==='hide'){filter.hide=!filter.hide;catalog()}
   if(a==='clear'){matchClear();catalog()}
@@ -1347,6 +1364,6 @@ document.addEventListener('click',async e=>{
   try{await act(b.dataset.a,b)}catch(err){if(modal.open)showError(modal.querySelector('.warn'),err);else toast(friendly(err),err?.requestFailure===true)}
   finally{b.disabled=false}
 })
-modal.addEventListener('close',()=>{if(!modal.open)modal.innerHTML=''})
+modal.addEventListener('close',()=>{if(!modal.open){dockToast();modal.innerHTML=''}})
 window.addEventListener('pagehide',()=>{if(me)logout()})
 

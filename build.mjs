@@ -11,7 +11,7 @@ const args=process.argv.slice(2)
 if(args.length&&(args.length!==2||args[0]!=='--auth-v2-read'||!args[1].endsWith('.html')))throw Error('Usage: node build.mjs [--auth-v2-read /temporary/output.html]')
 const orbitReadPreview=args.length===2,output=orbitReadPreview?resolve(args[1]):mainOutput
 if(orbitReadPreview&&output===mainOutput)throw Error('OAuth read preview must not overwrite the legacy index.html')
-const modules=['lib/core.mjs','lib/mail.mjs','lib/github.mjs','lib/catalog.mjs','lib/credentials.mjs','lib/orbit-v2.mjs','app/ide.mjs','app/ui.mjs','app/statements.mjs','app/packs.mjs','app/remote.mjs','app/admin.mjs','app/member-permissions.mjs','app/managed-mail.mjs','app/tickets.mjs','app/portal.mjs']
+const modules=['lib/core.mjs','lib/mail.mjs','lib/github.mjs','lib/catalog.mjs','lib/credentials.mjs','lib/orbit-v2.mjs','app/ide.mjs','app/ui.mjs','app/network-mode.mjs','app/statements.mjs','app/packs.mjs','app/remote.mjs','app/admin.mjs','app/member-permissions.mjs','app/managed-mail.mjs','app/tickets.mjs','app/portal.mjs']
 const split=orbitReadPreview&&process.env.ORBIT_SPLIT_RENDERER==='1'
 const runtime=split?{path:'/'+statementRuntimeName,integrity:statementRuntimeHash}:null
 const vendorCode=split?'let orbitMath=null,orbitMarkdown=null;\n':statementVendors
@@ -30,7 +30,7 @@ const sha=createHash('sha256').update(program).digest('base64')
 const extraHashes=split?" '"+statementRuntimeHash+"' 'sha256-"+createHash('sha256').update(watchdog).digest('base64')+"'":''
 const page=load('app/page.html').replace('SCRIPT_DIGEST',sha).replace(' EXTRA_SCRIPT_HASHES',extraHashes)
   .replace('<!-- EARLY_SCRIPT -->',()=>split?'<script>'+watchdog+'</script>':'')
-  .replace('/* STYLE */',()=>load('app/style.css')+'\n'+load('app/portal.css')).replace('/* APP */',()=>program)
+  .replace('/* STYLE */',()=>load('app/style.css')+'\n'+load('app/portal.css')+'\n'+load('app/network-mode.css')).replace('/* APP */',()=>program)
 if(orbitReadPreview)mkdirSync(dirname(output),{recursive:true})
 write(output,page)
 console.log(orbitReadPreview?'OAuth read preview':'index.html',page.length,'characters')
