@@ -2,7 +2,7 @@
 const orbitHostedLogin='https://orbit-oj-auth-lab.pages.dev/'
 const orbitHostedFrontDoor=!orbitReadPreview&&location.origin==='https://orbit-oj.github.io'&&/^\/Website(?:\/|$)/.test(location.pathname)
 const orbitCleanMode=orbitReadPreview&&location.pathname==='/app'
-const VERSION='0.5.0', $=s=>document.querySelector(s), root=$('#root'),modal=$('#modal'),toastNode=$('#toast')
+const VERSION=orbitWebVersion.version, $=s=>document.querySelector(s), root=$('#root'),modal=$('#modal'),toastNode=$('#toast')
 const h=s=>String(s??'').replace(/[<>"'&]/g,c=>({'<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','&':'&amp;'}[c]))
 const paths={
  sun:'M12 18a6 6 0 100-12 6 6 0 000 12ZM12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42',
@@ -1167,9 +1167,9 @@ function dataPanel(el){
    ${imports.filter(([,x])=>x.next!=null&&(elevated(me)||me.links[x.oj]===x.handle)).map(([slot,x])=>`<div class="bar">${h(x.handle)} · ${h(platName[x.oj])}${btn('batch:'+slot,'导入下一批')}</div>`).join('')}
    </section></div>
    <div class="stack"><div class="panel stack"><h3>本机数据</h3><div class="actions">${btn('progress','导出进度','dl')}${btn('restore','恢复进度')}${btn('pack','导入题包','plus')}</div><small>导出包含当前档案的代码草稿、收藏和自记状态，不含登录凭证与信箱。</small></div>
-   <div class="panel stack"><div class="bar"><h3>版本与更新</h3>${pill('v'+VERSION)}</div>
-   <small>${update?'可更新至 v'+h(update.version):allReleases.length?'当前已是最新版本':'还没有可用的公开版本信息'}</small>
-   <div class="actions">${btn('versions','检查更新','sync')}${ext('https://github.com/Orbit-Oj/Releases/releases','所有版本')}</div>
+   <div class="panel stack"><div class="bar"><h3>版本与更新</h3>${pill('v'+orbitWebVersion.display)}</div>
+   <small>${update?'可下载新版安装包 v'+h(update.version):allReleases.length?'暂无更新的正式安装包':'还没有可用的正式安装包发布信息'}</small>
+   <div class="actions">${btn('versions','检查安装包更新','sync')}${ext('https://github.com/Orbit-Oj/Releases/releases','所有版本')}</div>
    ${allReleases.slice(0,5).map((v,n)=>`<details><summary>v${h(v.version)}</summary><p>${h(v.notes)}</p>${v.files.map((f,i)=>`<div class="actions space">${ext(f.url,f.name)}${btn('verify:'+n+':'+i,'校验文件')}</div>`).join('')}</details>`).join('')}</div>
    <section class="panel"><h3>操作状态</h3>${requestStatusMarkup()}${me?.role==='owner'?'<div class="space actions">'+btn('probe:Mail','信箱写入自检')+btn('probe:Submissions','记录写入自检')+'</div>':''}</section></div></div>`
 }
@@ -1349,7 +1349,7 @@ async function act(action,button){
   }
   if(a==='versions'){
     try{await versions()}catch(e){if(e.status===404)throw Error('暂时读不到公开版本清单，请确认发布仓库已公开。');throw e}
-    toast(update?'有新版本可用':allReleases.length?'当前已是最新版本':'尚无正式安装包')}
+    toast(update?'有新版安装包可用':allReleases.length?'暂无更新的正式安装包':'尚无正式安装包')}
   if(a==='verify'){
     const file=allReleases[Number(tail[0])].files[Number(tail[1])]
     dialog('核对安装包',`<p>${h(file.name)}</p><pre>${h(file.sha256)}</pre><input type="file" name="package" required>`,async d=>{

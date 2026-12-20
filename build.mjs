@@ -2,6 +2,7 @@ import {readFileSync as read, writeFileSync as write} from 'node:fs'
 import {createHash} from 'node:crypto'
 import {dirname,resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
+import {webVersion} from './tools/web-version.mjs'
 import {edgeHelperStoreURL} from './tools/edge-helper-listing.mjs'
 import {mkdirSync} from 'node:fs'
 import {statementVendors,statementRuntimeName,statementRuntimeHash} from './tools/statement-runtime.mjs'
@@ -23,15 +24,20 @@ const starter=JSON.parse(starterRaw)
 if(!Array.isArray(starter)||starter.length>1000)throw Error('Invalid public starter index')
 const starterJS=JSON.stringify(starter).replace(/</g,'\\u003c')
 const edgeStoreListing=orbitReadPreview?edgeHelperStoreURL(process.env.ORBIT_EDGE_HELPER_STORE_URL):''
-const program='(()=>{\n"use strict";\n'+vendorCode+'const orbitStatementBundle='+JSON.stringify(runtime)+';\nconst orbitReadPreview='+JSON.stringify(orbitReadPreview)+';\nconst edgeStoreListing='+JSON.stringify(edgeStoreListing)+';\nconst fastPublicIndexSha='+JSON.stringify(fastIndexSha)+';\nconst fastPublicStarter='+starterJS+';\nconst seeds='+load('app/seeds.json')+';\n'+modules.map(m=>
+const programBody='(()=>{\n"use strict";\n'+vendorCode+'const orbitStatementBundle='+JSON.stringify(runtime)+';\nconst orbitReadPreview='+JSON.stringify(orbitReadPreview)+';\nconst edgeStoreListing='+JSON.stringify(edgeStoreListing)+';\nconst fastPublicIndexSha='+JSON.stringify(fastIndexSha)+';\nconst fastPublicStarter='+starterJS+';\nconst seeds='+load('app/seeds.json')+';\n'+modules.map(m=>
   load(m).replace(/^import .*$/gm,'').replace(/^export /gm,'')).join('\n')+'\n})();'
+const css=load('app/style.css')+'\n'+load('app/portal.css')+'\n'+load('app/network-mode.css')
+const shell=load('app/page.html')
+const deploymentDigest=orbitReadPreview?process.env.ORBIT_DEPLOYMENT_SHA256||'':''
+const version=webVersion(JSON.parse(load('app/version.json')).version,[programBody,css,shell,watchdog,statementRuntimeHash,deploymentDigest])
+const program=programBody.replace('const orbitStatementBundle=',()=> 'const orbitWebVersion='+JSON.stringify(version)+';\nconst orbitStatementBundle=')
 new Function(program)
 const sha=createHash('sha256').update(program).digest('base64')
 const extraHashes=split?" '"+statementRuntimeHash+"' 'sha256-"+createHash('sha256').update(watchdog).digest('base64')+"'":''
-const page=load('app/page.html').replace('SCRIPT_DIGEST',sha).replace(' EXTRA_SCRIPT_HASHES',extraHashes)
+const page=shell.replace('SCRIPT_DIGEST',sha).replace(' EXTRA_SCRIPT_HASHES',extraHashes)
   .replace('<!-- EARLY_SCRIPT -->',()=>split?'<script>'+watchdog+'</script>':'')
-  .replace('/* STYLE */',()=>load('app/style.css')+'\n'+load('app/portal.css')+'\n'+load('app/network-mode.css')).replace('/* APP */',()=>program)
+  .replace('/* STYLE */',()=>css).replace('/* APP */',()=>program)
 if(orbitReadPreview)mkdirSync(dirname(output),{recursive:true})
 write(output,page)
-console.log(orbitReadPreview?'OAuth read preview':'index.html',page.length,'characters')
+console.log(orbitReadPreview?'OAuth read preview':'index.html',page.length,'characters · v'+version.display)
 
