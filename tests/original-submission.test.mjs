@@ -69,3 +69,39 @@ test('extension accepts only explicit workbench origins and no credentials or ar
   assert.equal(allowedPage(atJob,atJob.destination),true)
   assert.throws(()=>taskJob({...at,url:'https://evil.test/contests/abc123/tasks/abc123_a',handle:'Example',code:'int main(){}'}))
 })
+
+const runner=readFileSync(new URL('../extension/runner.js',import.meta.url),'utf8')
+async function runAssistant({captcha=false,wrongAccount=false,ambiguous=false}={}){
+  const job=taskJob({...cf,handle:'Example',code:'int main(){}'})
+  const events=[],notices=[]
+  const form={method:'post',isConnected:true,noValidate:false,getAttribute:n=>n==='action'?job.destination:null,checkValidity:()=>true,requestSubmit:()=>events.push('submitted')}
+  const source={form,name:'source',value:'',dispatchEvent:()=>{}}
+  const problem={form,name:'submittedProblemIndex',tagName:'SELECT',options:[{value:'A'}],value:'A',dispatchEvent:()=>{}}
+  const language={form,name:'programTypeId',options:[{value:'17',textContent:'GNU G++17'}],value:'17',dispatchEvent:()=>{}}
+  const submit={form,type:'submit',getClientRects:()=>[1],getAttribute:()=>null}
+  form.elements=[source,problem,language,submit,...(ambiguous?[{...submit}]:[])]
+  const header={querySelector:()=>({}),querySelectorAll:()=>[{textContent:wrongAccount?'Other':'Example',href:'https://codeforces.com/profile/'+(wrongAccount?'Other':'Example')}]}
+  const document={
+    querySelector:s=>s==='#header .lang-chooser'?header:s==='textarea[name="source"]'?source:s==='select[name="programTypeId"]'?language:s==='[name="submittedProblemIndex"]'?problem:s.includes('captcha')&&captcha?{}:null,
+    createElement:()=>({style:{}}),body:{append:box=>notices.push(box.textContent)}
+  }
+  const context=vm.createContext({document,window:{confirm:()=>true},URL,Event:class{},FormData:class{get(n){return n===source.name?source.value:n===problem.name?problem.value:null}},location:{href:job.destination},console,
+    chrome:{runtime:{sendMessage:async m=>{events.push(m.type);return m.type==='job'?{ok:true,job}:{ok:true}}}}})
+  await vm.runInContext(runner,context)
+  return {events,notices,source}
+}
+test('assistant requests a normal original-site submit once only after local confirmation',async()=>{
+  const r=await runAssistant()
+  assert.deepEqual(r.events,['job','consume','submitted'])
+  assert.equal(r.source.value,'int main(){}')
+})
+test('captcha and ambiguous forms leave the original submit button to the user; wrong account gets no code',async()=>{
+  const c=await runAssistant({captcha:true})
+  assert.deepEqual(c.events,['job','consume'])
+  assert.match(c.notices.at(-1),/原站完成验证码/)
+  const a=await runAssistant({ambiguous:true})
+  assert.deepEqual(a.events,['job','consume'])
+  const b=await runAssistant({wrongAccount:true})
+  assert.deepEqual(b.events,['job'])
+  assert.equal(b.source.value,'')
+})
