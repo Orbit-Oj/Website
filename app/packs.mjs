@@ -106,6 +106,7 @@ function restorePublicCatalog(){
         const note=$('#orbit-catalog-status')
         if(note)note.innerHTML=orbitCatalogProgress()
         $('#searchEvery')?.dispatchEvent(new Event('input'))
+        $('#pickFilter')?.dispatchEvent(new Event('input'))
       }
     }
     return !!publicCatalog
