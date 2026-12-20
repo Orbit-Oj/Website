@@ -135,3 +135,14 @@ test('the workbench displays verification status only and ignores another job or
   c.ctx.me.links.cf='SomeoneElse'
   assert.equal(c.ctx.activeAssistantJob(),null)
 })
+
+test('automatic result lookup waits for the local verification stage to finish',()=>{
+  const c=client(),pending={task:cf.id,handle:'Example',since:Math.floor(Date.now()/1000),assistant:true}
+  const job={id:'caaf843a-0b92-4b9d-8a7c-11bf0000df88',phase:'verification',oj:'cf',task:cf.id,handle:'Example',since:Date.now()}
+  c.store.set('latest-assistant-job',job)
+  assert.equal(c.ctx.canAutoSyncAssistant(pending,'cf'),false)
+  assert.equal(c.ctx.canAutoSyncAssistant({...pending,assistant:false},'cf'),true)
+  assert.equal(c.ctx.canAutoSyncAssistant({...pending,task:'CF123B'},'cf'),true)
+  c.store.set('latest-assistant-job',{...job,phase:'requested'})
+  assert.equal(c.ctx.canAutoSyncAssistant(pending,'cf'),true)
+})

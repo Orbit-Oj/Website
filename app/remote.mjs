@@ -32,7 +32,9 @@ function renderAssistantStatus(){
 function applyAssistantStatus(id,phase){
   const v=activeAssistantJob()
   if(!v||id!==v.id||!Object.hasOwn(assistantPhaseLabels,phase))return false
-  save(assistantJobKey,{...v,phase});renderAssistantStatus();return true
+  save(assistantJobKey,{...v,phase});renderAssistantStatus()
+  if(v.phase!==phase&&['requested','returned','closed'].includes(phase)&&document.visibilityState==='visible')queueMicrotask(syncReturnedOriginalResult)
+  return true
 }
 function assistantRequest(type,body,timeout=6000){
   const nonce=uuid()
@@ -73,7 +75,7 @@ async function submitRemote(){
     const result=await assistantRequest('ORBIT_OJ_REQUEST',{job:{oj:x.oj,id:x.id,url:x.url,handle,code}},25000)
     if(!stillOwn())return
     check(result?.ok,result?.message||'本机助手暂时不可用')
-    rememberOriginalAttempt(x,since)
+    rememberOriginalAttempt(x,since,true)
     if(assistantJobId(result.jobId)){
       save(assistantJobKey,{id:result.jobId,phase:'checking',oj:x.oj,task:x.id,handle,since:Date.now()})
       void assistantControl('status',true)
@@ -158,11 +160,11 @@ function originalResultButtons(item){
     return btn('importLuoguPractice','同步洛谷做题进度','sync')+ext('https://www.luogu.com.cn/user/'+me.links.lg+'/practice','查看已做题目')
   return ''
 }
-function rememberOriginalAttempt(item,since=Math.floor(Date.now()/1000)){
+function rememberOriginalAttempt(item,since=Math.floor(Date.now()/1000),assistant=false){
   if(!orbitReadPreview)return
   const at=atSubmitTarget(item)
-  if(at&&atResultReady())save(atResultKey,{task:at.task,contest:at.contest,handle:me.links.at,since,auto:false})
-  if(cfSubmitTarget(item)&&cfResultReady())save(cfResultKey,{task:item.id,handle:me.links.cf,since,auto:false})
+  if(at&&atResultReady())save(atResultKey,{task:at.task,contest:at.contest,handle:me.links.at,since,auto:false,...(assistant?{assistant:true}:{})})
+  if(cfSubmitTarget(item)&&cfResultReady())save(cfResultKey,{task:item.id,handle:me.links.cf,since,auto:false,...(assistant?{assistant:true}:{})})
 }
 document.addEventListener('click',event=>{
   const link=event.target.closest?.('a[data-original-open]')
@@ -228,8 +230,29 @@ async function syncAtResult(auto=false){
     if(current()&&!auto)toast(error.status===502?'暂未读到 AtCoder 的公开结果，请稍后同步。':friendly(error))
   }finally{atResultRun=false}
 }
+function canAutoSyncAssistant(p,oj){
+  if(p.assistant!==true)return true
+  const job=activeAssistantJob()
+  if(!job||job.oj!==oj||job.handle!==p.handle)return true
+  const task=oj==='at'?atSubmitTarget(itemOf(job.task))?.task:job.task
+  if(task!==p.task)return true
+  // Do not consume the one automatic lookup on a login/verification window
+  // that has not yet reached the normal submission or return stage.
+  return ['requested','returned','closed'].includes(job.phase)
+}
+function syncReturnedOriginalResult(){
+  if(document.visibilityState!=='visible')return
+  const a=activeAtResult(),c=activeCfResult()
+  const at=a&&!a.auto&&canAutoSyncAssistant(a,'at')?a:null
+  const cf=c&&!c.auto&&canAutoSyncAssistant(c,'cf')?c:null
+  if(at&&(!cf||at.since>=cf.since))void syncAtResult(true)
+  else if(cf)void syncCfResult(true)
+}
 function maybeSyncReturnedAtCoder(){
-  if(document.visibilityState==='visible'){const job=activeAssistantJob();if(job&&!['closed','cancelled'].includes(job.phase))void assistantControl('status',true);const at=activeAtResult(),cf=activeCfResult();if(at&&!at.auto&&(!cf||cf.auto||at.since>=cf.since))void syncAtResult(true);else if(cf&&!cf.auto)void syncCfResult(true)}
+  if(document.visibilityState!=='visible')return
+  const job=activeAssistantJob()
+  if(job&&!['closed','cancelled'].includes(job.phase))void assistantControl('status',true)
+  syncReturnedOriginalResult()
 }
 window.addEventListener('focus',maybeSyncReturnedAtCoder)
 document.addEventListener('visibilitychange',maybeSyncReturnedAtCoder)
