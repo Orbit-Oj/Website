@@ -210,7 +210,7 @@ test('background worker keeps the Orbit tab active and restores a pending login 
   const source={url:'https://orbit-oj-auth-lab.pages.dev/app',tab:{id:42,windowId:7},frameId:0}
   const runnerSender={url:ybt.url,tab:{id:77},frameId:0}
   const context=vm.createContext({...protocol,chrome,Date,URL,crypto:{randomUUID:()=>id},console})
-  vm.runInContext(readFileSync(new URL('../extension/background.js',import.meta.url),'utf8').replace(/^import .*\n/,''),context)
+  vm.runInContext(readFileSync(new URL('../extension/background.js',import.meta.url),'utf8').replace(/^import .*\n/gm,''),context)
   const send=(m,s=source)=>new Promise(resolve=>listener(m,s,resolve))
   const input={...ybt,handle:'Uid123',code:'int main(){}'}
   const denied=await send({type:'queue',job:input})

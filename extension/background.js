@@ -1,4 +1,5 @@
 import {taskJob,fromOrbit,allowedPage,runnerPhases,validJobId,canControlJob,publicJobStatus,loginPage,canResumeJob} from './protocol.mjs'
+import {handleVaultMessage} from './vault-service.mjs'
 let queueBusy=false
 const rateKey='last-practice-job'
 const consuming=new Set()
@@ -35,6 +36,7 @@ async function openOriginal(source){
 chrome.runtime.onMessage.addListener((message,sender,reply)=>{
   ;(async()=>{
     if(!message||typeof message!=='object')return {ok:false}
+    if(message.type==='vault')return handleVaultMessage(message,sender)
     if(message.type==='queue'){
       if(!fromOrbit(sender.url)||!sender.tab||sender.frameId!==0||message.confirmation!=='workbench')throw Error('请在 Orbit 提交页本人确认')
       if(queueBusy)throw Error('已有请求正在检查，请勿重复提交')
