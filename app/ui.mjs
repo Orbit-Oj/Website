@@ -982,7 +982,7 @@ function logPage(){
     const filtered=entries.filter(x=>(!mine||x.origin==='ybt-local'||ownRecord(x))&&(!oj||oj===x.oj)&&(!result||result===x.result)&&
       (byNumber&&itemOf(x.task)?.id===byNumber||[x.task,x.language,x.handle,x.result,platName[x.oj]].join(' ').toLowerCase().includes(part)))
     $('#recordList').innerHTML=filtered.slice(0,40*localPage).map(x=>`<div class="item bar wrap"><div class="grow"><div class="actions">${pill(x.result,x.result==='AC'?'green':x.result==='已归档'?'blue':'amber')}${itemOf(x.task)?`<button class="link" data-a="task:${h(itemOf(x.task).id)}">${h(x.task)}</button>`:`<b>${h(x.task)}</b>`}<small>${h(x.handle)}　·　${h(x.language)}</small></div>
-    <div class="sub tiny">${time(x.time)}　·　${platName[x.oj]}　·　${x.correctedBy?'管理修订':x.origin==='ybt-local'?'本人同步 · 仅本机 · 未核验':x.origin==='self-file'?'本人导入 · 未核验':x.origin==='file'?'文件导入':x.origin==='query'?'数据源查询':'组内归档'} ${x.score!=null?('· '+h(x.score)+' 分'):''}</div>${x.note?'<p>'+h(x.note)+'</p>':''}</div>
+    <div class="sub tiny">${time(x.time)}　·　${platName[x.oj]}　·　${x.correctedBy?'管理修订':x.origin==='ybt-local'?'本人同步 · 仅本机 · 未核验':x.origin==='self-file'?'本人导入 · 未核验':x.origin==='file'?'文件导入':x.origin==='query'?'外站记录':'组内归档'} ${x.score!=null?('· '+h(x.score)+' 分'):''}</div>${x.note?'<p>'+h(x.note)+'</p>':''}${x.oj==='ybt'&&Array.isArray(x.points)&&x.points.length?'<details><summary>测试点详情（'+h(x.points.length)+'）</summary>'+x.points.map(p=>'<div class="tiny">测试点 '+h(p.index)+'：'+h(p.result)+(p.memoryKb===null?'':' · '+h(p.memoryKb)+' KB')+(p.timeMs===null?'':' · '+h(p.timeMs)+' MS')+'</div>').join('')+'</details>':''}</div>
     <div class="actions">${(x.source||(orbitCleanMode&&x.oj==='orbit'&&x.visibility==='group'&&isId(x.key?.slice(6))))?btn('code:'+x.key,'源码','code'):pill(({hidden:'源码未公开',origin:'仅原站查看',unknown:'源码暂不可查'})[x.visibility])}${x.url?ext(x.url,'原站'):x.oj==='ybt'&&/^YBT[1-9]\d*$/.test(x.task)?ext('https://ybt.ssoier.cn/problem_show.php?pid='+x.task.slice(3),'原题'):''}${elevated(me)&&x.origin!=='ybt-local'?icon('edit:'+x.key,'修订','edit'):''}</div></div>`).join('')||blank('logs',me?'暂无匹配记录':'登录后查看',me?'可以从题库归档代码，或同步已验证的 OJ 账号。':'这里会显示小组提交记录。',me?btn('nav:bank','回到题库'):btn('login','成员登录','lock','primary'))
     $('#more').innerHTML=filtered.length>localPage*40?btn('loadMore','更多记录'):''
   }
@@ -993,7 +993,7 @@ function logPage(){
 function importDialog(){
   check(elevated(me))
   dialog('导入指定用户的历史成绩',`<label>原站<select name="oj">${options([['cf','Codeforces'],['at','AtCoder Problems'],['lg','洛谷 · 文件导入'],['ybt','一本通 · 文件导入']])}</select></label>
-  <label>原站用户名或 UID<input name="handle" required maxlength="32"></label><label>可选的成绩 JSON 文件<input type="file" name="file" accept=".json"></label><small>CF 和 AtCoder 可按用户名分批查询。洛谷、一本通请提供获准使用的成绩数组；一本通不自动查询。文件不得包含源码、令牌或 Cookie。</small>
+  <label>原站用户名或 UID<input name="handle" required maxlength="32"></label><label>可选的成绩 JSON 文件<input type="file" name="file" accept=".json"></label><small>CF 和 AtCoder 可按用户名分批查询。洛谷、一本通请提供获准使用的成绩数组；一本通本人可使用已审核绑定进行公开记录云同步；文件不得包含源码、令牌或 Cookie。</small>
   <details><summary>JSON 示例</summary><pre>[{"rid":"123","task":"P1001","result":"AC","language":"C++17","time":"2026-01-02T03:04:05Z","visibility":"hidden"}]</pre><p>一本通示例（仅限已核验绑定账号）：</p><pre>[{"rid":"900000001","task":"1006","result":"AC","language":"G++14","time":"2026-12-18T19:50:11+08:00","score":100}]</pre></details>`,
   async data=>{
     const oj=data.get('oj'),handle=validHandle(oj,data.get('handle').trim())
@@ -1242,6 +1242,7 @@ async function act(action,button){
   if(a==='assistantResume')return assistantControl('resume')
   if(a==='ybtResultSync')return ybtResultSync()
   if(a==='ybtResultRead')return await ybtResultRead()
+  if(a==='ybtResultResume')return await syncYbtCloud(true)
   if(a==='myHistory')return ownHistory(k)
   if(a==='archive'){
     if(!me)return login()

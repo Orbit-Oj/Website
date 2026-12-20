@@ -352,12 +352,53 @@ function localYbtRows(){
   return out
 }
 function ybtResultsButton(){
-  return /^Uid[1-9]\d{0,14}$/.test(me?.links?.ybt??'')?btn('ybtResultSync','同步一本通成绩','sync'):''
+  return /^Uid[1-9]\d{0,14}$/.test(me?.links?.ybt??'')?btn('ybtResultSync','同步一本通成绩','sync')+(ybtCloudReady()&&Number.isSafeInteger(records.sync?.['ybt:'+me.links.ybt.toLowerCase()]?.next)?btn('ybtResultResume','继续上次同步','sync'):''):''
+}
+let ybtCloudRun=false
+const ybtCloudReady=()=>!!(orbitV2Reader&&me?.links?.ybt&&orbitActiveCaps?.ybtResults===true)
+async function syncYbtCloud(resume=false){
+  if(ybtCloudRun||!ybtCloudReady())return
+  const who=me.id,handle=validHandle('ybt',me.links.ybt),live=session
+  const savedCursor=records.sync?.['ybt:'+handle.toLowerCase()]?.next
+  let cursor=resume&&Number.isSafeInteger(savedCursor)?savedCursor:0
+  dialog('同步一本通成绩',`<p>正在读取已绑定账号 ${h(handle)} 的公开评测记录；每页最多 20 条，间隔约 6 秒。同步的成绩和公开测试点将向 Orbit OJ 成员公开，不需要原站账户密码。</p><p role="status" data-ybt-cloud-status>准备读取…</p><p class="sub">关闭此窗口可停止后续翻页；已成功入库的页面会保留。</p>`)
+  const status=modal.querySelector('[data-ybt-cloud-status]')
+  const current=()=>session===live&&me?.id===who&&me?.links?.ybt===handle
+  const running=()=>current()&&modal.open&&modal.contains(status)
+  ybtCloudRun=true
+  let pages=0,count=0,notice='',next=cursor
+  const fingerprints=new Set()
+  try{
+    while(running()&&cursor!==null&&pages<100){
+      status.textContent=`正在读取第 ${cursor/20+1} 页… 已完成 ${pages} 页，核对 ${count} 条记录。`
+      const started=Date.now()
+      const hit=await orbitV2Reader.ybtResult({id:uuid(),cursor})
+      pages++;count+=hit.count;next=hit.next
+      if(!running())break
+      if(fingerprints.has(hit.pageFingerprint)&&hit.count){notice='原站重复返回同一批记录，已停止。';break}
+      fingerprints.add(hit.pageFingerprint)
+      status.textContent=`已完成 ${pages} 页，核对 ${count} 条记录。${hit.summary}`
+      cursor=hit.next
+      if(cursor!==null&&pages<100)await new Promise(resolve=>setTimeout(resolve,Math.max(0,6500-(Date.now()-started))))
+    }
+    if(running())status.textContent=notice||`已同步 ${pages} 页，共核对 ${count} 条记录。${next===null?'已到达最后一页。':'已保存进度，可继续同步。'}`
+  }catch(e){if(running())status.textContent=(e.status===429?'原站请求受限，稍后可继续。':e.message)+' 已完成 '+pages+' 页，已成功入库的记录不会丢失。'}
+  finally{
+    try{
+      if(current()){
+        const updated=await orbitV2Reader.records()
+        if(current()){records=updated;if(page==='logs')logPage()}
+        if(running()&&next!==null&&pages>0)status.insertAdjacentHTML('afterend',btn('ybtResultResume','继续同步','sync'))
+      }
+    }catch{if(running())status.textContent+=' 暂未刷新评测记录，可稍后手动刷新。'}
+    ybtCloudRun=false
+  }
 }
 function ybtResultSync(){
   check(me?.links?.ybt,'请先绑定并审核本人一本通账号')
   const handle=validHandle('ybt',me.links.ybt)
-  dialog('同步一本通成绩',`<p>先打开已绑定的一本通账号 ${h(handle)} 的提交记录，再回到这里读取当前页。只保存本人已显示的成绩，不读取源码或登录信息，也不自动翻页。</p><div class="actions">${ext(ybtRecords(handle),'打开本人原站记录')}</div><p class="sub">需要最新版桌面 Orbit OJ Helper。成绩仅保留在此浏览器，不用于比赛排名。</p><button type="button" data-a="ybtResultRead" data-orbit-ybt-results class="btn primary">读取已打开的记录页</button><p role="status" class="sub" data-ybt-status></p>`)
+  if(ybtCloudReady())return syncYbtCloud()
+  dialog('同步一本通成绩',`<p>自动云同步暂未启用。若需要本机读取，先打开已绑定的一本通账号 ${h(handle)} 的提交记录，再回到这里读取当前页。只保存本人已显示的成绩，不读取源码或登录信息，也不自动翻页。</p><div class="actions">${ext(ybtRecords(handle),'打开本人原站记录')}</div><p class="sub">需要最新版桌面 Orbit OJ Helper。成绩仅保留在此浏览器，不用于比赛排名。</p><button type="button" data-a="ybtResultRead" data-orbit-ybt-results class="btn primary">读取已打开的记录页</button><p role="status" class="sub" data-ybt-status></p>`)
 }
 async function ybtResultRead(){
   check(me?.links?.ybt,'请先绑定并审核本人一本通账号')

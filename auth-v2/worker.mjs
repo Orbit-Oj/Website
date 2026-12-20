@@ -2,6 +2,7 @@ import {publicAvatarPath,publicGithubAvatar} from './staging/network-assets.mjs'
 import {WORK_TICKETS_ROUTE,PUBLIC_WORK_TICKETS_ROUTE,TICKET_PUBLICATION_ROUTE,workTicketsEnabled,serveWorkTickets,servePublicWorkTickets} from './staging/work-tickets.mjs';
 import {BINDING_PROOF_ROUTE,bindingProofEnabled,serveBindingProof} from './staging/binding-proof.mjs';
 import {AT_RESULTS_ROUTE,atResultsEnabled,serveAtResults} from './staging/at-results.mjs';
+import {YBT_RESULTS_ROUTE,ybtResultsEnabled,serveYbtResults} from './staging/ybt-results.mjs';
 import {cfImportEnabled} from './staging/cf-practice.mjs';
 import {gatewayEnabled, gatewayRoute, canonicalMember, serveGateway,readWriterRoster} from './gateway.mjs';
 import {SUBMISSIONS_ROUTE, submissionsEnabled, serveSubmissions, previewSubmissionsState} from './staging/submissions-route.mjs';
@@ -236,13 +237,15 @@ async function route(req,env,u) {
   if(p===SUBMISSIONS_ROUTE&&!submissionsReady) return json(404,{error:'not_found'});
   const isLuoguPractice=p===LUOGU_PRACTICE_ROUTE, luoguPracticeReady=submissionsReady&&luoguPracticeEnabled(env);
   const isAtResults=p===AT_RESULTS_ROUTE,atResultsReady=submissionsReady&&atResultsEnabled(env);
+  const isYbtResults=p===YBT_RESULTS_ROUTE,ybtResultsReady=submissionsReady&&ybtResultsEnabled(env);
+  if(isYbtResults&&!ybtResultsReady)return json(404,{error:'not_found'});
   const isBindingProof=p===BINDING_PROOF_ROUTE,bindingProofReady=submissionsReady&&bindingProofEnabled(env);
   if(isBindingProof&&!bindingProofReady)return json(404,{error:'not_found'});
   if(isAtResults&&!atResultsReady)return json(404,{error:'not_found'});
   if(isLuoguPractice&&!luoguPracticeReady)return json(404,{error:'not_found'});
   if(archiveId&&!submissionsReady)return json(404,{error:'not_found'});
   if(gatewayRoute(p)&&!gatewayEnabled(env)) return json(404,{error:'not_found'});
-  const method=(preview||isMail||isManagedMail||isEnrollment||isMemberPermissions||isTickets)?req.method:(p===SUBMISSIONS_ROUTE||isLuoguPractice||isAtResults||isBindingProof)?'POST':gatewayRoute(p)?'GET':({'/auth/start':'GET','/auth/callback':'GET','/api/me':'GET','/auth/logout':'POST'})[p];
+  const method=(preview||isMail||isManagedMail||isEnrollment||isMemberPermissions||isTickets)?req.method:(p===SUBMISSIONS_ROUTE||isLuoguPractice||isAtResults||isYbtResults||isBindingProof)?'POST':gatewayRoute(p)?'GET':({'/auth/start':'GET','/auth/callback':'GET','/api/me':'GET','/auth/logout':'POST'})[p];
   if(!method) return json(404,{error:'not_found'});
   if(req.method!==method) return reply(405,null,{Allow:method});
   if((p==='/auth/start'||p==='/auth/callback')&&(!env.GITHUB_CLIENT_ID||!env.GITHUB_CLIENT_SECRET)) return badLogin('service');
@@ -275,6 +278,7 @@ async function route(req,env,u) {
     return new Response(r.body,{status:r.status,headers:h});
   }
   if(isBindingProof)return serveBindingProof(req,env,member,runtimeStorage(env,member));
+  if(isYbtResults)return serveYbtResults(req,env,member,runtimeStorage(env,member));
   if(isAtResults)return serveAtResults(req,env,member,runtimeStorage(env,member));
   if(isLuoguPractice)return serveLuoguPractice(req,env,member,runtimeStorage(env,member));
   if(isMemberPermissions)return serveMemberPermissions(req,{enabled:policyEnabled,db:env.DB,origin:env.APP_ORIGIN,
@@ -316,7 +320,7 @@ async function route(req,env,u) {
       submissionsWrite:submissionsReady,
       ...(luoguPracticeReady?{luoguPracticeImport:true}:{}),
       ...(submissionsReady&&cfImportEnabled(env)?{cfPracticeImport:true}:{}),
-      ...(atResultsReady?{atResults:true}:{}),
+      ...(atResultsReady?{atResults:true}:{}),...(ybtResultsReady?{ybtResults:true}:{}),
       ...(bindingProofReady?{bindingProof:true}:{}),
       ...(enrollmentEnabled(env)&&actor.role==='owner'?{enrollmentAdmin:true}:{}),
       ...(permissions?{permissions,...(actor.role==='owner'?{memberPermissionsAdmin:true}:{}),
@@ -339,7 +343,7 @@ async function route(req,env,u) {
     const meGrants=mailReady?await runtimeMailGrants(env):[];
     return json(200,{login:enrollmentEnabled(env)?effective.login:member.login,role:effective.role,
       ...(permissions?{permissions,...(effective.role==='owner'?{memberPermissionsAdmin:true}:{}),
-        ...(submissionsReady&&permissions.discussionPost?{discussionWrite:true}:{})}:{}),...(previewEnabled?{readPreview:true}:{}),...(submissionsReady?{submissionsWrite:true}:{}),...(cleanData?{cleanData:true}:{}),...(atResultsReady?{atResults:true}:{}),...(bindingProofReady?{bindingProof:true}:{}),...(luoguPracticeReady?{luoguPracticeImport:true}:{}),...(submissionsReady&&cfImportEnabled(env)?{cfPracticeImport:true}:{}) ,...(enrollmentEnabled(env)&&effective.role==='owner'?{enrollmentAdmin:true}:{}),...(mailReady&&permissions?.managedMail!==false&&await mailAvailable(optionsForMail(env,member,true,meGrants))?{mailPreview:true}:{}),
+        ...(submissionsReady&&permissions.discussionPost?{discussionWrite:true}:{})}:{}),...(previewEnabled?{readPreview:true}:{}),...(submissionsReady?{submissionsWrite:true}:{}),...(cleanData?{cleanData:true}:{}),...(atResultsReady?{atResults:true}:{}),...(ybtResultsReady?{ybtResults:true}:{}),...(bindingProofReady?{bindingProof:true}:{}),...(luoguPracticeReady?{luoguPracticeImport:true}:{}),...(submissionsReady&&cfImportEnabled(env)?{cfPracticeImport:true}:{}) ,...(enrollmentEnabled(env)&&effective.role==='owner'?{enrollmentAdmin:true}:{}),...(mailReady&&permissions?.managedMail!==false&&await mailAvailable(optionsForMail(env,member,true,meGrants))?{mailPreview:true}:{}),
       ...(ticketsReady?{tickets:true}:{}),
       ...(managedConfig&&permissions?.managedMail!==false?{managedMail:true}:{})});
   }
