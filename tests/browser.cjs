@@ -417,7 +417,7 @@ const assert=require('node:assert/strict')
     })
     await guest.route('https://orbit-public.test/**',r=>{
       const file=new URL(r.request().url()).pathname.slice(1)||'index.html'
-      if(!/^(index\.html|public-bank\/index\.json|public-bank\/catalog\/(at|cf|lg|ybt)-\d+\.json\.gz)$/.test(file))return r.fulfill({status:404})
+      if(!/^(index\.html|public-bank\/index\.json|public-bank\/catalog\/(at|cf|lg|ybt|acw)-\d+\.json\.gz)$/.test(file))return r.fulfill({status:404})
       return r.fulfill({body:readFileSync(resolve(file)),contentType:file.endsWith('.html')?'text/html':file.endsWith('.json')?'application/json':'application/octet-stream'})
     })
     await guest.goto('https://orbit-public.test/')
