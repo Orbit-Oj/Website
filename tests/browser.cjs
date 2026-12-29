@@ -92,7 +92,7 @@ const assert=require('node:assert/strict')
       await p.goto(pathToFileURL(resolve('index.html')).href)
       await within()
       assert.equal(await p.locator('.zone').count(),8)
-      assert.deepEqual(await p.locator('#side .nav span').allTextContents(),['主页','题库','训练题单','比赛','评测记录','讨论区','站内信','我的收藏','个人中心'])
+      assert.deepEqual(await p.locator('#side .nav span').allTextContents(),['主页','题库','训练题单','比赛','评测记录','输出对比器','讨论区','站内信','我的收藏','个人中心'])
       await p.screenshot({path:'orbit-'+width+'.png'})
       if(width===360){
         await click('drawer')
