@@ -309,9 +309,17 @@ function goProblemPage(target){
   top.scrollIntoView({block:'center'})
 }
 function rows(){
-  const list=taskSearch.browse(filter.q).filter(x=>(filter.zone==null||inSection(x,filter.zone))&&
+  const source=taskSearch.browse(filter.q)
+  let list
+  if(orbitHostedFrontDoor&&!me&&page==='bank'&&taskFilter==='all'){
+    const {zone,oj,tag,difficulty}=filter,section=zone!=null&&zone!==''&&!!scheme[zone]?.[3]
+    // Rows only consumes length and slice; never mutate this read-only view or retain a match cache.
+    list=!section&&!oj&&!tag&&!difficulty?source:source.filter(x=>(!oj||oj===x.oj)&&(!tag||x.tags.includes(tag))&&(!section||inSection(x,zone))&&(!difficulty||difficulty===bankDifficultyKey(x.oj,bankLevel(x))))
+  }else{
+    list=source.filter(x=>(filter.zone==null||inSection(x,filter.zone))&&
     (taskFilter==='all'||taskFilter==='done'&&finished(x.id)||taskFilter==='draft'&&progressKeys.has('draft.'+x.id)||taskFilter==='todo'&&!finished(x.id))&&
     (page!=='saved'||progressKeys.has('fav.'+x.id))&&(!filter.oj||filter.oj===x.oj)&&(!filter.tag||x.tags.includes(filter.tag))&&(!filter.difficulty||filter.difficulty===bankDifficultyKey(x.oj,bankLevel(x))))
+  }
   const incomplete=staticGuestDirectoryIncomplete(),partial=partialPublicBank()||incomplete
   $('#total').textContent=partial?'已载入范围：'+list.length+' 道匹配':list.length+' 道'
   const acwNumber=acwingNumber(filter.q)||(filter.oj==='acw'&&/^[1-9]\d{0,8}$/.test(filter.q.trim())?filter.q.trim():null)
