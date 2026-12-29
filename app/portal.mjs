@@ -51,6 +51,21 @@ const scheme=[
 ]
 const tagGroups=scheme.map(row=>new Set(row[3].split(' ')))
 function inSection(x,index){return !scheme[index]?.[3]||x.tags.some(t=>tagGroups[index].has(t))}
+// Count public homepage sections in one pass; duplicate tags in the same
+// category count once. Do not retain a result across renders or data changes.
+const homeCategoryMasks=new Map()
+for(const [i,tags] of tagGroups.entries())if(scheme[i][3])for(const tag of tags)homeCategoryMasks.set(tag,(homeCategoryMasks.get(tag)||0)|(1<<i))
+function homePublicCounts(){
+  if(scheme.length>31)return scheme.map((_,i)=>bank.filter(x=>inSection(x,i)).length)
+  const counts=scheme.map(row=>row[3]?0:bank.length)
+  for(const item of bank){
+    let mask=0
+    for(const tag of item.tags)mask|=homeCategoryMasks.get(tag)||0
+    while(mask){const bit=mask&-mask;counts[31-Math.clz32(bit)]++;mask^=bit}
+  }
+  return counts
+}
+
 function setPrefs(){
   const cfg=prefs()
   document.documentElement.dataset.theme=cfg.theme==='system'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):cfg.theme
@@ -242,12 +257,13 @@ function homePage(){
   const list=packs().slice(0,3)
   const ev=upcoming()
   const t=visibleTopics().slice(0,3)
+  const sectionCounts=orbitHostedFrontDoor&&!me?homePublicCounts():null
   $('#view').innerHTML=`<div class="bar welcome"><h1>${me?h(nameMe())+'，欢迎回来':'主页'}</h1><small>${prettyDay(Date.now())}</small></div>
    <div class="dash">
    <div class="maincol stack">
      ${focusCard()}
      <section class="panel sectors">${heading('算法分区',more('allbank','进入题库'))}<div class="zone-grid">
-       ${scheme.map(([name,ic,tint],i)=>`<button class="zone" style="--zone:${tint}" data-a="zone:${i}"><span class="zoneicon">${ico(ic,22)}</span><span>${name}</span><small>${partialPublicBank()?'已载入 ':''}${bank.filter(x=>inSection(x,i)).length} 道</small></button>`).join('')}
+       ${scheme.map(([name,ic,tint],i)=>`<button class="zone" style="--zone:${tint}" data-a="zone:${i}"><span class="zoneicon">${ico(ic,22)}</span><span>${name}</span><small>${partialPublicBank()?'已载入 ':''}${sectionCounts?.[i]??bank.filter(x=>inSection(x,i)).length} 道</small></button>`).join('')}
      </div></section>
      <section class="panel">${heading('训练题单',more('nav:lists'))}${list.map((l,i)=>listLine(l,i)).join('')}</section>
      <section class="panel">${heading('最新讨论',more('nav:forum','进入讨论区'))}${t.map(topicLine).join('')||'<p class="sub">'+(me?'还没有话题，发起第一次讨论吧。':'登录后可和小组成员讨论题目、分享思路。')+'</p>'}</section>
