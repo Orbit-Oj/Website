@@ -123,13 +123,69 @@ function go(next,catalogResume=null){
   render();rememberRoute();window.scrollTo(0,catalogResume?.y??0)
 }
 function options(items,selected){return items.map(([id,text])=>`<option value="${h(id)}" ${id===selected?'selected':''}>${h(text)}</option>`).join('')}
+function catalogGuestNote(){return (publicCatalogStatus==='ready'?'访客可检索全部公开题号、难度、标签及原题链接；自编题、授权原卷与本机导入题面可直接阅读。':hasPublicStarter()?'当前搜索范围仅限已载入题目。':publicCatalogStatus==='loading'?'正在加载公开题目索引，请稍候…':'当前为离线自编题或公开索引暂不可用。')+' 登录后可载入小组归档、记录和信箱。'+(publicCatalogStatus==='failed'&&!hasPublicStarter()?btn('reloadPublic','重新加载公开题库','sync'):'')}
+// A GitHub guest's background index load is not a route change. Keep the
+// navigation shell, search input and existing controls alive; repaint only public data.
+function paintStaticGuestCatalog(){
+  const view=$('#view'),region=$('#rows'),picker=$('#bank-difficulty'),note=$('#static-public-guest-note')
+  const focus=document.activeElement,allowFocus=!document.hidden&&!modal.open&&!document.body.classList.contains('drawer-open')
+  if(!view)return
+  const inPicker=allowFocus&&picker?.contains(focus),inRows=allowFocus&&region?.contains(focus)
+  const scope=page==='home'?view:inRows?region:allowFocus&&note?.contains(focus)?note:null
+  const action=allowFocus&&scope?.contains(focus)?focus.dataset?.a:null
+  const label=action?focus.getAttribute('aria-label'):null
+  const difficulty=inPicker?focus.dataset?.bankDiff:undefined
+  const oldJump=region?.querySelector('.problem-page-jump')
+  const oldJumpInput=oldJump?.querySelector('input[name="page"]')
+  const draft=oldJumpInput?.value
+  const jump=inRows&&oldJump?.contains(focus)?(focus===oldJumpInput?'input':'button'):null
+  const restore=n=>{if(n&&!n.disabled&&!n.closest('[inert]')&&n.getClientRects().length){n.focus({preventScroll:true});return true}return false}
+  if(page==='home'){
+    homePage()
+  }else{
+    const tag=$('#tag')
+    if(tag)tag.innerHTML=options([['','算法标签'],...[...new Set(bank.flatMap(x=>x.tags))].map(t=>[t,t])],filter.tag)
+    if(picker){
+      const open=picker.open
+      picker.outerHTML=bankDifficultyFilter()
+      bindBankDifficulty()
+      $('#bank-difficulty').open=open
+    }
+    if(note)note.innerHTML=catalogGuestNote()
+    rows()
+    const nextJump=region?.querySelector('.problem-page-jump')
+    const input=nextJump?.querySelector('input[name="page"]')
+    if(input&&typeof draft==='string')input.value=draft
+  }
+  const status=$('#orbit-catalog-status')
+  if(status)status.innerHTML=orbitCatalogProgress()
+  // Never take focus from navigation, the retained search/filters, or a live modal.
+  if(!allowFocus||document.activeElement&&document.activeElement!==document.body&&document.activeElement!==document.documentElement&&document.activeElement.isConnected)return
+  let next
+  if(jump){
+    const current=region?.querySelector('.problem-page-jump')
+    next=current?.querySelector(jump==='input'?'input[name="page"]':'button[type="submit"]')
+  }else if(inPicker){
+    const current=$('#bank-difficulty')
+    next=difficulty===undefined?null:[...current.querySelectorAll('button[data-bank-diff]')].find(b=>b.dataset.bankDiff===difficulty)
+    if(!next)next=current.querySelector('summary')
+  }else if(action){
+    const matches=[...scope.querySelectorAll('button[data-a]')].filter(b=>b.dataset.a===action&&b.getAttribute('aria-label')===label)
+    if(matches.length===1)next=matches[0]
+  }
+  if(restore(next))return
+  if(inPicker||inRows||action){
+    const fallback=page==='home'?view.querySelector('h1'):$('#total')
+    if(fallback){fallback.setAttribute('tabindex','-1');restore(fallback)}
+  }
+}
 function catalog(){
   const fav=page==='saved'
   const opts=(key,title,values)=>`<select aria-label="${title}" id="${key}">${options([['',title],...values],filter[key])}</select>`
   const heading=fav?'我的收藏':scheme[filter.zone]?.[0]||'题库'
   $('#view').innerHTML=`<div class="page-head bar wrap"><div class="flex"><h1>${h(heading)}</h1><span class="sub" id="total"></span></div><div class="actions">${icon('hide',filter.hide?'显示标签':'隐藏标签','eye',filter.hide?'selected':'')}${btn('pack','导入题包','plus')}</div></div>
   <div class="bar wrap progress-filters"><div class="actions">${[['all','全部'],['todo','未完成'],['draft','有草稿'],['done','已完成']].map(([k,t])=>btn('progressFilter:'+k,t,'',taskFilter===k?'tint':'quiet')).join('')}</div>${btn('clear','重置筛选','sync','quiet')}</div>
-  <section class="filters"><label class="search">${ico('search')}<input id="q" aria-label="搜索题目" aria-describedby="numericSearchHint" placeholder="题号、标题、标签或原题链接" value="${h(filter.q)}"></label>${opts('oj','全部平台',Object.entries(platName))}${opts('tag','算法标签',[...new Set(bank.flatMap(x=>x.tags))].map(t=>[t,t]))}${bankDifficultyFilter()}</section><small id="numericSearchHint">纯数字优先列出已收录的同号题目及 Codeforces 比赛题。可用完整题号（如 P1177、YBT1177、CF4A）或原题链接精确检索。</small><section id="rows"></section>${!me?'<div class="sub space">'+(publicCatalogStatus==='ready'?'访客可检索全部公开题号、难度、标签及原题链接；自编题、授权原卷与本机导入题面可直接阅读。':hasPublicStarter()?'当前搜索范围仅限已载入题目。':publicCatalogStatus==='loading'?'正在加载公开题目索引，请稍候…':'当前为离线自编题或公开索引暂不可用。')+' 登录后可载入小组归档、记录和信箱。'+(publicCatalogStatus==='failed'&&!hasPublicStarter()?btn('reloadPublic','重新加载公开题库','sync'):'')+'</div>':''}`
+  <section class="filters"><label class="search">${ico('search')}<input id="q" aria-label="搜索题目" aria-describedby="numericSearchHint" placeholder="题号、标题、标签或原题链接" value="${h(filter.q)}"></label>${opts('oj','全部平台',Object.entries(platName))}${opts('tag','算法标签',[...new Set(bank.flatMap(x=>x.tags))].map(t=>[t,t]))}${bankDifficultyFilter()}</section><small id="numericSearchHint">纯数字优先列出已收录的同号题目及 Codeforces 比赛题。可用完整题号（如 P1177、YBT1177、CF4A）或原题链接精确检索。</small><section id="rows"></section>${!me?'<div class="sub space" id="static-public-guest-note">'+catalogGuestNote()+'</div>':''}`
   for(const key of ['q','oj','tag'])$('#'+key).oninput=e=>{
     filter[key]=e.target.value
     if(key==='oj'){

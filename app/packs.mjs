@@ -99,7 +99,9 @@ function restorePublicCatalog(){
       const search=$('#q'),focused=search&&document.activeElement===search
       const range=focused?[search.selectionStart,search.selectionEnd]:null
       assemble()
-      if(!modal.open&&['home','bank','saved','user'].includes(page)){
+      if(!modal.open&&!me&&orbitHostedFrontDoor&&['home','bank','saved'].includes(page)){
+        paintStaticGuestCatalog()
+      }else if(!modal.open&&['home','bank','saved','user'].includes(page)){
         render()
         if(focused&&$('#q')){$('#q').focus({preventScroll:true});$('#q').setSelectionRange(...range)}
       }else if(orbitCleanMode){
