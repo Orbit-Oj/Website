@@ -1492,7 +1492,7 @@ async function act(action,button){
 document.addEventListener('click',async e=>{
   const difficultyPicker=$('#bank-difficulty[open]')
   if(difficultyPicker&&!difficultyPicker.contains(e.target))difficultyPicker.open=false
-  if(e.target.id==='shade'){drawer(false);return}
+  if(e.target.id==='shade'){closeExplicitDrawer();return}
   const b=e.target.closest('button[data-a]')
   if(!b||b.disabled)return
   b.disabled=true
