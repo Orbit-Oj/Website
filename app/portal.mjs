@@ -86,6 +86,15 @@ function drawer(open){
   document.querySelectorAll('[data-a="drawer"]').forEach(b=>b.setAttribute('aria-expanded',String(open)))
   if(open)nav.querySelector('.nav.active')?.focus()
 }
+// Only an explicit close of an open public mobile drawer returns focus.
+function closeExplicitDrawer(){
+  if(!orbitHostedFrontDoor||me||!matchMedia('(max-width:820px)').matches){drawer(false);return}
+  if(!document.body.classList.contains('drawer-open'))return
+  const focused=document.activeElement
+  const restore=!modal.open&&(!focused||focused===document.body||focused===document.documentElement||!focused.isConnected||$('#side')?.contains(focused)||$('#shade')?.contains(focused))
+  drawer(false)
+  if(restore)$('[data-a=drawer]')?.focus({preventScroll:true})
+}
 function githubAvatarImage(id,lazy=false){
   const account=String(id??'')
   if(!/^[1-9][0-9]{0,15}$/.test(account))return ''
@@ -124,7 +133,7 @@ function routeShell(){
   drawer(false)
 }
 document.addEventListener('keydown',e=>{
-  if(e.key==='Escape')drawer(false)
+  if(e.key==='Escape')closeExplicitDrawer()
   if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'&&!modal.open){e.preventDefault();findProblem()}
 })
 matchMedia('(max-width:820px)').addEventListener('change',()=>drawer(false))
