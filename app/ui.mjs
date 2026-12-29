@@ -125,7 +125,10 @@ function go(next,catalogResume=null){
   render();rememberRoute();window.scrollTo(0,catalogResume?.y??0)
 }
 function options(items,selected){return items.map(([id,text])=>`<option value="${h(id)}" ${id===selected?'selected':''}>${h(text)}</option>`).join('')}
-function catalogGuestNote(){return (publicCatalogStatus==='ready'?'访客可检索全部公开题号、难度、标签及原题链接；自编题、授权原卷与本机导入题面可直接阅读。':hasPublicStarter()?'当前搜索范围仅限已载入题目。':publicCatalogStatus==='loading'?'正在加载公开题目索引，请稍候…':'当前为离线自编题或公开索引暂不可用。')+' 登录后可载入小组归档、记录和信箱。'+(publicCatalogStatus==='failed'&&!hasPublicStarter()?btn('reloadPublic','重新加载公开题库','sync'):'')}
+function catalogGuestNote(){return (staticGuestDirectoryIncomplete()?staticGuestDirectoryNotice():publicCatalogStatus==='ready'?'访客可检索全部公开题号、难度、标签及原题链接；自编题、授权原卷与本机导入题面可直接阅读。':hasPublicStarter()?'当前搜索范围仅限已载入题目。':publicCatalogStatus==='loading'?'正在加载公开题目索引，请稍候…':'当前为离线自编题或公开索引暂不可用。')+' 登录后可载入小组归档、记录和信箱。'+(publicCatalogStatus==='failed'&&!hasPublicStarter()?btn('reloadPublic','重新加载公开题库','sync'):'')}
+function staticGuestDirectoryIncomplete(){return orbitHostedFrontDoor&&!me&&publicCatalogStatus!=='ready'}
+function staticGuestDirectoryNotice(){return publicCatalogStatus==='failed'?'完整公开题库本次加载失败，当前仅可检索已载入题目。':publicCatalogStatus==='loading'?'完整公开题库正在加载，当前仅可检索已载入题目。':'完整公开题库尚未加载，当前仅可检索已载入题目。'}
+
 // A GitHub guest's background index load is not a route change. Keep the
 // navigation shell, search input and existing controls alive; repaint only public data.
 function paintStaticGuestCatalog(){
@@ -309,7 +312,8 @@ function rows(){
   const list=taskSearch.browse(filter.q).filter(x=>(filter.zone==null||inSection(x,filter.zone))&&
     (taskFilter==='all'||taskFilter==='done'&&finished(x.id)||taskFilter==='draft'&&progressKeys.has('draft.'+x.id)||taskFilter==='todo'&&!finished(x.id))&&
     (page!=='saved'||progressKeys.has('fav.'+x.id))&&(!filter.oj||filter.oj===x.oj)&&(!filter.tag||x.tags.includes(filter.tag))&&(!filter.difficulty||filter.difficulty===bankDifficultyKey(x.oj,bankLevel(x))))
-  $('#total').textContent=partialPublicBank()?'已载入范围：'+list.length+' 道匹配':list.length+' 道'
+  const incomplete=staticGuestDirectoryIncomplete(),partial=partialPublicBank()||incomplete
+  $('#total').textContent=partial?'已载入范围：'+list.length+' 道匹配':list.length+' 道'
   const acwNumber=acwingNumber(filter.q)||(filter.oj==='acw'&&/^[1-9]\d{0,8}$/.test(filter.q.trim())?filter.q.trim():null)
   if(page==='bank'&&!list.length&&acwNumber&&(!filter.oj||filter.oj==='acw')){
     localPage=1
@@ -326,7 +330,7 @@ function rows(){
     }
     return
   }
-  if(!list.length){localPage=1;$('#rows').innerHTML=blank('search',partialPublicBank()?'已载入的题目里暂无匹配':'没有找到题目',partialPublicBank()?'完整题库尚未加载，此题可能仍在完整题库中。':'试试更换关键词或调整筛选条件。',btn('clear','重置筛选'));return}
+  if(!list.length){localPage=1;$('#rows').innerHTML=blank('search',partial?'已载入的题目里暂无匹配':'没有找到题目',incomplete?staticGuestDirectoryNotice()+'此题可能仍在完整题库中。':partial?'完整题库尚未加载，此题可能仍在完整题库中。':'试试更换关键词或调整筛选条件。',btn('clear','重置筛选'));return}
   const size=25,totalPages=Math.ceil(list.length/size)
   localPage=Math.max(1,Math.min(localPage,totalPages))
   $('#rows').innerHTML=`<div class="table problem-table"><div class="row thead"><span></span><span>题目与标签</span><span>难度</span><span>收藏</span></div>${list.slice((localPage-1)*size,localPage*size).map(x=>{

@@ -6,11 +6,17 @@ const src=readFileSync(new URL('../app/portal.mjs',import.meta.url),'utf8')
 const cut=(a,b)=>{const i=src.indexOf(a),j=src.indexOf(b,i+1);assert(i>=0&&j>i,a);return src.slice(i,j)}
 const scheme=cut('const scheme=[','function setPrefs(){')
 const home=cut('function homePage(){','function personalLists(){')
+const ui=readFileSync(new URL('../app/ui.mjs',import.meta.url),'utf8')
+const rangeStart=ui.indexOf('function staticGuestDirectoryIncomplete('),rangeEnd=ui.indexOf('// A GitHub guest',rangeStart)
+assert(rangeStart>=0&&rangeEnd>rangeStart)
+const range=ui.slice(rangeStart,rangeEnd)
+
 // Only the public homepage function and classification helpers are evaluated.
 const create=()=>Function(String.raw`
-let bank=[],me=null,orbitHostedFrontDoor=true
+let bank=[],me=null,orbitHostedFrontDoor=true,publicCatalogStatus='ready'
 const node={innerHTML:''},$=()=>node,noop=()=>'',h=String,prettyDay=()=> 'today',nameMe=()=>'',packs=()=>[],upcoming=()=>null,visibleTopics=()=>[],focusCard=()=>'',heading=()=>'',more=()=>'',ico=()=>'',partialPublicBank=()=>false,listLine=()=>'',topicLine=()=>'',bindings=()=>'',btn=()=>'',profileNumbers=()=>'',mailUiAvailable=()=>true,managedMailAvailable=()=>false
 ${scheme}
+${range}
 ${home}
 const count=homePublicCounts
 let optimizedCalls=0

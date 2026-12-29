@@ -173,6 +173,8 @@ function restorePublicCatalog(){
       }else if(!modal.open&&['home','bank','saved','user'].includes(page)){
         render()
         if(focused&&$('#q')){$('#q').focus({preventScroll:true});$('#q').setSelectionRange(...range)}
+      }else if(!me&&orbitHostedFrontDoor&&modal.open){
+        refreshStaticGuestFindProblem()
       }else if(orbitCleanMode){
         const note=$('#orbit-catalog-status')
         if(note)note.innerHTML=orbitCatalogProgress()
