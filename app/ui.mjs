@@ -113,13 +113,14 @@ function render(){
   if(page==='member')memberProfilePage()
   if(page==='admin')adminPage()
 }
-function go(next){
+function go(next,catalogResume=null){
   if(page==='task'&&next!=='task'){ideLayoutTask=null;idePanelOpen=false;ideStop()}
   rememberPosition(next)
   if(page==='member'&&next!=='member')memberProfileView=null
-  page=next;thread='';localPage=1
+  page=next;thread='';localPage=catalogResume?.localPage??1
+  if(catalogResume){filter={...catalogResume.filter,hide:filter.hide};taskFilter=catalogResume.taskFilter}
   if(orbitCleanMode&&orbitNetworkLite()&&(page==='bank'||page==='saved'))void restorePublicCatalog()
-  render();rememberRoute();window.scrollTo(0,0)
+  render();rememberRoute();window.scrollTo(0,catalogResume?.y??0)
 }
 function options(items,selected){return items.map(([id,text])=>`<option value="${h(id)}" ${id===selected?'selected':''}>${h(text)}</option>`).join('')}
 function catalog(){
@@ -128,7 +129,7 @@ function catalog(){
   const heading=fav?'我的收藏':scheme[filter.zone]?.[0]||'题库'
   $('#view').innerHTML=`<div class="page-head bar wrap"><div class="flex"><h1>${h(heading)}</h1><span class="sub" id="total"></span></div><div class="actions">${icon('hide',filter.hide?'显示标签':'隐藏标签','eye',filter.hide?'selected':'')}${btn('pack','导入题包','plus')}</div></div>
   <div class="bar wrap progress-filters"><div class="actions">${[['all','全部'],['todo','未完成'],['draft','有草稿'],['done','已完成']].map(([k,t])=>btn('progressFilter:'+k,t,'',taskFilter===k?'tint':'quiet')).join('')}</div>${btn('clear','重置筛选','sync','quiet')}</div>
-  <section class="filters"><label class="search">${ico('search')}<input id="q" aria-label="搜索题目" placeholder="题号、标题、标签或原题链接" value="${h(filter.q)}"></label>${opts('oj','全部平台',Object.entries(platName))}${opts('tag','算法标签',[...new Set(bank.flatMap(x=>x.tags))].map(t=>[t,t]))}${bankDifficultyFilter()}</section><section id="rows"></section>${!me?'<div class="sub space">'+(publicCatalogStatus==='ready'?'访客可检索全部公开题号、难度、标签及原题链接；自编题、授权原卷与本机导入题面可直接阅读。':hasPublicStarter()?'当前搜索范围仅限已载入题目。':publicCatalogStatus==='loading'?'正在加载公开题目索引，请稍候…':'当前为离线自编题或公开索引暂不可用。')+' 登录后可载入小组归档、记录和信箱。'+(publicCatalogStatus==='failed'&&!hasPublicStarter()?btn('reloadPublic','重新加载公开题库','sync'):'')+'</div>':''}`
+  <section class="filters"><label class="search">${ico('search')}<input id="q" aria-label="搜索题目" aria-describedby="numericSearchHint" placeholder="题号、标题、标签或原题链接" value="${h(filter.q)}"></label>${opts('oj','全部平台',Object.entries(platName))}${opts('tag','算法标签',[...new Set(bank.flatMap(x=>x.tags))].map(t=>[t,t]))}${bankDifficultyFilter()}</section><small id="numericSearchHint">纯数字优先列出已收录的同号题目及 Codeforces 比赛题。可用完整题号（如 P1177、YBT1177、CF4A）或原题链接精确检索。</small><section id="rows"></section>${!me?'<div class="sub space">'+(publicCatalogStatus==='ready'?'访客可检索全部公开题号、难度、标签及原题链接；自编题、授权原卷与本机导入题面可直接阅读。':hasPublicStarter()?'当前搜索范围仅限已载入题目。':publicCatalogStatus==='loading'?'正在加载公开题目索引，请稍候…':'当前为离线自编题或公开索引暂不可用。')+' 登录后可载入小组归档、记录和信箱。'+(publicCatalogStatus==='failed'&&!hasPublicStarter()?btn('reloadPublic','重新加载公开题库','sync'):'')+'</div>':''}`
   for(const key of ['q','oj','tag'])$('#'+key).oninput=e=>{
     filter[key]=e.target.value
     if(key==='oj'){
@@ -557,9 +558,9 @@ async function restoreAutomaticLogin(){
   }
 }
 function openHostedLogin(){
-  dialog('登录 Orbit OJ',`<p>使用 GitHub 账号直接登录，不用创建 Token，也不需要加入 GitHub 组织。第一次登录会提交成员申请。</p>
-    <div class="actions"><a class="btn primary" href="${orbitHostedLogin}">使用 GitHub 登录</a>${btn('loginLegacy','旧版 Token 登录')}</div>
-    <p class="sub">旧评测与旧信件仍可从旧版查看，不会搬到新版。</p>`)
+  dialog('登录 Orbit OJ',`<p>新版会先打开独立的 Orbit OJ 账号页，再由你选择登录方式。首次使用 GitHub 登录可能会提交成员申请，请留意页面提示。</p>
+    <div class="actions"><a class="btn primary" href="${orbitHostedLogin}">前往新版登录 / 注册</a>${btn('loginLegacy','旧版 Token 登录')}</div>
+    <p class="sub">旧评测与旧信件：请在本页使用原有的旧版登录方式，再打开侧栏「评测记录」或「站内信」。具体历史以实际登录后可见内容为准。</p>`)
 }
 function login(useToken=false,legacyFlow=false){
   if(orbitReadPreview){orbitV2Login();return}
@@ -1153,11 +1154,56 @@ async function readLetters(el,id,uid){
    ${legacyMailReadOnly()?'<p class="note space">这是旧加密会话，不接受新消息。</p>':`<textarea class="space" id="letterText" maxlength="3500" placeholder="写一条加密消息"></textarea><div class="bar space wrap">${complete&&inboxEntry(t,uid)?btn('read','全部标为已读','ok'):'<small>已加密</small>'}${btn('reply','发送','sent','primary')}</div>`}`
   const area=el.querySelector('.thread');if(localPage===1)area.scrollTop=area.scrollHeight
 }
-async function versions(){
-  const data=await content('','Releases','versions.json')
-  update=stableUpdate(data,VERSION);allReleases=data.versions
-  if(!modal.open&&page==='user'&&profileTab==='data')profilePage()
-  else if(update&&['home'].includes(page)&&!modal.open)render()
+let installState='idle', installRequest=null
+function installStatus(){
+  if(installState==='loading')return '正在查询官方安装包清单…'
+  if(installState==='unknown')return '暂无可核实的安装包版本资料：官方版本清单未找到或不可见；不等于没有安装包。'
+  if(installState==='failed')return '查询失败，尚不能确定是否有安装包。请重试或查看官方发布记录。'
+  if(installState!=='ready')return '尚未查询安装包清单。'
+  return allReleases.length?'官方清单中有 '+allReleases.length+' 个已发布版本，请按需查看。':'官方清单中暂无正式安装包；网页版仍可使用。'
+}
+let webUpdateText='尚未查询网页部署时间。', webUpdatePending=false
+function webDeployText(data){
+  if(!data||!Array.isArray(data.workflow_runs))throw Error('invalid run list')
+  const list=data.workflow_runs.filter(x=>x&&x.path==='.github/workflows/pages.yml'&&x.head_branch==='main'&&x.status==='completed'&&x.conclusion==='success'&&x.event==='workflow_dispatch'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/.test(x.updated_at)&&Number.isFinite(Date.parse(x.updated_at)))
+    .sort((a,b)=>Date.parse(b.updated_at)-Date.parse(a.updated_at))
+  if(!list.length)return '最近的公开记录中没有可核实的网页部署时间。'
+  return '最近成功网页部署的记录更新时间：'+new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).format(new Date(list[0].updated_at))+'（北京时间；不能据此确认本机缓存版本的发布时间）。'
+}
+async function checkWebDeployment(){
+  if(webUpdatePending)return
+  const show=()=>{const n=$('#webDeployTime');if(n)n.textContent=webUpdateText}
+  webUpdatePending=true;webUpdateText='正在查询网页部署记录…';show()
+  try{
+    const r=await fetch('https://api.github.com/repos/Orbit-Oj/Website/actions/runs?branch=main&event=workflow_dispatch&status=success&per_page=30',{credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(10000)})
+    if(r.status===404){webUpdateText='暂无可核实的网页部署版本资料：公开记录未找到或不可见。';return}
+    if(!r.ok)throw Error('unavailable')
+    webUpdateText=webDeployText(await r.json())
+  }catch{webUpdateText='网页部署记录查询失败，当前发布时间未能核实。'}
+  finally{webUpdatePending=false;show()}
+}
+function renderInstallStatus(){
+  const el=$('#installStatus');if(el)el.textContent=installStatus()
+}
+function versions(){
+  if(installRequest)return installRequest
+  installState='loading';renderInstallStatus()
+  installRequest=(async()=>{
+    try{
+      const data=await content('','Releases','versions.json')
+      // Validate the official manifest, but do not compare native packages with a web build.
+      stableUpdate(data,VERSION)
+      allReleases=data.versions
+      update=allReleases.length?true:null
+      installState='ready'
+    }catch(err){allReleases=[];update=null;installState=err?.status===404?'unknown':'failed'}
+    finally{
+      installRequest=null
+      if(!modal.open&&page==='user'&&profileTab==='data')profilePage()
+      else if(page==='home'&&!modal.open)render()
+    }
+  })()
+  return installRequest
 }
 function dataPanel(el){
   const imports=Object.entries(records.sync)
@@ -1167,9 +1213,12 @@ function dataPanel(el){
    ${imports.filter(([,x])=>x.next!=null&&(elevated(me)||me.links[x.oj]===x.handle)).map(([slot,x])=>`<div class="bar">${h(x.handle)} · ${h(platName[x.oj])}${btn('batch:'+slot,'导入下一批')}</div>`).join('')}
    </section></div>
    <div class="stack"><div class="panel stack"><h3>本机数据</h3><div class="actions">${btn('progress','导出进度','dl')}${btn('restore','恢复进度')}${btn('pack','导入题包','plus')}</div><small>导出包含当前档案的代码草稿、收藏和自记状态，不含登录凭证与信箱。</small></div>
-   <div class="panel stack"><div class="bar"><h3>版本与更新</h3>${pill('v'+orbitWebVersion.display)}</div>
-   <small>${update?'可下载新版安装包 v'+h(update.version):allReleases.length?'暂无更新的正式安装包':'还没有可用的正式安装包发布信息'}</small>
-   <div class="actions">${btn('versions','检查安装包更新','sync')}${ext('https://github.com/Orbit-Oj/Releases/releases','所有版本')}</div>
+   <div class="panel stack"><div class="bar"><h3>网页版本</h3>${pill('v'+VERSION)}</div>
+   <small>当前网页界面构建：<code>${h(orbitWebVersion.build)}</code>。构建编号不是发布时间。</small>
+   ${!orbitReadPreview?`<small id="webDeployTime" role="status">${h(webUpdateText)}</small><div class="actions">${btn('webDeployTime','查询 GitHub Pages 更新时间','sync')}${ext('https://github.com/Orbit-Oj/Website/actions/workflows/pages.yml','查看 GitHub Pages 部署记录')}</div>`:'<small>此构建不提供 GitHub Pages 部署时间查询；请查阅所在站点的正式发布记录。</small>'}
+   <h3>独立安装包</h3><small>安装包单独发布，与网页和 Orbit Helper 插件版本无关。</small>
+   <small id="installStatus" role="status">${h(installStatus())}</small>
+   <div class="actions">${btn('versions','检查安装包','sync')}${ext('https://github.com/Orbit-Oj/Releases/releases','安装包发布记录')}</div>
    ${allReleases.slice(0,5).map((v,n)=>`<details><summary>v${h(v.version)}</summary><p>${h(v.notes)}</p>${v.files.map((f,i)=>`<div class="actions space">${ext(f.url,f.name)}${btn('verify:'+n+':'+i,'校验文件')}</div>`).join('')}</details>`).join('')}</div>
    <section class="panel"><h3>操作状态</h3>${requestStatusMarkup()}${me?.role==='owner'?'<div class="space actions">'+btn('probe:Mail','信箱写入自检')+btn('probe:Submissions','记录写入自检')+'</div>':''}</section></div></div>`
 }
@@ -1347,9 +1396,10 @@ async function act(action,button){
     check(me?.role==='owner','仅站长可发起写入自检')
     await sendRequest(k,request('probe',{}));profilePage()
   }
+  if(a==='webDeployTime'){if(!orbitReadPreview)await checkWebDeployment();return}
   if(a==='versions'){
-    try{await versions()}catch(e){if(e.status===404)throw Error('暂时读不到公开版本清单，请确认发布仓库已公开。');throw e}
-    toast(update?'有新版安装包可用':allReleases.length?'暂无更新的正式安装包':'尚无正式安装包')}
+    await versions()
+    toast(installStatus())}
   if(a==='verify'){
     const file=allReleases[Number(tail[0])].files[Number(tail[1])]
     dialog('核对安装包',`<p>${h(file.name)}</p><pre>${h(file.sha256)}</pre><input type="file" name="package" required>`,async d=>{

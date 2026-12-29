@@ -101,7 +101,7 @@ function routeShell(){
    <div class="flex quick">
    <button class="global desktop" data-a="find">${ico('search',16)} 搜索题目 <kbd>Ctrl K</kbd></button>
    ${icon('find','搜索题目','search','mobile')}
-   ${update?icon('nav:user','有新版本','dl'):''}
+   ${update?icon('nav:user','有安装包可查看','dl'):''}
    ${me?(orbitHostedFrontDoor?btn('newLogin','新版登录'):'')+(orbitCleanMode?liveRefreshIcon():icon('refresh','同步数据','sync'))+(!showMailNav()?'':`<button class="topmail" data-a="nav:mail" aria-label="信箱">${ico('mail',20)}${unread?'<b>'+unread+'</b>':''}</button>`)+`<button class="avatar" data-a="nav:user" aria-label="个人中心">${ownAvatar()}</button>`:orbitCleanMode&&orbitV2Restoring?'<span class="sub" role="status">正在恢复 GitHub 登录…</span>':btn('login',orbitReadPreview?'登录':'登录 / 注册','user','primary')}
    </div></div></header>
    <div class="inside">${orbitReadPreview?'<p class="note space">新版 GitHub 登录 · '+(orbitCleanMode?'新数据独立保存。支持代码归档、OJ 绑定申请与审核。':orbitV2CanSubmit()?'写入联调。支持代码归档、OJ 绑定申请与审核。':mailUiAvailable()?'信箱联调。可查看已授权题库、评测记录和讨论。':'只读预览。可查看已授权题库、评测记录和讨论；私信与在线写入暂未开放。')+(mailUiAvailable()?(orbitCleanMode?' 新版信箱不继承旧信件。':' 联调信箱与正式数据隔离。'):'')+'</p>':''}${orbitCleanMode&&!me&&orbitIdentityUnavailable?'<p class="note space" role="status">已打开本地页面，暂时无法确认登录。公开题库可以先用，私有数据未加载。 '+btn('retryIdentity','重新连接','sync')+'</p>':''}<div id="orbit-catalog-status">${orbitCatalogProgress()}</div><div id="orbit-record-status">${orbitRecordsProgress()}</div><div id="view"></div></div>
@@ -116,7 +116,7 @@ matchMedia('(max-width:820px)').addEventListener('change',()=>drawer(false))
 function findProblem(){
   if(orbitCleanMode&&orbitNetworkLite())void restorePublicCatalog()
   drawer(false)
-  dialog('查找题目','<label class="search"><input autocomplete="off" autofocus id="searchEvery" placeholder="CF4A、P10086、ABC350F 或原题链接"></label><p id="public-search-scope" class="sub" hidden></p><div id="matches" class="choice-list"></div>')
+  dialog('查找题目','<label class="search"><input autocomplete="off" autofocus id="searchEvery" aria-describedby="globalNumericHint" placeholder="CF4A、P10086、ABC350F 或原题链接"></label><small id="globalNumericHint">纯数字优先列出已收录的同号题目及 Codeforces 比赛题。可用完整题号（如 P1177、YBT1177、CF4A）或原题链接精确检索。</small><p id="public-search-scope" class="sub" hidden></p><div id="matches" class="choice-list"></div>')
   const input=$('#searchEvery')
   input.oninput=()=>{
     const q=input.value.trim().toLowerCase()
@@ -537,7 +537,12 @@ function portalAction(a,k){
   if(a==='drawer-close'){drawer(false);$('[data-a=drawer]')?.focus()}
   if(a==='find')findProblem()
   if(a==='jump'){modal.close();taskReturn=page==='task'?'bank':page;active=k;part='0';go('task')}
-  if(a==='taskBack')go(taskReturn)
+  if(a==='taskBack'){
+    const from=catalogOrigin?.page===taskReturn?catalogOrigin:null
+    if(from&&from.key!=null&&routeStack.get(from.key)?.page===taskReturn&&routeStack.get(history.state?.orbit)?.catalogOrigin===from){
+      history.back()
+    }else go(taskReturn,from)
+  }
   if(a==='bind')bindingBox(k)
   if(a==='checkBindingProof'&&isId(k))return runBindingProof(k)
   if(a==='requestBindingReview'&&isId(k))return runBindingProof(k,true)
@@ -597,17 +602,20 @@ function portalAction(a,k){
 
 // Only an opaque index enters browser history. The actual views stay in memory for this identity.
 const routeStack=new Map()
-let routeNumber=0
+let routeNumber=0,catalogOrigin=null
 function rememberRoute(reset=false){
-  if(reset)routeStack.clear()
+  if(reset){routeStack.clear();catalogOrigin=null}
   const key=++routeNumber
   try{
     history[reset?'replaceState':'pushState']({orbit:key},'')
-    routeStack.set(key,{page,currentList,currentTopic,tabForum,contestId,profileTab,memberProfileId,memberReturnPage,memberFavoritePage,taskReturn,active,part,filter:{...filter},taskFilter,localPage,thread,y:0})
+    routeStack.set(key,{page,currentList,currentTopic,tabForum,contestId,profileTab,memberProfileId,memberReturnPage,memberFavoritePage,taskReturn,active,part,filter:{...filter},taskFilter,localPage,thread,y:0,catalogOrigin})
     if(routeStack.size>160)routeStack.delete(routeStack.keys().next().value)
   }catch{/* Local viewers can forbid history changes. In-app links still work. */}
 }
 function rememberPosition(next){
+  catalogOrigin=next==='task'&&(page==='bank'||page==='saved')
+    ?{key:history.state?.orbit,page,filter:{...filter},taskFilter,localPage,y:window.scrollY}
+    :null
   const prior=routeStack.get(history.state?.orbit)
   if(!prior||prior.page!==page)return
   prior.y=window.scrollY
@@ -628,6 +636,7 @@ window.addEventListener('popstate',e=>{
   }
   memberProfileView=null
   ;({page,currentList,currentTopic,tabForum,contestId,profileTab,memberProfileId,memberReturnPage,memberFavoritePage,taskReturn,active,part,taskFilter,localPage,thread}=prev)
+  catalogOrigin=prev.catalogOrigin??null
   filter={...prev.filter,hide:filter.hide}
   render();window.scrollTo(0,prev.y)
 })

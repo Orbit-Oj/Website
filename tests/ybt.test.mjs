@@ -85,9 +85,9 @@ test('only elevated actors import YBT files for an active invited binding',async
 
 test('YBT sync/retrieval fail closed in both core and network dispatcher',async()=>{
   const state=await approved()
-  await assert.rejects(run('2','sync',{oj:'ybt'},state),/不支持自动同步/)
-  await assert.rejects(run('1','import',{oj:'ybt',handle:'123456'},state),/不支持自动同步/)
-  await assert.rejects(run('1','import',{oj:'ybt',handle:'123456',rows:[]},state),/不支持自动同步/)
+  await assert.rejects(run('2','sync',{oj:'ybt'},state),/一本通只支持本人公开记录同步或管理员授权文件导入/)
+  await assert.rejects(run('1','import',{oj:'ybt',handle:'123456'},state),/一本通只支持本人公开记录同步或管理员授权文件导入/)
+  await assert.rejects(run('1','import',{oj:'ybt',handle:'123456',rows:[]},state),/一本通只支持本人公开记录同步或管理员授权文件导入/)
   await assert.rejects(fetchRows('ybt','Uid123456',0,failFetch),/不支持自动查询/)
   await assert.rejects(run('2','bind',{oj:'ybt',handle:'999999'},state,{scope:'Mail',state:empty('Mail')}))
 })
