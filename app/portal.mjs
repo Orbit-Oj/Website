@@ -107,7 +107,7 @@ function routeShell(){
   root.innerHTML=`<div id="shade" data-a="drawer-close"></div>
   <aside id="side" aria-label="侧边导航">
     <div class="bar sidebrand"><button type="button" data-a="nav:home" aria-label="Orbit OJ 主页">${logo}</button>${icon('drawer-close','关闭菜单','close','mobile')}</div>
-    <nav>${['home','bank','lists','contest','logs'].map(nav).join('')}<hr>${[...(showMailNav()?['forum','mail']:['forum']),...(orbitCleanMode?['tickets']:[])].map(nav).join('')}<hr>${['saved','user'].map(nav).join('')}${canOpenAdmin()?'<hr>'+nav('admin'):''}</nav>
+    <nav>${['home','bank','lists','contest','logs',...(!orbitReadPreview?['outputCompare']:[])].map(nav).join('')}<hr>${[...(showMailNav()?['forum','mail']:['forum']),...(orbitCleanMode?['tickets']:[])].map(nav).join('')}<hr>${['saved','user'].map(nav).join('')}${canOpenAdmin()?'<hr>'+nav('admin'):''}</nav>
     <div class="userbox"><button class="user flex" data-a="nav:user"><span class="avatar">${ownAvatar()}</span><span class="grow"><b class="cut">${h(nameMe())}</b><small>${me?roleName[me.role]:'访客模式'}</small></span>${ico('right',17)}</button></div>
   </aside>
   <div class="shell"><header class="mainbar"><div class="bar top">
@@ -679,6 +679,9 @@ if(orbitCleanMode&&'serviceWorker' in navigator){
 if(!orbitCleanMode&&navigator.onLine)versions().catch(()=>{})
 
 
+
+// This public tool has no persistent data, including when the document enters BFCache.
+if(!orbitReadPreview)window.addEventListener('pagehide',outputComparePageHide)
 
 // A restored document does not run its startup script again.
 window.addEventListener('pageshow',event=>{if(event.persisted)void restoreAutomaticLogin()})
