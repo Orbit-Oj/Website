@@ -65,6 +65,50 @@ async function readFastPublicIndex(get){
   if(cache&&key)void cache.put(key,new Response(bytes,{headers:{'X-Orbit-Public-Index':fastPublicIndexSha}})).catch(()=>{})
   return bytes
 }
+// Only one additional request is permitted per normal public guest index load.
+// A Retry-After larger than the small budget (or invalid) means do not retry.
+function publicCatalogRetryDelay(response,now=Date.now()){
+  if(![502,503,504].includes(response.status))return null
+  if(response.headers.has('WWW-Authenticate')||response.headers.get('cf-mitigated')?.toLowerCase()==='challenge')return null
+  const raw=response.headers.get('Retry-After')
+  let delay=650
+  if(raw!==null){
+    const value=raw.trim()
+    if(/^\d+$/.test(value))delay=Number(value)*1000
+    else{
+      const date=Date.parse(value)
+      if(!Number.isFinite(date)||new Date(date).toUTCString()!==value)return null
+      delay=Math.max(0,date-now)
+      const server=response.headers.get('Date')
+      if(server!==null){
+        const stamp=Date.parse(server)
+        if(!Number.isFinite(stamp)||new Date(stamp).toUTCString()!==server.trim())return null
+        delay=Math.max(delay,date-stamp)
+      }
+    }
+    if(!Number.isFinite(delay)||delay>2000)return null
+  }
+  return Math.max(650,delay)
+}
+function waitPublicCatalogRetry(delay,valid){
+  let timer,finish
+  const promise=new Promise(resolve=>{
+    const cancel=()=>finish(false)
+    const visibility=()=>{if(document.hidden)cancel()}
+    finish=ok=>{
+      clearTimeout(timer)
+      window.removeEventListener('popstate',cancel)
+      window.removeEventListener('pagehide',cancel)
+      document.removeEventListener('visibilitychange',visibility)
+      resolve(ok)
+    }
+    window.addEventListener('popstate',cancel)
+    window.addEventListener('pagehide',cancel)
+    document.addEventListener('visibilitychange',visibility)
+    timer=setTimeout(()=>finish(valid()),delay)
+  })
+  return {promise,cancel:()=>finish(false)}
+}
 function restorePublicCatalog(){
   if(!['http:','https:'].includes(location.protocol)||publicCatalog)return Promise.resolve(!!publicCatalog)
   if(publicCatalogLoad)return publicCatalogLoad
@@ -72,9 +116,11 @@ function restorePublicCatalog(){
   const note=$('#orbit-catalog-status')
   if(note)note.innerHTML=orbitCatalogProgress()
   publicCatalogLoad=(async()=>{
+    let cancelStaticRetry=()=>{}
     try{
+      const request=(path,retrying=false)=>fetch(path,{credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',...(orbitCleanMode?{cache:'reload'}:{}),signal:AbortSignal.timeout(retrying?8000:orbitCleanMode?120000:60000)})
       const get=async path=>{
-        const res=await fetch(path,{credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',...(orbitCleanMode?{cache:'reload'}:{}),signal:AbortSignal.timeout(orbitCleanMode?120000:60000)})
+        const res=await request(path)
         check(res.ok,'公开题目索引暂时不可用')
         return res
       }
@@ -86,15 +132,38 @@ function restorePublicCatalog(){
         publicCatalog=await inflateCatalog(listing)
       }else{
         const base=new URL('./public-bank/',location.href)
-        const fetchStatic=path=>{
+        const ordinaryGuest=orbitHostedFrontDoor&&!me
+        let expectedFiles,retrySpent=false,retryStopped=false,pendingRetry=null
+        cancelStaticRetry=()=>{retryStopped=true;pendingRetry?.cancel()}
+        const mayRetry=()=>ordinaryGuest&&!me&&!modal.open&&!document.hidden&&!retryStopped&&['home','bank','saved'].includes(page)
+        const fetchStatic=async path=>{
           check(path==='index.json'||/^catalog\/(?:cf|lg|at|ybt|acw)-\d+\.json\.gz$/.test(path),'非法公开分片')
-          return get(new URL(path,base))
+          const url=new URL(path,base)
+          if(!ordinaryGuest)return get(url)
+          check(!retryStopped,'公开题目索引暂时不可用')
+          try{
+            let res=await request(url)
+            const delay=!retrySpent&&expectedFiles?.has(path)&&mayRetry()?publicCatalogRetryDelay(res):null
+            if(delay!==null){
+              retrySpent=true
+              const serial=session,route=routeNumber
+              const valid=()=>mayRetry()&&session===serial&&routeNumber===route
+              pendingRetry=waitPublicCatalogRetry(delay,valid)
+              const permitted=await pendingRetry.promise
+              pendingRetry=null
+              if(permitted&&valid())res=await request(url,true)
+            }
+            check(res.ok,'公开题目索引暂时不可用')
+            return res
+          }catch(error){cancelStaticRetry();throw error}
         }
         const index=await (await fetchStatic('index.json')).json()
+        // Only manifest-listed, existing static shard paths can be retried.
+        if(ordinaryGuest&&index?.version===2&&Array.isArray(index.parts))expectedFiles=new Set(index.parts.map(p=>p.file))
         publicCatalog=await inflateCatalog(index,async file=>(await fetchStatic(file)).arrayBuffer())
       }
       publicCatalogStatus='ready'
-    }catch{publicCatalogStatus='failed'}
+    }catch{cancelStaticRetry();publicCatalogStatus='failed'}
     if(!me||orbitCleanMode){
       const search=$('#q'),focused=search&&document.activeElement===search
       const range=focused?[search.selectionStart,search.selectionEnd]:null
