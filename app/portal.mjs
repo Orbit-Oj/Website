@@ -133,22 +133,36 @@ function findProblem(){
   drawer(false)
   dialog('查找题目','<label class="search"><input autocomplete="off" autofocus id="searchEvery" aria-describedby="globalNumericHint" placeholder="CF4A、P10086、ABC350F 或原题链接"></label><small id="globalNumericHint">纯数字优先列出已收录的同号题目及 Codeforces 比赛题。可用完整题号（如 P1177、YBT1177、CF4A）或原题链接精确检索。</small><p id="public-search-scope" class="sub" hidden></p><div id="matches" class="choice-list"></div>')
   const input=$('#searchEvery')
+  if(orbitHostedFrontDoor&&!me){input.setAttribute('data-public-find','');$('#public-search-scope').setAttribute('role','status')}
   input.oninput=()=>{
     const q=input.value.trim().toLowerCase()
     const matches=taskSearch.find(q),scope=$('#public-search-scope')
-    scope.hidden=!partialPublicBank();scope.textContent=scope.hidden?'':'仅搜索已载入题目，完整题库尚未加载。'
-    $('#matches').innerHTML=matches.slice(0,18).map(x=>`<button type="button" data-a="jump:${h(x.id)}" class="choice bar"><b>${h(x.title)}</b>${pill(x.id)}</button>`).join('')||(partialPublicBank()?'<small>已载入的题目里暂无匹配</small>':'<small>没有找到题目</small>')
+    const incomplete=staticGuestDirectoryIncomplete(),partial=partialPublicBank()||incomplete
+    scope.hidden=!partial;scope.textContent=incomplete?staticGuestDirectoryNotice():partial?'仅搜索已载入题目，完整题库尚未加载。':''
+    $('#matches').innerHTML=matches.slice(0,18).map(x=>`<button type="button" data-a="jump:${h(x.id)}" class="choice bar"><b>${h(x.title)}</b>${pill(x.id)}</button>`).join('')||(partial?'<small>已载入的题目里暂无匹配</small>':'<small>没有找到题目</small>')
   }
   input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('#matches button')?.click()}}
   input.oninput();input.focus()
+}
+// The public catalog may finish while this specific ordinary search dialog is
+// open. Refresh only that result list without replacing the input or modal.
+function refreshStaticGuestFindProblem(){
+  if(!orbitHostedFrontDoor||me||!modal.open)return
+  const input=modal.querySelector('input[data-public-find]'),matches=modal.querySelector('#matches')
+  if(!input?.isConnected||!matches||!modal.querySelector('#public-search-scope')||typeof input.oninput!=='function')return
+  const focused=document.activeElement,action=matches.contains(focused)?focused?.dataset?.a:null
+  input.oninput()
+  if(action&&(!document.activeElement||document.activeElement===document.body||document.activeElement===document.documentElement||document.activeElement===modal||!document.activeElement.isConnected)){
+    const again=[...matches.querySelectorAll('button[data-a]')].find(button=>button.dataset.a===action)
+    ;(again||input).focus({preventScroll:true})
+  }
 }
 function ring(done,total){
   const n=total?Math.round(done/total*100):0
   return `<div class="ring" style="--pct:${n}%"><div><b>${n}<small>%</small></b><small>完成率</small></div></div>`
 }
-function profileNumbers(){
+function profileNumbers(partial=partialPublicBank()){
   const done=bank.filter(x=>finished(x.id)).length
-  const partial=partialPublicBank()
   return `<div class="bar counts">${partial?'':ring(done,bank.length)}<div class="grow">${partial?'<p class="sub">仅统计已载入的题目</p>':''}${[['完成题目',partial?done:done+' / '+bank.length],['我的收藏',bank.filter(x=>progressKeys.has('fav.'+x.id)).length],['代码草稿',bank.filter(x=>progressKeys.has('draft.'+x.id)).length]].map(([t,v])=>`<div class="bar"><span class="sub">${t}</span><b>${v}</b></div>`).join('')}</div></div>`
 }
 function platformIcon(oj){
@@ -258,17 +272,19 @@ function homePage(){
   const ev=upcoming()
   const t=visibleTopics().slice(0,3)
   const sectionCounts=orbitHostedFrontDoor&&!me?homePublicCounts():null
+  const incomplete=staticGuestDirectoryIncomplete(),partial=partialPublicBank()||incomplete
   $('#view').innerHTML=`<div class="bar welcome"><h1>${me?h(nameMe())+'，欢迎回来':'主页'}</h1><small>${prettyDay(Date.now())}</small></div>
+   ${incomplete?'<p class="note space" role="status">'+staticGuestDirectoryNotice()+(publicCatalogStatus==='failed'?' '+btn('reloadPublic','重新加载公开题库','sync'):'')+'</p>':''}
    <div class="dash">
    <div class="maincol stack">
      ${focusCard()}
      <section class="panel sectors">${heading('算法分区',more('allbank','进入题库'))}<div class="zone-grid">
-       ${scheme.map(([name,ic,tint],i)=>`<button class="zone" style="--zone:${tint}" data-a="zone:${i}"><span class="zoneicon">${ico(ic,22)}</span><span>${name}</span><small>${partialPublicBank()?'已载入 ':''}${sectionCounts?.[i]??bank.filter(x=>inSection(x,i)).length} 道</small></button>`).join('')}
+       ${scheme.map(([name,ic,tint],i)=>`<button class="zone" style="--zone:${tint}" data-a="zone:${i}"><span class="zoneicon">${ico(ic,22)}</span><span>${name}</span><small>${partial?'已载入 ':''}${sectionCounts?.[i]??bank.filter(x=>inSection(x,i)).length} 道</small></button>`).join('')}
      </div></section>
      <section class="panel">${heading('训练题单',more('nav:lists'))}${list.map((l,i)=>listLine(l,i)).join('')}</section>
      <section class="panel">${heading('最新讨论',more('nav:forum','进入讨论区'))}${t.map(topicLine).join('')||'<p class="sub">'+(me?'还没有话题，发起第一次讨论吧。':'登录后可和小组成员讨论题目、分享思路。')+'</p>'}</section>
    </div><div class="rightcol stack">
-     <section class="panel stats">${heading('训练进度',more('nav:user','个人中心'))}${profileNumbers()}</section>
+     <section class="panel stats">${heading('训练进度',more('nav:user','个人中心'))}${profileNumbers(partial)}</section>
      ${bindings()}
      <section class="panel">${heading('比赛',more('nav:contest','全部比赛'))}${ev?`<h3>${h(ev.title)}</h3><p class="sub">${eventStatus(ev)} · ${ev.duration} 分钟</p><div class="space">${btn('race:'+ev.id,'进入比赛','bars')}</div>`:`<div class="flex"><span class="zoneicon" style="--zone:#bd7712">${ico('cup',22)}</span><div><h3>个人限时练习</h3><small>自选题目与时长</small></div></div><div class="space">${btn('startRace','创建限时练习','clock','wide')}</div>`}</section>
      <section class="panel">${heading('快捷入口')}<div class="stack quicklist">${[['nav:saved','我的收藏','star'],['nav:logs','评测记录','chart'],...((mailUiAvailable()||managedMailAvailable())?[['nav:mail','站内信','mail']]:[])].map(([a,t,i])=>`<button class="bar" data-a="${a}"><span class="flex">${ico(i,17)}${t}</span>${ico('right',14)}</button>`).join('')}</div></section>

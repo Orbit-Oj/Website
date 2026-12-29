@@ -17,6 +17,7 @@ const section=(s,from,to)=>{
 }
 const publicFunctions=[
   section(packs,'function assemble(){','\nlet publicCatalogLoad='),
+  section(packs,'function publicCatalogRetryDelay(','function restorePublicCatalog(){'),
   section(packs,'function restorePublicCatalog(){','\nconst sourceType='),
   ui.includes('function catalogGuestNote(){')?section(ui,'function catalogGuestNote(){','function catalog(){'):'',
   section(ui,'function problemPageNumbers(current,total){','\nlet statusLine='),
@@ -86,7 +87,7 @@ return (async()=>{
     const file=String(url).slice(base.length);requests.push(file)
     if(file==='index.json')return new Response(JSON.stringify(manifest))
     assert.equal(file,part);arrived.resolve();await gate.promise
-    return scenario==='jump-fail'?new Response('',{status:503}):new Response(compressed)
+    return scenario==='jump-fail'?new Response('',{status:503,headers:{'Retry-After':'60'}}):new Response(compressed)
   }
   const homePage=()=>{},rememberPosition=()=>{},rememberRoute=()=>{},window={scrollTo(){}}
   const render=()=>{renderCount++;drawerOpen=false;initShell();if(page==='bank'||page==='saved'){R.q.value=filter.q;rows()}}
