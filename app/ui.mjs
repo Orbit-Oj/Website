@@ -255,7 +255,17 @@ function rows(){
   const acwNumber=acwingNumber(filter.q)||(filter.oj==='acw'&&/^[1-9]\d{0,8}$/.test(filter.q.trim())?filter.q.trim():null)
   if(page==='bank'&&!list.length&&acwNumber&&(!filter.oj||filter.oj==='acw')){
     localPage=1
-    $('#rows').innerHTML=blank('out','AcWing '+acwNumber+' 未收录','可以去 AcWing 核对题号并查看原题。本站不自动抓取题面。',ext('https://www.acwing.com/problem/content/'+acwNumber+'/','前往 AcWing 原题'))
+    const original=ext('https://www.acwing.com/problem/content/'+acwNumber+'/','前往 AcWing 原题')
+    const loaded=taskSearch.get('ACW'+acwNumber)
+    if(loaded?.oj==='acw'&&acwingNumber(loaded.id)===acwNumber){
+      $('#rows').innerHTML=blank('search','AcWing '+acwNumber+' 已收录，当前筛选无匹配','已载入的题库中存在这道题，请调整算法分区、标签、难度或练习进度等筛选条件。',btn('clear','重置筛选')+original)
+    }else if(publicCatalogStatus==='ready'&&!partialPublicBank()){
+      $('#rows').innerHTML=blank('out','AcWing '+acwNumber+' 未收录','可以去 AcWing 核对题号并查看原题。本站不自动抓取题面。',original)
+    }else{
+      const loading=publicCatalogStatus==='loading',failed=publicCatalogStatus==='failed'
+      const message=loading?'完整公开题库仍在加载，暂时无法确认是否收录。':failed?'完整公开题库本次加载失败，暂时无法确认是否收录。':'完整公开题库尚未加载，暂时无法确认是否收录。'
+      $('#rows').innerHTML=blank('out','AcWing '+acwNumber+' 暂无法确认是否收录',message,(loading?'':btn('reloadPublic',failed?'重试加载完整题库':'加载完整题库','sync'))+original)
+    }
     return
   }
   if(!list.length){localPage=1;$('#rows').innerHTML=blank('search',partialPublicBank()?'已载入的题目里暂无匹配':'没有找到题目',partialPublicBank()?'完整题库尚未加载，此题可能仍在完整题库中。':'试试更换关键词或调整筛选条件。',btn('clear','重置筛选'));return}
