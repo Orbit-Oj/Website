@@ -150,7 +150,7 @@ function findProblem(){
     scope.hidden=!partial;scope.textContent=incomplete?staticGuestDirectoryNotice():partial?'仅搜索已载入题目，完整题库尚未加载。':''
     $('#matches').innerHTML=matches.slice(0,18).map(x=>`<button type="button" data-a="jump:${h(x.id)}" class="choice bar"><b>${h(x.title)}</b>${pill(x.id)}</button>`).join('')||(partial?'<small>已载入的题目里暂无匹配</small>':'<small>没有找到题目</small>')
   }
-  input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('#matches button')?.click()}}
+  input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229){e.preventDefault();$('#matches button')?.click()}}
   input.oninput();input.focus()
 }
 // The public catalog may finish while this specific ordinary search dialog is
